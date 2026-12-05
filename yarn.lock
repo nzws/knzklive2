@@ -6376,7 +6376,7 @@ __metadata:
     eslint: "npm:8.57.0"
     eslint-config-prettier: "npm:9.1.0"
     eslint-plugin-aspida: "npm:0.1.0"
-    prettier: "npm:3.3.1"
+    prettier: "npm:3.10.2"
     typescript: "npm:5.4.5"
   languageName: unknown
   linkType: soft
@@ -10725,7 +10725,7 @@ __metadata:
   resolution: "knzklive2@workspace:."
   dependencies:
     "@knzk/prettier-config": "npm:1.0.0"
-    prettier: "npm:3.3.1"
+    prettier: "npm:3.10.2"
     turbo: "npm:1.13.4"
   languageName: unknown
   linkType: soft
@@ -12239,12 +12239,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prettier@npm:3.3.1":
-  version: 3.3.1
-  resolution: "prettier@npm:3.3.1"
+"prettier@npm:3.10.2":
+  version: 3.10.2
+  resolution: "prettier@npm:3.10.2"
   bin:
     prettier: bin/prettier.cjs
-  checksum: 10/31ca48d07a163fe6bff5483feb9bdf3bd7e4305e8d976373375cddc2949180a007be3ef08c36f4d7b31e449acef1ebbf46d3b94dc32f5a276837bf48c393be69
+  checksum: 10/c8fcdb1d94dcbd1c1b5a3b78b4a40ddc7b449b67859210e1b4ee4892bb50d328842f6b917ae63592bb98fb1e53a067ab27eeb77ef740e807546c00508b312111
   languageName: node
   linkType: hard
 
