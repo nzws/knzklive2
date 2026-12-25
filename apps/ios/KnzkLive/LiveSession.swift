@@ -12,7 +12,20 @@ enum BroadcastSource: String, Hashable {
 @Observable
 final class LiveSession: Identifiable {
     private(set) var live: Live
-    let source: BroadcastSource
+    private(set) var source = BroadcastSource.microphone
+    /// マイクから画面へ、または画面からマイクへ切り替えている途中
+    private(set) var isSwitching = false
+    /// 画面の選択時にマイクをオフにすると false になる
+    private(set) var hasMicrophone = true
+    /// 画面とマイクを切り替えても引き継ぐ
+    var isMuted = false {
+        didSet {
+            mic.isMuted = isMuted
+            #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
+            screen.isMicrophoneMuted = isMuted
+            #endif
+        }
+    }
     /// 新しいものが最後
     private(set) var comments: [Comment] = []
     private(set) var users: [Int: User] = [:]
@@ -32,6 +45,7 @@ final class LiveSession: Identifiable {
     @ObservationIgnored private var announcement: String?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var publishing: Task<Void, Never>?
+    @ObservationIgnored private var isReturningToMicrophone = false
     @ObservationIgnored private var loadingUsers: Set<Int> = []
     #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
     @ObservationIgnored private lazy var screen = ScreenBroadcaster(log: log)
@@ -42,14 +56,13 @@ final class LiveSession: Identifiable {
     nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 
     /// - Parameter announcement: 配信が始まったら投稿する文。`{url}` と `{hashtag}` を置き換える
-    init(live: Live, source: BroadcastSource, service: any LiveService, announcement: String? = nil) {
+    init(live: Live, service: any LiveService, announcement: String? = nil) {
         self.live = live
-        self.source = source
         self.service = service
         self.announcement = announcement
         log = BroadcastLog()
         mic = MicBroadcaster(log: log)
-        mic.onChange = { [weak self] in self?.connectionChanged($0) }
+        mic.onChange = { [weak self] in self?.connectionChanged($0, from: .microphone) }
         tasks = [
             Task { [weak self] in await self?.receiveEvents() },
             Task { [weak self] in await self?.pollViewers() }
@@ -58,34 +71,62 @@ final class LiveSession: Identifiable {
 
     // MARK: 配信
 
+    /// マイクで配信を始める。切れたあとの再開にも使う
     func start() async {
         guard !isEnded else { return }
         errorMessage = nil
+        source = .microphone
+        hasMicrophone = true
+        // 効くのはこのアプリが表にいる間だけ
         UIApplication.shared.isIdleTimerDisabled = true
-        do {
-            switch source {
-            case .microphone:
-                let service = self.service
-                let id = live.id
-                try await mic.start { try Self.publishURL(try await service.publishTarget(id)) }
-            case .screen:
-                try await startScreen()
-            }
-        } catch {
-            errorMessage = error.localizedDescription
+        let service = self.service
+        let id = live.id
+        await attempt {
+            try await self.mic.start { try Self.publishURL(try await service.publishTarget(id)) }
         }
     }
 
-    private func startScreen() async throws {
+    /// 画面の選択を開く。選ばれるまではマイクの配信を続け、やめたときもそのまま続ける
+    func shareScreen() async {
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
-        let target = try await service.publishTarget(live.id)
-        screen.onChange = { [weak self] in self?.connectionChanged($0) }
-        screen.start(BroadcastSettings(
-            serverURL: target.serverURL, streamKey: target.streamKey,
-            orientation: .landscape, videoBitRate: 2_000_000
-        ))
+        guard !isEnded, !isSwitching, source == .microphone else { return }
+        isSwitching = true
+        await screen.waitUntilStopped()
+        await attempt {
+            let target = try await self.service.publishTarget(self.live.id)
+            self.screen.onChange = { [weak self] in self?.connectionChanged($0, from: .screen) }
+            self.screen.onPicked = { [weak self] in
+                guard let self else { return }
+                self.source = .screen
+                self.connection = .connecting
+                // 同じ送信先を使うので、先にマイクの送信を終わらせる
+                await self.mic.stop()
+            }
+            self.screen.start(BroadcastSettings(
+                serverURL: target.serverURL, streamKey: target.streamKey,
+                orientation: .landscape, videoBitRate: 2_000_000
+            ))
+        }
+        if screen.state == .idle {
+            errorMessage = errorMessage ?? screen.errorMessage
+            isSwitching = false
+        }
         #else
-        throw ServiceError(message: "画面の配信は実機でだけ使えます。")
+        errorMessage = "画面の共有は実機でだけ使えます。"
+        #endif
+    }
+
+    /// 画面の共有をやめて、マイクだけの配信に戻る
+    func stopSharingScreen() async {
+        #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
+        guard source == .screen, !isSwitching else { return }
+        isSwitching = true
+        isReturningToMicrophone = true
+        screen.stop()
+        await screen.waitUntilStopped()
+        isReturningToMicrophone = false
+        isSwitching = false
+        await start()
         #endif
     }
 
@@ -94,12 +135,25 @@ final class LiveSession: Identifiable {
         return url
     }
 
-    private func connectionChanged(_ connection: Connection) {
-        self.connection = connection
-        if connection == .live { publishIfNeeded() }
+    private func connectionChanged(_ connection: Connection, from source: BroadcastSource) {
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
-        if source == .screen, connection == .stopped, !isEnded { errorMessage = screen.errorMessage }
+        if source == .screen {
+            if connection == .live { hasMicrophone = screen.isMicrophoneEnabled }
+            if connection != .connecting, !isReturningToMicrophone { isSwitching = false }
+            if connection == .stopped, self.source == .screen, !isReturningToMicrophone {
+                // ロックなどで止まった。次はマイクから再開できるようにする
+                self.connection = .stopped
+                self.source = .microphone
+                hasMicrophone = true
+                if !isEnded { errorMessage = screen.errorMessage }
+                return
+            }
+        }
         #endif
+        guard source == self.source else { return }
+        // 切り替えの途中で止まるのは、配信が止まったわけではない
+        self.connection = connection == .stopped && isSwitching ? .connecting : connection
+        if connection == .live { publishIfNeeded() }
     }
 
     func publishIfNeeded() {
@@ -167,7 +221,8 @@ final class LiveSession: Identifiable {
         publishing?.cancel()
         await mic.stop()
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
-        if source == .screen { screen.stop() }
+        screen.stop()
+        await screen.waitUntilStopped()
         #endif
     }
 

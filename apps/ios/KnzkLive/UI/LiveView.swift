@@ -72,7 +72,7 @@ struct LiveView: View {
     private var banner: some View {
         if session.connection == .stopped {
             Button { Task { await session.start() } } label: {
-                Label("サーバーに再接続", systemImage: "arrow.clockwise")
+                Label("マイクで配信を再開", systemImage: "arrow.clockwise")
             }
             .buttonStyle(PrimaryStyle())
         } else if session.needsPublish {
@@ -87,27 +87,29 @@ struct LiveView: View {
 
     private var controls: some View {
         HStack {
-            Color.clear.frame(width: 56, height: 56)
+            screenButton
             Spacer()
-            if session.source == .microphone {
-                MuteButton(mic: session.mic)
-            } else {
-                Label("画面を配信中", systemImage: "iphone.badge.play")
-                    .font(.headline)
-                    .foregroundStyle(Theme.accent)
-                    .frame(height: 84)
-            }
+            MuteButton(session: session)
             Spacer()
-            Button { showsMenu = true } label: {
-                Image(systemName: "ellipsis")
-                    .font(.title3.bold())
-                    .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
-                    .background(Theme.surface, in: .circle)
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("メニュー")
+            Button { showsMenu = true } label: { ControlLabel(title: "メニュー", systemImage: "ellipsis") }
+                .buttonStyle(PressableStyle())
         }
+    }
+
+    private var screenButton: some View {
+        let isSharing = session.source == .screen
+        return Button {
+            Task { if isSharing { await session.stopSharingScreen() } else { await session.shareScreen() } }
+        } label: {
+            ControlLabel(
+                title: isSharing ? "共有をやめる" : "画面を共有",
+                systemImage: isSharing ? "rectangle.on.rectangle.slash" : "rectangle.on.rectangle",
+                isActive: isSharing,
+                isLoading: session.isSwitching
+            )
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(session.isSwitching || session.connection == .stopped)
     }
 
     private var ended: some View {
@@ -171,36 +173,69 @@ private struct StatusBadge: View {
 
 /// 声の大きさに合わせて輪が広がる。音が入っていることを、見るだけで確かめられる。
 private struct MuteButton: View {
-    @Bindable var mic: MicBroadcaster
+    @Bindable var session: LiveSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button { mic.isMuted.toggle() } label: {
-            Image(systemName: mic.isMuted ? "mic.slash.fill" : "mic.fill")
+        Button { session.isMuted.toggle() } label: {
+            Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
                 .font(.system(size: 30, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(mic.isMuted ? .white : Theme.backgroundDeep)
+                .foregroundStyle(isMuted ? .white : Theme.backgroundDeep)
                 .frame(width: 84, height: 84)
-                .background(mic.isMuted ? Theme.live : Theme.accent, in: .circle)
-                .background { if !mic.isMuted { ring } }
+                .background(isMuted ? Theme.live : Theme.accent, in: .circle)
+                .background { if !isMuted, session.source == .microphone { ring } }
         }
+        .disabled(!session.hasMicrophone)
         .buttonStyle(PressableStyle())
-        .sensoryFeedback(.impact, trigger: mic.isMuted)
-        .accessibilityLabel(mic.isMuted ? "ミュートを解除" : "ミュート")
+        .sensoryFeedback(.impact, trigger: session.isMuted)
+        .accessibilityLabel(isMuted ? "ミュートを解除" : "ミュート")
         .overlay(alignment: .bottom) {
-            if mic.isMuted {
-                Text("ミュート中").font(.caption.bold()).foregroundStyle(Theme.live).fixedSize().offset(y: 20)
+            if isMuted {
+                Text(session.hasMicrophone ? "ミュート中" : "マイクはオフ")
+                    .font(.caption.bold())
+                    .foregroundStyle(Theme.live)
+                    .fixedSize()
+                    .offset(y: 20)
             }
         }
         .padding(.bottom, 12)
     }
 
+    private var isMuted: Bool { session.isMuted || !session.hasMicrophone }
+
     private var ring: some View {
         TimelineView(.animation(minimumInterval: 1 / 30)) { _ in
-            let level = mic.level.normalized
+            let level = session.mic.level.normalized
             Circle()
                 .fill(Theme.accent.opacity(reduceMotion ? 0.15 + level * 0.35 : 0.25))
                 .scaleEffect(reduceMotion ? 1.15 : 1 + level * 0.35)
         }
+    }
+}
+
+/// 左右に置く丸いボタン。絵だけでは分かりにくいので名前も付ける
+private struct ControlLabel: View {
+    let title: String
+    let systemImage: String
+    var isActive = false
+    var isLoading = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Group {
+                if isLoading {
+                    ProgressView()
+                } else {
+                    Image(systemName: systemImage).font(.title3.bold())
+                }
+            }
+            .foregroundStyle(isActive ? Theme.backgroundDeep : .white)
+            .frame(width: 56, height: 56)
+            .background(isActive ? Theme.accent : Theme.surface, in: .circle)
+            Text(title).font(.caption2.weight(.medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+        }
+        .frame(width: 84)
+        .contentShape(.rect)
     }
 }

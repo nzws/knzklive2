@@ -28,6 +28,15 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     @Published private(set) var isMicrophoneEnabled = false
     let log: BroadcastLog
     var onChange: ((Connection) -> Void)?
+    /// 画面が選ばれたあと、取り込みを始める前に呼ぶ。マイクだけの配信をここで止める
+    var onPicked: (() async -> Void)?
+    var isMicrophoneMuted = false {
+        didSet {
+            guard let mixer, isMicrophoneMuted != oldValue else { return }
+            let settings = makeAudioSettings()
+            Task { await mixer.setAudioMixerSettings(settings) }
+        }
+    }
 
     var connection: Connection {
         switch state {
@@ -45,6 +54,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     private var encoder: VideoEncoder?
     private var consumers: [Task<Void, Never>] = []
     private var starting: Task<Void, Never>?
+    private var stopping: Task<Void, Never>?
+    private var isSessionActive = false
     private var publishing: Task<Void, Never>?
     private var monitoring: Task<Void, Never>?
     private var pathLogger: PathLogger?
@@ -94,27 +105,32 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     func stop() {
         guard state != .idle, state != .stopping else { return }
         log.write("停止します")
+        beginTearDown()
+    }
+
+    /// 止める処理が終わるまで待つ
+    func waitUntilStopped() async { await stopping?.value }
+
+    private func beginTearDown() {
         state = .stopping
-        Task { await tearDown() }
+        stopping = Task { await tearDown() }
     }
 
     private func begin(_ filter: SCContentFilter) async {
         guard state == .picking, let settings, let publishURL else { return }
         state = .starting
+        await onPicked?()
         do {
             let useMicrophone = filter.isMicrophoneEnabled
+            isMicrophoneEnabled = useMicrophone
+            isSessionActive = true
             try activateAudioSession(useMicrophone: useMicrophone)
 
             let mixer = MediaMixer(captureSessionMode: .manual, multiTrackAudioMixingEnabled: true)
             var videoMix = await mixer.videoMixerSettings
             videoMix.mode = .passthrough
             await mixer.setVideoMixerSettings(videoMix)
-            await mixer.setAudioMixerSettings(.init(
-                sampleRate: 48_000,
-                channels: 2,
-                mainTrack: useMicrophone ? 1 : 0,
-                tracks: [0: .default, 1: .default]
-            ))
+            await mixer.setAudioMixerSettings(makeAudioSettings())
             await mixer.setMonitoringEnabled(false)
 
             let log = self.log
@@ -140,14 +156,11 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             self.output = output
             self.encoder = encoder
             self.stream = stream
-            isMicrophoneEnabled = useMicrophone
             consumers = makeConsumers(output: output, encoder: encoder, mixer: mixer)
             await mixer.startRunning()
             try await stream.startCapture()
             guard state == .starting else { return }
 
-            // 効くのはこのアプリが表にいる間だけ。裏での自動ロックは端末の設定に従う
-            UIApplication.shared.isIdleTimerDisabled = true
             log.write("取り込み開始 (マイク: \(useMicrophone ? "オン" : "オフ"))")
             state = .connecting
             startMonitoring()
@@ -166,8 +179,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         log.write(message)
         guard state != .idle, state != .stopping else { return }
         notifyEnded(message)
-        state = .stopping
-        Task { await tearDown() }
+        beginTearDown()
     }
 
     /// 他のアプリを使っている間やロック中に配信が終わったことを知らせる
@@ -186,7 +198,6 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     }
 
     private func tearDown() async {
-        UIApplication.shared.isIdleTimerDisabled = false
         let picker = SCContentSharingPicker.shared
         picker.remove(self)
         picker.isActive = false
@@ -223,7 +234,9 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         settings = nil
         publishURL = nil
         isMicrophoneEnabled = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // 選択をやめただけのときは、マイクの配信が続いているので触らない
+        if isSessionActive { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        isSessionActive = false
         state = .idle
     }
 
@@ -238,6 +251,15 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }
         try session.setActive(true)
+    }
+
+    private func makeAudioSettings() -> AudioMixerSettings {
+        AudioMixerSettings(
+            sampleRate: 48_000,
+            channels: 2,
+            mainTrack: isMicrophoneEnabled ? 1 : 0,
+            tracks: [0: .default, 1: .init(isMuted: isMicrophoneMuted)]
+        )
     }
 
     private func makeCaptureConfiguration() -> SCStreamConfiguration {
@@ -463,8 +485,7 @@ extension ScreenBroadcaster: SCContentSharingPickerObserver, SCStreamDelegate {
     nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
         Task { @MainActor in
             guard self.state == .picking else { return }
-            self.state = .stopping
-            await self.tearDown()
+            self.beginTearDown()
         }
     }
 

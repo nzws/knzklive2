@@ -73,7 +73,7 @@ enum AuthAPI {
         AppConfig.apiURL.appending(path: "v1/auth/\(provider.rawValue)/\(path)")
     }
 
-    private static func post<Response: Decodable>(
+    private static func post<Response: Decodable & SendableMetatype>(
         _ provider: Provider, _ path: String, _ body: [String: String]
     ) async throws -> Response {
         var request = URLRequest(url: url(provider, path))

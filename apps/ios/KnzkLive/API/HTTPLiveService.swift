@@ -114,7 +114,7 @@ final class HTTPLiveService: LiveService {
 
     private struct Ignored: Decodable {}
 
-    private func request<Response: Decodable>(
+    private func request<Response: Decodable & SendableMetatype>(
         _ method: String,
         _ path: String,
         query: [URLQueryItem] = [],
@@ -183,7 +183,7 @@ enum HTTP {
         ) async -> URLRequest? { nil }
     }
 
-    static func send<Response: Decodable>(_ request: URLRequest, token: String? = nil) async throws -> Response {
+    static func send<Response: Decodable & SendableMetatype>(_ request: URLRequest, token: String? = nil) async throws -> Response {
         try JSON.decoder.decode(Response.self, from: try await data(request, token: token))
     }
 

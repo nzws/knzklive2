@@ -6,7 +6,7 @@ struct HomeView: View {
     @Environment(AccountStore.self) private var store
     @State private var entries: [TenantEntry]?
     @State private var tenantId: Int?
-    @State private var creating: BroadcastSource?
+    @State private var isCreating = false
     @State private var session: LiveSession?
     /// 作成画面が閉じきってから開く。閉じる途中で開くと表示されないことがある
     @State private var pending: LiveSession?
@@ -30,8 +30,7 @@ struct HomeView: View {
                         }
                     } else {
                         if let live = entry?.recentLive, live.endedAt == nil { resumeCard(live) }
-                        microphoneCard
-                        screenCard
+                        startCard
                     }
                 }
                 .padding(20)
@@ -42,13 +41,13 @@ struct HomeView: View {
             .refreshable { await load() }
         }
         .task { await load() }
-        .sheet(item: $creating, onDismiss: openPending, content: createSheet)
+        .sheet(isPresented: $isCreating, onDismiss: openPending) { createSheet }
         .fullScreenCover(item: $session, onDismiss: { Task { await load() } }) { LiveView(session: $0) }
         .errorAlert($errorMessage)
     }
 
-    private var microphoneCard: some View {
-        Button { creating = .microphone } label: {
+    private var startCard: some View {
+        Button { isCreating = true } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 34, weight: .semibold))
@@ -56,8 +55,8 @@ struct HomeView: View {
                     .frame(width: 76, height: 76)
                     .background(Theme.accent, in: .circle)
                 Spacer(minLength: 56)
-                Text("マイクで配信").font(.title.bold()).foregroundStyle(.white)
-                Text("画像を1枚選んで、すぐに話し始められます")
+                Text("配信を始める").font(.title.bold()).foregroundStyle(.white)
+                Text("声とコメントで気軽に。画面の共有は、始めたあとからでも切り替えられます")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.75))
                     .padding(.top, 6)
@@ -77,28 +76,6 @@ struct HomeView: View {
         .disabled(entry == nil)
     }
 
-    private var screenCard: some View {
-        Button { creating = .screen } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "iphone.badge.play")
-                    .font(.title2)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 36)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("画面を配信").font(.headline).foregroundStyle(.white)
-                    Text("ゲームやアプリの画面と音").font(.subheadline).foregroundStyle(Theme.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Theme.secondary)
-            }
-            .padding(20)
-            .card()
-            .contentShape(.rect(cornerRadius: Theme.radius))
-        }
-        .buttonStyle(PressableStyle())
-        .disabled(entry == nil)
-    }
-
     private func resumeCard(_ live: Live) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
@@ -107,13 +84,9 @@ struct HomeView: View {
                     .foregroundStyle(Theme.warning)
                 Text(live.title).font(.headline).lineLimit(2)
             }
-            HStack(spacing: 12) {
-                Button("マイクで再開") { open(LiveSession(live: live, source: .microphone, service: service)) }
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(Theme.backgroundDeep)
-                Button("画面で再開") { open(LiveSession(live: live, source: .screen, service: service)) }
-                    .buttonStyle(.bordered)
-            }
+            Button("配信を再開") { open(LiveSession(live: live, service: service)) }
+                .buttonStyle(.borderedProminent)
+                .foregroundStyle(Theme.backgroundDeep)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
@@ -121,11 +94,11 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func createSheet(_ source: BroadcastSource) -> some View {
+    private var createSheet: some View {
         if let tenant = entry?.tenant {
-            CreateLiveView(tenant: tenant, source: source, service: service) { live, announcement in
-                pending = LiveSession(live: live, source: source, service: service, announcement: announcement)
-                creating = nil
+            CreateLiveView(tenant: tenant, service: service) { live, announcement in
+                pending = LiveSession(live: live, service: service, announcement: announcement)
+                isCreating = false
             }
         }
     }
@@ -172,8 +145,4 @@ struct HomeView: View {
             errorMessage = error.localizedDescription
         }
     }
-}
-
-extension BroadcastSource: Identifiable {
-    var id: Self { self }
 }
