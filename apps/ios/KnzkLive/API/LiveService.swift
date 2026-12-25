@@ -18,6 +18,6 @@ protocol LiveService: AnyObject {
     func hide(_ type: AutoModType, _ value: String, tenantId: Int) async throws
     /// 切れると終わる。つなぎ直しは呼び出し側で行う
     func events(_ id: Int, after commentId: Int) -> AsyncThrowingStream<LiveEvent, Error>
-    /// ログインに使った Mastodon / Misskey へ投稿する
+    /// ログインに使ったサーバーへ投稿する
     func post(_ text: String, visibility: PostVisibility) async throws
 }

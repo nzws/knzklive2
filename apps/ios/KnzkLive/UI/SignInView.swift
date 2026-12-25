@@ -5,13 +5,11 @@ struct SignInView: View {
     @Environment(AccountStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @AppStorage("mastodonServer") private var mastodonServer = ""
-    @AppStorage("misskeyServer") private var misskeyServer = ""
+    @AppStorage("server") private var server = ""
     /// はじめはロゴだけを中央に出し、そのあとボタンを出す
     @State private var isRevealed = false
-    /// ドメインを聞いている相手
-    @State private var asking: Provider?
-    @State private var loading: Provider?
+    @State private var isAsking = false
+    @State private var isLoading = false
     @State private var errorMessage: String?
     #if DEBUG
     @State private var showsDemo = false
@@ -37,11 +35,9 @@ struct SignInView: View {
                     .foregroundStyle(Color(hex: 0x5A6880))
                     .padding(.top, 32)
                     .transition(Self.reveal(delay: 0.2))
-                VStack(spacing: 12) {
-                    ForEach(Provider.allCases) { button($0) }
-                }
-                .padding(.top, 48)
-                .transition(Self.reveal(delay: 0.3))
+                signInButton
+                    .padding(.top, 48)
+                    .transition(Self.reveal(delay: 0.3))
             }
         }
         .frame(maxHeight: .infinity)
@@ -72,19 +68,15 @@ struct SignInView: View {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.3 : 1.5))
             showControls()
         }
-        .alert(
-            "\(asking?.name ?? "") のサーバー",
-            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
-            presenting: asking
-        ) { provider in
-            TextField(provider == .mastodon ? "mastodon.social" : "misskey.io", text: server(provider))
+        .alert("サーバーのドメイン", isPresented: $isAsking) {
+            TextField("例: mastodon.social", text: $server)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("キャンセル", role: .cancel) {}
-            Button("ログイン") { signIn(provider) }
-        } message: { _ in
-            Text("アカウントがあるサーバーのドメインを入力してください。")
+            Button("ログイン", action: signIn)
+        } message: {
+            Text("Mastodon・Misskey・mycroblog のアカウントがあるサーバーのドメインを入力してください。")
         }
         .errorAlert($errorMessage)
         #if DEBUG
@@ -109,12 +101,12 @@ struct SignInView: View {
         .opacity.combined(with: .offset(y: 12)).animation(.spring(duration: 0.5, bounce: 0).delay(delay))
     }
 
-    private func button(_ provider: Provider) -> some View {
+    private var signInButton: some View {
         Button {
-            asking = provider
+            isAsking = true
         } label: {
             Group {
-                if loading == provider { ProgressView() } else { Text("Login with \(provider.name)") }
+                if isLoading { ProgressView() } else { Text("ログイン") }
             }
             .font(.headline)
             .foregroundStyle(.white)
@@ -124,20 +116,16 @@ struct SignInView: View {
             .contentShape(.rect(cornerRadius: 16))
         }
         .buttonStyle(PressableStyle())
-        .disabled(loading != nil)
+        .disabled(isLoading)
     }
 
-    private func server(_ provider: Provider) -> Binding<String> {
-        provider == .mastodon ? $mastodonServer : $misskeyServer
-    }
-
-    private func signIn(_ provider: Provider) {
-        guard loading == nil else { return }
-        loading = provider
+    private func signIn() {
+        guard !isLoading else { return }
+        isLoading = true
         Task {
-            defer { loading = nil }
+            defer { isLoading = false }
             do {
-                try await store.signIn(provider, server: server(provider).wrappedValue) { url in
+                try await store.signIn(server: server) { url in
                     // 戻り先のドメインとこのアプリの対応を iOS が確かめるので、結果が他のアプリに渡らない
                     try await webAuthenticationSession.authenticate(
                         using: url,

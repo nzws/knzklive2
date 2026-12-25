@@ -25,14 +25,12 @@ final class AccountStore {
 
     /// - Parameter authenticate: ログイン画面を開き、戻ってきた URL を返す
     func signIn(
-        _ provider: Provider,
-        server: String,
+        server input: String,
         authenticate: (URL) async throws -> URL
     ) async throws {
-        guard let domain = Account.domain(from: server) else {
-            throw ServiceError(message: "サーバーのドメインを確認してください。")
-        }
         let previous = sessionID
+        let server = try await AuthAPI.server(for: input)
+        let (provider, domain) = (server.type, server.domain)
         let state = Data.random(32).base64URL
         let verifier = Data.random(32).base64URL
         let callback = try await authenticate(
@@ -45,7 +43,7 @@ final class AccountStore {
         case nil: break
         case "access_denied": throw CancellationError()
         case "unsupported_server":
-            throw ServiceError(message: "このサーバーには対応していません。Misskey は 2023.9.0 以降が必要です。")
+            throw ServiceError(message: "このサーバーではログインできません。")
         default: throw ServiceError(message: "ログインできませんでした。")
         }
         // この端末で始めたログインの結果だけを受け付ける

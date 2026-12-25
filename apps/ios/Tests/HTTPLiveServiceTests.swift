@@ -92,6 +92,29 @@ struct HTTPLiveServiceTests {
         #expect(events.expiredCount == 0)
     }
 
+    @Test func 入力からログイン先のサーバーを調べる() async throws {
+        StubServer.start { _ in (200, #"{ "type": "mycroblog", "domain": "example.com" }"#) }
+        let server = try await AuthAPI.server(for: "https://Example.com/@user")
+        #expect(server == LoginServer(type: .mycroblog, domain: "example.com"))
+        #expect(StubServer.calls.map(\.path) == ["/v1/auth/server"])
+    }
+
+    @Test func ログインできないサーバーなら理由を伝える() async {
+        StubServer.start { _ in (422, #"{ "errorCode": "unsupported_server_version" }"#) }
+        await #expect {
+            try await AuthAPI.server(for: "example.com")
+        } throws: { error in
+            (error as? ServiceError)?.message.contains("2023.9.0") == true
+        }
+    }
+
+    @Test func mycroblogへはサーバーから投稿する() async throws {
+        StubServer.start { _ in (200, #"{ "success": true }"#) }
+        let account = Account(provider: .mycroblog, domain: "example.com", providerToken: "a", liveToken: "b")
+        try await FediversePost.send("hello", visibility: .everyone, account: account)
+        #expect(StubServer.calls == [.init(path: "/v1/auth/mycroblog/statuses", authorization: nil)])
+    }
+
     @Test func ログアウトしたあとは送らない() async {
         startServer(refresh: (200, #"{ "liveToken": "new" }"#))
         let service = makeService()

@@ -25,19 +25,7 @@ struct InputRuleTests {
 }
 
 struct AccountTests {
-    @Test(arguments: [
-        "example.com", " Example.com ", "https://example.com/@user", "@user@example.com", "user@example.com"
-    ])
-    func 入力からドメインを取り出す(_ input: String) {
-        #expect(Account.domain(from: input) == "example.com")
-    }
-
-    @Test(arguments: ["", "localhost", "https://", "exa mple.com", "example.com:3000"])
-    func ドメインではない入力は受け付けない(_ input: String) {
-        #expect(Account.domain(from: input) == nil)
-    }
-
-    @Test func MisskeyのログインだけにcodeChallengeを付ける() throws {
+    @Test func Mastodon以外のログインにcodeChallengeを付ける() throws {
         // RFC 7636 の例
         let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
         func query(_ provider: Provider) -> [String: String] {
@@ -46,7 +34,9 @@ struct AccountTests {
             return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
         }
         #expect(query(.mastodon) == ["domain": "example.com", "state": "state"])
-        #expect(query(.misskey)["codeChallenge"] == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        for provider in [Provider.misskey, .mycroblog] {
+            #expect(query(provider)["codeChallenge"] == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        }
     }
 }
 

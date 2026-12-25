@@ -16,6 +16,13 @@ enum FediversePost {
             request = URLRequest(url: base.appending(path: "api/notes/create"))
             body["text"] = text
             body["i"] = account.providerToken
+        case .mycroblog:
+            // トークンはサーバーが持っているので、サーバーから投稿してもらう
+            request = URLRequest(url: AppConfig.apiURL.appending(path: "v1/auth/mycroblog/statuses"))
+            body["domain"] = account.domain
+            body["token"] = account.providerToken
+            body["text"] = text
+            if visibility == .home { body["visibility"] = "unlisted" }
         }
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

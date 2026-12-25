@@ -15,39 +15,62 @@ enum AppConfig {
     }()
 }
 
-enum Provider: String, Codable, CaseIterable, Identifiable {
+enum Provider: String, Codable {
     case mastodon
     case misskey
-
-    var id: Self { self }
-    var name: String { self == .mastodon ? "Mastodon" : "Misskey" }
+    case mycroblog
 }
 
 struct Account: Codable, Equatable {
     var provider: Provider
     var domain: String
-    /// Mastodon / Misskey への投稿に使う
+    /// ログインに使ったサーバーへの投稿に使う
     var providerToken: String
     var liveToken: String
+}
 
-    /// `https://example.com/@user` や `@user@example.com` のような入力からドメインを取り出す
-    static func domain(from input: String) -> String? {
-        var text = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let range = text.range(of: "://") { text = String(text[range.upperBound...]) }
-        text = text.split(separator: "/").first.map(String.init) ?? ""
-        text = text.split(separator: "@").last.map(String.init) ?? ""
-        guard text.contains("."), text.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }) else {
-            return nil
-        }
-        return text
-    }
+/// ログイン先のサーバー
+struct LoginServer: Decodable, Equatable {
+    var type: Provider
+    /// 実際にログインするサーバー。入力したドメインと違うことがある
+    var domain: String
 }
 
 /// ログインの通信
 enum AuthAPI {
+    /// ログイン画面を開く前に、ログインできるサーバーかを確かめる。`https://example.com/@user` のような入力でもよい
+    static func server(for input: String) async throws -> LoginServer {
+        let url = AppConfig.apiURL.appending(path: "v1/auth/server")
+            .appending(queryItems: [URLQueryItem(name: "domain", value: input)])
+        do {
+            return try await HTTP.send(URLRequest(url: url))
+        } catch let error as HTTP.StatusError {
+            throw ServiceError(message: serverMessage(error.code))
+        }
+    }
+
+    private static func serverMessage(_ code: String?) -> String {
+        switch code {
+        case "invalid_request", "invalid_domain":
+            "ドメインを確認してください。「example.com」のように入力します。"
+        case "server_not_found":
+            "サーバーが見つからないか、応答がありません。ドメインを確認してください。"
+        case "unsupported_server":
+            "ログインに対応したサーバーではありません。Mastodon・Misskey・mycroblog のアカウントがあるサーバーのドメインを入力してください。"
+        case "unsupported_server_version":
+            "このサーバーは Misskey のバージョンが古いため、ログインできません。2023.9.0 以降が必要です。"
+        case "server_login_disabled":
+            "このサーバーは、外部のアプリからのログインを許可していません。サーバーの管理者にお問い合わせください。"
+        case "too_many_requests":
+            "リクエストが多すぎます。しばらく待ってからもう一度お試しください。"
+        default:
+            "サーバーを確認できませんでした。もう一度お試しください。"
+        }
+    }
+
     static func loginURL(_ provider: Provider, domain: String, state: String, verifier: String) -> URL {
         var query = [URLQueryItem(name: "domain", value: domain), URLQueryItem(name: "state", value: state)]
-        if provider == .misskey {
+        if provider != .mastodon {
             let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
             query.append(URLQueryItem(name: "codeChallenge", value: challenge))
         }
@@ -58,12 +81,19 @@ enum AuthAPI {
         struct Response: Decodable {
             let mastodonToken: String?
             let misskeyToken: String?
+            let mycroblogToken: String?
             let liveToken: String
         }
         var body = ["domain": domain, "code": code]
-        if provider == .misskey { body["codeVerifier"] = verifier }
+        if provider != .mastodon { body["codeVerifier"] = verifier }
         let response: Response = try await post(provider, "token", body)
-        guard let token = provider == .mastodon ? response.mastodonToken : response.misskeyToken else {
+        let token =
+            switch provider {
+            case .mastodon: response.mastodonToken
+            case .misskey: response.misskeyToken
+            case .mycroblog: response.mycroblogToken
+            }
+        guard let token else {
             throw ServiceError(message: "ログインできませんでした。")
         }
         return Account(provider: provider, domain: domain, providerToken: token, liveToken: response.liveToken)
