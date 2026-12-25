@@ -139,7 +139,7 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         var orientation = reported ?? .up
         if orientation == .up, height > width, let screen, screen.width > screen.height {
             // 端末の上側が左にあると、画面の上側はフレームの右を向く
-            orientation = device == .landscapeRight ? .right : .left
+            orientation = device == .landscapeRight ? .left : .right
         }
 
         let attachedText = attached.map { "\($0) \(type(of: $0))" } ?? "なし"
@@ -272,8 +272,9 @@ private final class FrameRotator {
     func upright(_ source: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> CVPixelBuffer? {
         let rotation: CFString
         switch orientation {
-        case .right, .rightMirrored: rotation = kVTRotation_CW90
-        case .left, .leftMirrored: rotation = kVTRotation_CCW90
+        // 値は画面がどちらへ回っているかを表すので、写真の向きとは逆に戻す
+        case .right, .rightMirrored: rotation = kVTRotation_CCW90
+        case .left, .leftMirrored: rotation = kVTRotation_CW90
         case .down, .downMirrored: rotation = kVTRotation_180
         default: return source
         }
