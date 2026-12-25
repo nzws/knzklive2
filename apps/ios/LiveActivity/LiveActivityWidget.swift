@@ -98,18 +98,24 @@ private struct MuteButton: View {
     private var isMuted: Bool { state.isMuted || !state.hasMicrophone }
 
     var body: some View {
-        Button(intent: ToggleMuteIntent()) {
-            Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
-                .font(.title3.bold())
-                .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(isMuted ? .white : Theme.backgroundDeep)
-                .frame(width: 52, height: 52)
-                .background(isMuted ? Theme.live : Theme.accent, in: .circle)
-        }
-        .buttonStyle(.plain)
-        .disabled(!state.hasMicrophone || state.status == .stopped)
-        .opacity(state.status == .stopped ? 0.4 : 1)
-        .accessibilityLabel(isMuted ? "ミュートを解除" : "ミュート")
+        Toggle(isOn: isMuted, intent: SetMuteIntent()) { Text("ミュート") }
+            .toggleStyle(MuteToggleStyle())
+            .disabled(!state.hasMicrophone || state.status == .stopped)
+            .opacity(state.status == .stopped ? 0.4 : 1)
+    }
+}
+
+private struct MuteToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let isMuted = configuration.isOn
+        Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
+            .font(.title3.bold())
+            .contentTransition(.symbolEffect(.replace))
+            .foregroundStyle(isMuted ? .white : Theme.backgroundDeep)
+            .frame(width: 52, height: 52)
+            .background(isMuted ? Theme.live : Theme.accent, in: .circle)
+            .contentShape(.circle)
+            .accessibilityLabel(isMuted ? "ミュートを解除" : "ミュート")
     }
 }
 

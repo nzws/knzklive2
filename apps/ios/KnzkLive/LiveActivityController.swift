@@ -18,8 +18,9 @@ final class LiveActivityController {
         }
     }
 
-    func show(_ state: LiveActivityAttributes.ContentState, title: String) async {
-        guard activity == nil else { return await update(state) }
+    /// - Parameter force: 前と同じ内容でも送る
+    func show(_ state: LiveActivityAttributes.ContentState, title: String, force: Bool = false) async {
+        guard activity == nil else { return await update(state, force: force) }
         // 設定で切られていることもある。出せなくても配信は続ける
         guard state.status == .live, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         activity = try? Activity.request(
@@ -28,8 +29,8 @@ final class LiveActivityController {
         if activity != nil { last = state }
     }
 
-    private func update(_ state: LiveActivityAttributes.ContentState) async {
-        guard let activity, state != last else { return }
+    private func update(_ state: LiveActivityAttributes.ContentState, force: Bool) async {
+        guard let activity, force || state != last else { return }
         last = state
         let previous = pending
         let task = Task {
