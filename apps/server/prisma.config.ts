@@ -1,5 +1,12 @@
-import './src/env';
+import dotenv from 'dotenv';
+import path from 'path';
 import { defineConfig } from 'prisma/config';
+
+// 本番イメージには src が無いので、src/env.ts は使わずここで読み込む
+dotenv.config({
+  path: path.resolve(__dirname, '../../.env'),
+  quiet: true
+});
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',

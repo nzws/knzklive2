@@ -3,8 +3,8 @@
 ## 必要なもの
 
 - Docker / Docker Compose
-- Node.js v18.x~
-- Yarn
+- Node.js v26 (`.nvmrc`)
+- Yarn（リポジトリに含まれる版が使われます。Node.js v26 には Corepack が付属しないので、`npm i -g yarn` などで `yarn` コマンドを用意してください）
 
 ## Mastodon に対する要件
 
@@ -16,7 +16,7 @@
 # 初回
 cp .env.development .env
 yarn
-yarn workspace server prisma generate
+yarn turbo:build
 yarn workspace server cli generateKey >> .env
 
 # 毎回
@@ -40,3 +40,14 @@ yarn workspace server cli addUser --account=nzws@don.nzws.me --create-tenant
 ```bash
 yarn dev:sql
 ```
+
+## Lint とテスト
+
+```bash
+yarn lint          # oxfmt と oxlint
+yarn format        # oxfmt で整形
+yarn turbo:lint    # 型チェック
+yarn turbo:test    # ユニットテスト
+```
+
+E2E テストは [apps/e2e/README.md](../../apps/e2e/README.md) を参照してください。
