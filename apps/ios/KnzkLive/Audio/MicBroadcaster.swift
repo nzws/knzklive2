@@ -193,8 +193,9 @@ final class MicBroadcaster {
             do {
                 let url = try await target()
                 if lastURL == nil {
-                    await PushServer.waitUntilAwake(url)
+                    let ready = await ContinuousClock().measure { await PushServer.waitUntilAwake(url) }
                     try Task.checkCancellation()
+                    log.write("配信サーバーの準備を確かめました (\(ready.formatted(.units(allowed: [.milliseconds]))))")
                 }
                 lastURL = url
                 try await publishOnce(url: url, mixer: mixer)
