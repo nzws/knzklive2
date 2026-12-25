@@ -1,0 +1,122 @@
+import SwiftUI
+
+struct LiveMenu: View {
+    let session: LiveSession
+    let onLeave: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmsEnd = false
+    @State private var isEnding = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(session.live.title).font(.headline)
+                        if let viewers = session.viewers {
+                            Text("視聴中 \(viewers.current.formatted()) 人・のべ \(viewers.sum.formatted()) 人")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.secondary)
+                        }
+                    }
+                }
+                Section {
+                    if let url = URL(string: session.live.publicUrl) {
+                        ShareLink(item: url) { Label("リンクを共有", systemImage: "square.and.arrow.up") }
+                    }
+                    NavigationLink { EditLiveView(session: session) } label: {
+                        Label("配信情報を編集", systemImage: "pencil")
+                    }
+                    NavigationLink { LogView(log: session.log) } label: {
+                        Label("接続の記録", systemImage: "list.bullet.rectangle")
+                    }
+                }
+                Section {
+                    Button(role: .destructive) { confirmsEnd = true } label: {
+                        if isEnding { ProgressView() } else { Label("配信を終了", systemImage: "stop.circle.fill") }
+                    }
+                    .disabled(isEnding)
+                    .confirmationDialog("配信を終了しますか？", isPresented: $confirmsEnd, titleVisibility: .visible) {
+                        Button("配信を終了", role: .destructive, action: end)
+                    } message: {
+                        Text("終了した配信は再開できません。")
+                    }
+                    if session.connection == .stopped {
+                        Button("終了せずにホームへ戻る", action: onLeave)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.backdrop)
+            .navigationTitle("配信メニュー")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("閉じる") { dismiss() } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func end() {
+        isEnding = true
+        Task {
+            await session.end()
+            isEnding = false
+            dismiss()
+        }
+    }
+}
+
+private struct EditLiveView: View {
+    let session: LiveSession
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+    @State private var description: String
+    @State private var sensitive: Bool
+    @State private var isSaving = false
+
+    init(session: LiveSession) {
+        self.session = session
+        _title = State(initialValue: session.live.title)
+        _description = State(initialValue: session.live.description ?? "")
+        _sensitive = State(initialValue: session.live.sensitive)
+    }
+
+    var body: some View {
+        Form {
+            TextField("タイトル", text: $title)
+            TextField("説明文", text: $description, axis: .vertical).lineLimit(3...8)
+            Toggle("センシティブな内容を含む", isOn: $sensitive)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.backdrop)
+        .navigationTitle("配信情報を編集")
+        .toolbar {
+            Button("保存") {
+                isSaving = true
+                Task {
+                    let isSaved = await session.update(
+                        title: String(title.prefix(100)), description: description, sensitive: sensitive
+                    )
+                    isSaving = false
+                    if isSaved { dismiss() }
+                }
+            }
+            .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
+        }
+    }
+}
+
+private struct LogView: View {
+    @ObservedObject var log: BroadcastLog
+
+    var body: some View {
+        List(log.entries.reversed()) { entry in
+            Text(entry.text).font(.caption.monospaced()).textSelection(.enabled)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.backdrop)
+        .navigationTitle("接続の記録")
+        .toolbar { ShareLink(item: log.fileURL) }
+    }
+}

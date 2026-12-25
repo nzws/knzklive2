@@ -1,4 +1,3 @@
-#if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
 import HaishinKit
 
 /// 送信が詰まったら映像のビットレートを下げ、落ち着いたら少しずつ戻す。
@@ -7,7 +6,7 @@ actor NetworkBitRateStrategy: StreamBitRateStrategy {
     let mamimumVideoBitRate: Int
     let mamimumAudioBitRate = 0
 
-    private let encoder: VideoEncoder
+    private let onBitRate: @Sendable (Int) -> Void
     private let minimumVideoBitRate = 300_000
     private var current: Int
     private var stableCount = 0
@@ -17,12 +16,17 @@ actor NetworkBitRateStrategy: StreamBitRateStrategy {
     private let onStalled: @Sendable () -> Void
     private var stalledCount = 0
 
-    init(encoder: VideoEncoder, maximumVideoBitRate: Int, onStalled: @escaping @Sendable () -> Void) {
-        self.encoder = encoder
+    /// 音声だけのときは onStalled だけを渡す
+    init(
+        maximumVideoBitRate: Int = 0,
+        onBitRate: @escaping @Sendable (Int) -> Void = { _ in },
+        onStalled: @escaping @Sendable () -> Void
+    ) {
+        self.onBitRate = onBitRate
         self.onStalled = onStalled
         mamimumVideoBitRate = maximumVideoBitRate
         current = maximumVideoBitRate
-        encoder.setBitRate(maximumVideoBitRate)
+        onBitRate(maximumVideoBitRate)
     }
 
     func adjustBitrate(_ event: NetworkMonitorEvent, stream: some StreamConvertible) async {
@@ -41,7 +45,7 @@ actor NetworkBitRateStrategy: StreamBitRateStrategy {
             stableCount = 0
             current = mamimumVideoBitRate
         }
-        encoder.setBitRate(current)
+        onBitRate(current)
     }
 
     private func checkStall(_ report: NetworkMonitorReport) {
@@ -53,4 +57,3 @@ actor NetworkBitRateStrategy: StreamBitRateStrategy {
         if stalledCount == Self.stalledLimit { onStalled() }
     }
 }
-#endif
