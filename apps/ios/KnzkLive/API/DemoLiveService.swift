@@ -20,7 +20,7 @@ final class DemoLiveService: LiveService {
         current = Live(
             id: 1, userId: 1, startedAt: nil, endedAt: Date(), title: "デモ配信", description: nil,
             sensitive: false, privacy: .everyone, hashtag: nil, watchingSumCount: 0, isPushing: false,
-            publicUrl: "https://knzk.live/@demo/1", tenant: Self.tenant, thumbnail: nil
+            publicUrl: "https://live.knzk.me/@demo/1", tenant: Self.tenant, thumbnail: nil
         )
     }
 

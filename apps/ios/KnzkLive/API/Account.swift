@@ -5,8 +5,8 @@ import Observation
 import Security
 
 enum AppConfig {
-    static let webURL = URL(string: "https://knzk.live")!
-    static let apiURL = URL(string: "https://api.knzk.live")!
+    static let webURL = URL(string: "https://live.knzk.me")!
+    static let apiURL = URL(string: "https://api-live.knzk.me")!
 
     static var isLocal: Bool { apiURL.scheme == "http" }
 
