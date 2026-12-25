@@ -27,5 +27,11 @@
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "turbo": "2.11.17"
+  },
+  "resolutions": {
+    "effect": "3.22.6",
+    "js-beautify": "2.0.3",
+    "minimatch": "11.0.23",
+    "mysql2": "3.27.0"
   }
 }
