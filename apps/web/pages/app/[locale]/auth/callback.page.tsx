@@ -1,7 +1,7 @@
 import { Center, Spinner } from '@chakra-ui/react';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { defaultGetStaticPaths } from '~/utils/data-fetching/default-static-paths';
 import { defaultStaticProps } from '~/utils/data-fetching/default-static-props';
 import { useAPIError } from '~/utils/hooks/api/use-api-error';
@@ -12,16 +12,24 @@ const Page: NextPage = () => {
   const [error, setError] = useState<Error>();
   useAPIError(error);
   const { query } = useRouter();
+  const isStarted = useRef(false);
 
   useEffect(() => {
-    const code = query.code || query.session;
-    if (!code || typeof code !== 'string' || !signInCallback) {
+    const { code, state, domain } = query;
+    if (
+      typeof code !== 'string' ||
+      typeof state !== 'string' ||
+      typeof domain !== 'string' ||
+      !signInCallback ||
+      isStarted.current
+    ) {
       return;
     }
+    isStarted.current = true;
 
     void (async () => {
       try {
-        await signInCallback(code);
+        await signInCallback({ code, state, domain });
       } catch (e) {
         setError(e as Error);
         return;

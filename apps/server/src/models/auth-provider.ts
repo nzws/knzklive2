@@ -7,15 +7,20 @@ export const AuthProviders = (
     createClient: async (
       domain: string,
       clientId: string,
-      clientSecret: string
+      clientSecret: string,
+      redirectUrl: string
     ) => {
-      await prismaAuthProvider.create({
-        data: {
-          domain,
-          type: AuthProviderType.Mastodon,
-          clientId,
-          clientSecret
-        }
+      const data = {
+        type: AuthProviderType.Mastodon,
+        clientId,
+        clientSecret,
+        redirectUrl
+      };
+
+      await prismaAuthProvider.upsert({
+        where: { domain },
+        create: { domain, ...data },
+        update: data
       });
     },
     get: async (domain: string) => {

@@ -1,5 +1,8 @@
 export const GITHUB_URL = 'https://github.com/nzws/knzklive2';
-export const USERNAME_REGEX = /[a-z0-9_]+/;
+// Mastodon / Misskey のどちらでも使える文字だけを許可する
+export const USERNAME_REGEX = /^[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?$/;
+// ログインを始めたブラウザーが発行する値
+export const STATE_PATTERN = '^[0-9a-zA-Z_-]{16,128}$';
 
 export const REDIS_CONNECTION = {
   host: process.env.REDIS_HOST || 'localhost',

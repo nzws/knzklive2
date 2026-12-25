@@ -7772,6 +7772,8 @@ __metadata:
     koa: "npm:3.3.1"
     koa-logger: "npm:4.0.0"
     typescript: "npm:7.1.2"
+    vite: "npm:8.4.6"
+    vitest: "npm:5.1.2"
     ws: "npm:8.23.4"
   languageName: unknown
   linkType: soft
@@ -8303,6 +8305,7 @@ __metadata:
     striptags: "npm:3.2.0"
     tsx: "npm:4.23.16"
     typescript: "npm:7.1.2"
+    undici: "npm:8.14.1"
     vite: "npm:8.4.6"
     vitest: "npm:5.1.2"
     ws: "npm:8.23.4"
@@ -9160,7 +9163,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"undici@npm:^8.14.1, undici@npm:^8.4.1":
+"undici@npm:8.14.1, undici@npm:^8.14.1, undici@npm:^8.4.1":
   version: 8.14.1
   resolution: "undici@npm:8.14.1"
   checksum: 10/1a45107ebb486f4ed6061952b16416c5c5a2f18f117a866af7e00fc1e4b6c2a18f20f1f19785c45bd6160ffa2ac63b52495eceb64f64528e1cb70982e704f513
@@ -9450,6 +9453,7 @@ __metadata:
     react-use: "npm:17.6.1"
     swr: "npm:2.5.1"
     typescript: "npm:7.1.2"
+    undici: "npm:8.14.1"
     vite: "npm:8.4.6"
     vitest: "npm:5.1.2"
   languageName: unknown

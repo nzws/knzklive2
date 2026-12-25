@@ -5,8 +5,9 @@ export class NewWindow {
     const left = (screen.width - width) / 2;
     const top = (screen.height - height) / 2;
 
+    // 外部のページからこのページを操作できないように、空のウィンドウを開いて切り離してから移動する
     this.currentWindow = window.open(
-      url,
+      'about:blank',
       id,
       [`width=${width}`, `height=${height}`, `left=${left}`, `top=${top}`].join(
         ','
@@ -15,6 +16,8 @@ export class NewWindow {
     if (!this.currentWindow) {
       throw new Error('Failed to open window');
     }
+    this.currentWindow.opener = null;
+    this.currentWindow.location.href = url;
   }
 
   close(): void {

@@ -1,12 +1,12 @@
 import type { AspidaClient } from 'aspida';
 import { dataToURLString } from 'aspida';
 import type { Methods as Methods_b3exqt } from './v1/about';
-import type { Methods as Methods_zo9ena } from './v1/auth/mastodon/callback';
+import type { Methods as Methods_11s0s81 } from './v1/auth/mastodon/callback/_domain@string';
 import type { Methods as Methods_yck5jm } from './v1/auth/mastodon/login';
 import type { Methods as Methods_g7lqtw } from './v1/auth/mastodon/refresh';
 import type { Methods as Methods_1alo4nn } from './v1/auth/mastodon/revoke';
 import type { Methods as Methods_vwwzrm } from './v1/auth/mastodon/token';
-import type { Methods as Methods_4j9x8 } from './v1/auth/misskey/callback';
+import type { Methods as Methods_tmbgln } from './v1/auth/misskey/callback/_domain@string';
 import type { Methods as Methods_rweivk } from './v1/auth/misskey/login';
 import type { Methods as Methods_7ek692 } from './v1/auth/misskey/refresh';
 import type { Methods as Methods_12e73wp } from './v1/auth/misskey/revoke';
@@ -97,12 +97,18 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
       auth: {
         mastodon: {
           callback: {
-            get: (option: { query: Methods_zo9ena['get']['query'], config?: T | undefined }) =>
-              fetch<Methods_zo9ena['get']['resBody']>(prefix, PATH1, GET, option).json(),
-            $get: (option: { query: Methods_zo9ena['get']['query'], config?: T | undefined }) =>
-              fetch<Methods_zo9ena['get']['resBody']>(prefix, PATH1, GET, option).json().then(r => r.body),
-            $path: (option?: { method?: 'get' | undefined; query: Methods_zo9ena['get']['query'] } | undefined) =>
-              `${prefix}${PATH1}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+            _domain: (val4: string) => {
+              const prefix4 = `${PATH1}/${val4}`;
+
+              return {
+                get: (option: { query: Methods_11s0s81['get']['query'], config?: T | undefined }) =>
+                  fetch<Methods_11s0s81['get']['resBody']>(prefix, prefix4, GET, option).json(),
+                $get: (option: { query: Methods_11s0s81['get']['query'], config?: T | undefined }) =>
+                  fetch<Methods_11s0s81['get']['resBody']>(prefix, prefix4, GET, option).json().then(r => r.body),
+                $path: (option?: { method?: 'get' | undefined; query: Methods_11s0s81['get']['query'] } | undefined) =>
+                  `${prefix}${prefix4}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+              };
+            },
           },
           login: {
             get: (option: { query: Methods_yck5jm['get']['query'], config?: T | undefined }) =>
@@ -136,12 +142,18 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
         },
         misskey: {
           callback: {
-            get: (option: { query: Methods_4j9x8['get']['query'], config?: T | undefined }) =>
-              fetch<Methods_4j9x8['get']['resBody']>(prefix, PATH6, GET, option).json(),
-            $get: (option: { query: Methods_4j9x8['get']['query'], config?: T | undefined }) =>
-              fetch<Methods_4j9x8['get']['resBody']>(prefix, PATH6, GET, option).json().then(r => r.body),
-            $path: (option?: { method?: 'get' | undefined; query: Methods_4j9x8['get']['query'] } | undefined) =>
-              `${prefix}${PATH6}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+            _domain: (val4: string) => {
+              const prefix4 = `${PATH6}/${val4}`;
+
+              return {
+                get: (option: { query: Methods_tmbgln['get']['query'], config?: T | undefined }) =>
+                  fetch<Methods_tmbgln['get']['resBody']>(prefix, prefix4, GET, option).json(),
+                $get: (option: { query: Methods_tmbgln['get']['query'], config?: T | undefined }) =>
+                  fetch<Methods_tmbgln['get']['resBody']>(prefix, prefix4, GET, option).json().then(r => r.body),
+                $path: (option?: { method?: 'get' | undefined; query: Methods_tmbgln['get']['query'] } | undefined) =>
+                  `${prefix}${prefix4}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+              };
+            },
           },
           login: {
             get: (option: { query: Methods_rweivk['get']['query'], config?: T | undefined }) =>

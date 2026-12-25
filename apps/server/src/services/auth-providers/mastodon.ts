@@ -1,5 +1,4 @@
 import { AuthProviderType } from '../../generated/prisma/client';
-import isValidDomain from 'is-valid-domain';
 import { authProviders } from '../../models';
 import { GITHUB_URL } from '../../utils/constants';
 import { AuthProvider, ExternalUser, RelationData } from './_base';
@@ -45,26 +44,19 @@ const scopes = ['read:follows', 'read:accounts', 'write:statuses'];
 
 // docs: https://docs.joinmastodon.org/methods/apps/oauth/
 export class AuthMastodon extends AuthProvider {
-  private readonly domain: string;
-
   constructor(domain: string) {
-    domain = domain.toLowerCase();
-    if (!isValidDomain(domain)) {
-      throw new Error('Invalid domain');
-    }
-
-    super('mastodon');
-    this.domain = domain;
+    super('mastodon', domain);
   }
 
-  async getAuthUrl(): Promise<string> {
+  async getAuthUrl(state: string): Promise<string> {
     const { clientId } = await this._getClient(true);
 
     const query = this.objToQueryString({
       response_type: 'code',
       client_id: clientId,
       redirect_uri: this.redirectUrl,
-      scope: scopes.join('+')
+      scope: scopes.join(' '),
+      state
     });
 
     return `https://${this.domain}/oauth/authorize?${query}`;
@@ -73,7 +65,7 @@ export class AuthMastodon extends AuthProvider {
   async getToken(code: string): Promise<string> {
     const { clientId, clientSecret } = await this._getClient(false);
 
-    const response = await fetch(`https://${this.domain}/oauth/token`, {
+    const response = await this.request(`/oauth/token`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -87,10 +79,7 @@ export class AuthMastodon extends AuthProvider {
         code
       })
     });
-    console.log('[AuthMastodon]', response.url, response.status);
-    const body = (await response.json()) as
-      | MastodonOauthToken
-      | MastodonApiError;
+    const body = response.json() as MastodonOauthToken | MastodonApiError;
 
     if (!response.ok || 'error' in body || !body.access_token) {
       console.warn(body);
@@ -101,25 +90,20 @@ export class AuthMastodon extends AuthProvider {
   }
 
   async getUser(token: string): Promise<ExternalUser> {
-    const response = await fetch(
-      `https://${this.domain}/api/v1/accounts/verify_credentials`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        },
-        method: 'GET'
-      }
-    );
-    console.log('[AuthMastodon]', response.url, response.status);
-    const body =
-      (await response.json()) as MastodonApiV1AccountsVerifyCredentials;
+    const response = await this.request(`/api/v1/accounts/verify_credentials`, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      method: 'GET'
+    });
+    const body = response.json() as MastodonApiV1AccountsVerifyCredentials;
     if (!response.ok || 'error' in body || !body.username) {
       console.warn(body);
       throw new Error('Failed to get user');
     }
 
     return {
-      account: `${body.username}@${this.domain}`.toLowerCase(),
+      account: this.getAccount(body.username),
       displayName: body.display_name,
       avatarUrl: body.avatar,
       url: body.url
@@ -129,7 +113,7 @@ export class AuthMastodon extends AuthProvider {
   async revokeToken(token: string): Promise<void> {
     const { clientId, clientSecret } = await this._getClient(false);
 
-    const response = await fetch(`https://${this.domain}/oauth/revoke`, {
+    await this.request(`/oauth/revoke`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -140,7 +124,6 @@ export class AuthMastodon extends AuthProvider {
         token
       })
     });
-    console.log('[AuthMastodon]', response.url, response.status);
   }
 
   async getInternalUserIdFromAcct(
@@ -151,17 +134,13 @@ export class AuthMastodon extends AuthProvider {
       acct
     });
 
-    const response = await fetch(
-      `https://${this.domain}/api/v1/accounts/lookup?${query}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        },
-        method: 'GET'
-      }
-    );
-    console.log('[AuthMastodon]', response.url, response.status);
-    const body = (await response.json()) as MastodonApiV1Accounts;
+    const response = await this.request(`/api/v1/accounts/lookup?${query}`, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      method: 'GET'
+    });
+    const body = response.json() as MastodonApiV1Accounts;
     if (!response.ok || 'error' in body || !body.id) {
       console.warn(body);
       throw new Error('Failed to get user');
@@ -171,8 +150,8 @@ export class AuthMastodon extends AuthProvider {
   }
 
   async getRelation(token: string, targetId: string): Promise<RelationData> {
-    const response = await fetch(
-      `https://${this.domain}/api/v1/accounts/relationships?id=${targetId}`,
+    const response = await this.request(
+      `/api/v1/accounts/relationships?${this.objToQueryString({ id: targetId })}`,
       {
         headers: {
           Authorization: `Bearer ${token}`
@@ -180,8 +159,7 @@ export class AuthMastodon extends AuthProvider {
         method: 'GET'
       }
     );
-    console.log('[AuthMastodon]', response.url, response.status);
-    const body = (await response.json()) as MastodonApiV1AccountsRelationships;
+    const body = response.json() as MastodonApiV1AccountsRelationships;
     if (!response.ok || 'error' in body || body.length !== 1) {
       console.warn(body);
       throw new Error('Failed to get relation');
@@ -197,10 +175,12 @@ export class AuthMastodon extends AuthProvider {
   async _getClient(
     enableRegister: boolean
   ): Promise<{ clientId: string; clientSecret: string }> {
-    const client = await authProviders.get(this.domain);
-    if (client && client.type !== AuthProviderType.Mastodon) {
+    const saved = await authProviders.get(this.domain);
+    if (saved && saved.type !== AuthProviderType.Mastodon) {
       throw new Error('Invalid auth provider');
     }
+    // コールバック URL が変わった場合は登録し直す
+    const client = saved?.redirectUrl === this.redirectUrl ? saved : undefined;
 
     if (!client && enableRegister) {
       const client = await this._createClient();
@@ -213,7 +193,7 @@ export class AuthMastodon extends AuthProvider {
   }
 
   async _createClient(): Promise<{ clientId: string; clientSecret: string }> {
-    const response = await fetch(`https://${this.domain}/api/v1/apps`, {
+    const response = await this.request(`/api/v1/apps`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -225,11 +205,8 @@ export class AuthMastodon extends AuthProvider {
         scopes: scopes.join(' ')
       })
     });
-    console.log('[AuthMastodon]', response.url, response.status);
 
-    const body = (await response.json()) as
-      | MastodonApiV1Apps
-      | MastodonApiError;
+    const body = response.json() as MastodonApiV1Apps | MastodonApiError;
     if (!response.ok || 'error' in body) {
       console.warn(body);
       throw new Error('Failed to create client');
@@ -244,7 +221,8 @@ export class AuthMastodon extends AuthProvider {
     await authProviders.createClient(
       this.domain,
       body.client_id,
-      body.client_secret
+      body.client_secret,
+      this.redirectUrl
     );
 
     return { clientId: body.client_id, clientSecret: body.client_secret };

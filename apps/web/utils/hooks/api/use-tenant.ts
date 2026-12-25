@@ -9,7 +9,7 @@ export const useTenant = (
 ) => {
   // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data, error } = useAspidaSWR(
-    client.v1.tenants.find._slugOrId(slug || ''),
+    client.v1.tenants.find._slugOrId(encodeURIComponent(slug || '')),
     {
       fallbackData,
       key: slug ? undefined : null

@@ -4,6 +4,7 @@
   "license": "AGPL-3.0",
   "private": true,
   "scripts": {
+    "test": "vitest run",
     "lint": "tsc --noEmit",
     "build": "esbuild src/index.ts --bundle --platform=node --target=node26 --sourcemap --outfile=dist/index.js"
   },
@@ -14,7 +15,9 @@
     "@types/node": "26.6.12",
     "@types/ws": "8.18.2",
     "esbuild": "0.28.2",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@aspida/fetch": "1.14.0",

@@ -5,6 +5,7 @@ import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
 import type { Methods } from 'api-types/api/v1/auth/misskey/token';
 import { UserToken } from '../../../../services/redis/user-token';
+import { ProviderToken } from '../../../../services/redis/provider-token';
 import { AuthMisskey } from '../../../../services/auth-providers/misskey';
 
 type Params = Methods['post']['reqBody'];
@@ -27,6 +28,7 @@ const schema: JSONSchemaType<Params> = {
 };
 
 const userToken = new UserToken();
+const providerToken = new ProviderToken();
 
 export const v1AuthMisskeyToken: APIRoute<
   never,
@@ -78,6 +80,7 @@ export const v1AuthMisskeyToken: APIRoute<
     lastSignedInAt: new Date()
   });
 
+  await providerToken.save(query.domain, misskeyToken, currentUser.id);
   const liveToken = await userToken.create(currentUser.id);
 
   ctx.body = {

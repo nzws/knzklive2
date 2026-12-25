@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import isValidDomain from 'is-valid-domain';
 import { AuthProvider, ExternalUser, RelationData } from './_base';
 
 type MisskeyApiError = {
@@ -33,25 +32,17 @@ const uuidV4Regex =
 
 // docs: https://misskey-hub.net/docs/api
 export class AuthMisskey extends AuthProvider {
-  private readonly domain: string;
-
   constructor(domain: string) {
-    domain = domain.toLowerCase();
-    if (!isValidDomain(domain)) {
-      throw new Error('Invalid domain');
-    }
-
-    super('misskey');
-    this.domain = domain;
+    super('misskey', domain);
   }
 
-  getAuthUrl(): Promise<string> {
+  getAuthUrl(state: string): Promise<string> {
     const session = this.createSession();
 
     const query = this.objToQueryString({
       name: 'KnzkLive2',
       icon: 'https://knzk.live/static/surprized_knzk.png',
-      callback: this.redirectUrl,
+      callback: `${this.redirectUrl}?${this.objToQueryString({ state })}`,
       permission: scopes.join(',')
     });
 
@@ -63,14 +54,10 @@ export class AuthMisskey extends AuthProvider {
       throw new Error('Invalid session');
     }
 
-    const response = await fetch(
-      `https://${this.domain}/api/miauth/${session}/check`,
-      {
-        method: 'POST'
-      }
-    );
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as
+    const response = await this.request(`/api/miauth/${session}/check`, {
+      method: 'POST'
+    });
+    const body = response.json() as
       | MisskeyApiMiAuthSessionCheck
       | MisskeyApiError;
 
@@ -83,7 +70,7 @@ export class AuthMisskey extends AuthProvider {
   }
 
   async getUser(token: string): Promise<ExternalUser> {
-    const response = await fetch(`https://${this.domain}/api/i`, {
+    const response = await this.request(`/api/i`, {
       method: 'POST',
       body: JSON.stringify({
         i: token
@@ -92,15 +79,14 @@ export class AuthMisskey extends AuthProvider {
         'Content-Type': 'application/json'
       }
     });
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as MisskeyApiAccount | MisskeyApiError;
+    const body = response.json() as MisskeyApiAccount | MisskeyApiError;
     if (!response.ok || 'error' in body || !body.username) {
       console.warn(body);
       throw new Error('Failed to get user');
     }
 
     return {
-      account: `${body.username}@${this.domain}`.toLowerCase(),
+      account: this.getAccount(body.username),
       displayName: body.name,
       avatarUrl: body.avatarUrl,
       // fixme: なんか知らんけど Misskey API 上で分からない
@@ -121,7 +107,7 @@ export class AuthMisskey extends AuthProvider {
       throw new Error('Invalid acct');
     }
 
-    const response = await fetch(`https://${this.domain}/api/users/show`, {
+    const response = await this.request(`/api/users/show`, {
       method: 'POST',
       body: JSON.stringify({
         i: token,
@@ -132,8 +118,7 @@ export class AuthMisskey extends AuthProvider {
         'Content-Type': 'application/json'
       }
     });
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as MisskeyApiAccount;
+    const body = response.json() as MisskeyApiAccount;
     if (!response.ok || 'error' in body || !body.id) {
       console.warn(body);
       throw new Error('Failed to get user');
@@ -143,7 +128,7 @@ export class AuthMisskey extends AuthProvider {
   }
 
   async getRelation(token: string, targetId: string): Promise<RelationData> {
-    const response = await fetch(`https://${this.domain}/api/users/relation`, {
+    const response = await this.request(`/api/users/relation`, {
       method: 'POST',
       body: JSON.stringify({
         userId: targetId,
@@ -153,10 +138,7 @@ export class AuthMisskey extends AuthProvider {
         'Content-Type': 'application/json'
       }
     });
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as
-      | MisskeyApiUsersRelation
-      | MisskeyApiError;
+    const body = response.json() as MisskeyApiUsersRelation | MisskeyApiError;
     if (!response.ok || 'error' in body) {
       console.warn(body);
       throw new Error('Failed to get relation');

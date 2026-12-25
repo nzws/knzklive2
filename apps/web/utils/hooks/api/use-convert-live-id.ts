@@ -8,7 +8,9 @@ export const useConvertLiveId = (slug: string, liveIdInTenant: string) => {
   const { headers } = useAuth();
   // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data, error, mutate } = useAspidaSWR(
-    client.v1.lives.find._slug(slug)._idInTenant(parseInt(liveIdInTenant, 10)),
+    client.v1.lives.find
+      ._slug(encodeURIComponent(slug))
+      ._idInTenant(parseInt(liveIdInTenant, 10)),
     {
       revalidateIfStale: false,
       revalidateOnFocus: false,

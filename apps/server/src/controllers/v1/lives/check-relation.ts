@@ -5,8 +5,11 @@ import { AuthMastodon } from '../../../services/auth-providers/mastodon';
 import { AuthMisskey } from '../../../services/auth-providers/misskey';
 import { RelationCache } from '../../../services/redis/relation-cache';
 import { InternalUserIdCache } from '../../../services/redis/internal-user-id-cache';
+import { ProviderToken } from '../../../services/redis/provider-token';
 import { APIRoute } from '../../../utils/types';
 import { validateWithType } from '../../../utils/validate';
+
+const providerToken = new ProviderToken();
 
 type Request = Methods['post']['reqBody'];
 type Response = Methods['post']['resBody'];
@@ -113,8 +116,18 @@ export const postV1LivesCheckRelation: APIRoute<
     const misskeyToken = ctx.request.body.misskeyToken;
     const userIdCache = new InternalUserIdCache(streamer.id);
 
+    const domain = user.account.split('@')[1];
+
+    // 本人がログインしたときのトークンでなければ、リレーションを確認できない
+    const token = mastodonToken || misskeyToken;
+    if (token && (await providerToken.getUserId(domain, token)) !== user.id) {
+      ctx.body = {
+        success: false
+      };
+      return;
+    }
+
     if (mastodonToken) {
-      const domain = user.account.split('@')[1];
       const auth = new AuthMastodon(domain);
 
       // リレーションデータを取得するために、KnzkLive ではなく各サーバーでそれぞれ採番された配信者の id を取得する
@@ -129,7 +142,6 @@ export const postV1LivesCheckRelation: APIRoute<
       );
       await relationCache.set(user.id, relation);
     } else if (misskeyToken) {
-      const domain = user.account.split('@')[1];
       const auth = new AuthMisskey(domain);
 
       const streamerInternalId =

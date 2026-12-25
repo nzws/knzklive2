@@ -1,6 +1,7 @@
 import type { JSONSchemaType } from 'ajv';
 import type { Methods } from 'api-types/api/v1/auth/misskey/login';
 import { AuthMisskey } from '../../../../services/auth-providers/misskey';
+import { STATE_PATTERN } from '../../../../utils/constants';
 import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
 
@@ -13,9 +14,13 @@ const schema: JSONSchemaType<Params> = {
     domain: {
       type: 'string',
       minLength: 1
+    },
+    state: {
+      type: 'string',
+      pattern: STATE_PATTERN
     }
   },
-  required: ['domain'],
+  required: ['domain', 'state'],
   additionalProperties: false
 };
 
@@ -35,7 +40,7 @@ export const v1AuthMisskeyLogin: APIRoute<
   }
 
   const provider = new AuthMisskey(query.domain);
-  const url = await provider.getAuthUrl();
+  const url = await provider.getAuthUrl(query.state);
 
   ctx.redirect(url);
 };

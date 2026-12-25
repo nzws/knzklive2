@@ -1,7 +1,8 @@
 export type Methods = {
   get: {
     query: {
-      code: string;
+      session: string;
+      state: string;
     };
 
     resBody: undefined;

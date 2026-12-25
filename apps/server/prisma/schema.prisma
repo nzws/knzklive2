@@ -56,6 +56,7 @@ model AuthProvider {
   domain       String           @id @db.VarChar(100)
   clientId     String           @db.VarChar(100)
   clientSecret String           @db.VarChar(100)
+  redirectUrl  String?          @db.VarChar(500)
 }
 
 // Misskey はアプリの管理が不要なので、ここには登録しない

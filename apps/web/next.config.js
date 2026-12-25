@@ -10,7 +10,11 @@ const nextConfig = {
   reactStrictMode: true,
   // next dev が AGENTS.md を自動生成しないようにする
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // 生成したページはメモリーにだけ保存する
+    isrFlushToDisk: false
+  },
   pageExtensions: ['page.tsx', 'api.ts'],
   transpilePackages: ['api-types'],
   turbopack: {

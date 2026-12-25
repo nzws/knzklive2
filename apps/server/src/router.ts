@@ -59,7 +59,11 @@ import { postV1StreamsRecording } from './controllers/v1/streams/post-recording'
 
 const multer = Multer({
   limits: {
-    fileSize: 1024 * 1024 * 5 // 5MB
+    fileSize: 1024 * 1024 * 5, // 5MB
+    files: 1,
+    fields: 5,
+    parts: 6,
+    fieldSize: 1024
   }
 });
 
@@ -82,13 +86,13 @@ export const router = (): Router => {
   route.get('/v1/about', getV1About);
 
   route.get('/v1/auth/mastodon/login', v1AuthMastodonLogin);
-  route.get('/v1/auth/mastodon/callback', v1AuthMastodonCallback);
+  route.get('/v1/auth/mastodon/callback/:domain', v1AuthMastodonCallback);
   route.post('/v1/auth/mastodon/token', v1AuthMastodonToken);
   route.post('/v1/auth/mastodon/refresh', v1AuthMastodonRefresh);
   route.post('/v1/auth/mastodon/revoke', v1AuthMastodonRevoke);
 
   route.get('/v1/auth/misskey/login', v1AuthMisskeyLogin);
-  route.get('/v1/auth/misskey/callback', v1AuthMisskeyCallback);
+  route.get('/v1/auth/misskey/callback/:domain', v1AuthMisskeyCallback);
   route.post('/v1/auth/misskey/token', v1AuthMisskeyToken);
   route.post('/v1/auth/misskey/refresh', v1AuthMisskeyRefresh);
   route.post('/v1/auth/misskey/revoke', v1AuthMisskeyRevoke);

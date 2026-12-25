@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { UserPublic } from 'api-types/common/types';
 import { client } from '~/utils/api/client';
+import { externalFetch } from '~/utils/external-fetch';
 import path from 'path';
 
 const WIDTH = 1920;
@@ -36,7 +37,15 @@ const api = async (req: NextApiRequest, res: NextApiResponse) => {
     ctx.drawImage(background, 0, 0, canvas.width, canvas.height);
 
     if (user.avatarUrl) {
-      const avatar = await loadImage(user.avatarUrl);
+      const { ok, body } = await externalFetch(
+        user.avatarUrl,
+        {},
+        { maxBytes: 1024 * 1024 * 5 }
+      );
+      if (!ok) {
+        throw new Error('Failed to fetch avatar');
+      }
+      const avatar = await loadImage(body);
 
       const avatarX = (WIDTH - AVATAR_SIZE) / 2;
       const avatarY = (HEIGHT - AVATAR_SIZE) / 2;

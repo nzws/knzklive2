@@ -30,7 +30,10 @@ const getAnnouncements = unstable_cache(
         searchQuery: `repo:${repo} is:open label:pinned category:announcements`,
         headers: { authorization: `token ${token}` }
       }
-    );
+    ).catch((e: unknown) => {
+      // 元のエラーにはリクエストの内容も含まれるので、メッセージだけを残す
+      throw new Error(e instanceof Error ? e.message : 'Unknown error');
+    });
 
     return discussions.search.nodes;
   },
