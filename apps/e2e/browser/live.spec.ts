@@ -381,6 +381,32 @@ test.describe('再生', () => {
     await expectPlaying(page);
   });
 
+  test('映像が届かない方式は、次の方式に切り替える', async ({ page }) => {
+    const streamer = await loginAsStreamer();
+    const live = await startedLive(streamer);
+    await pushAction(live.id, 'stream:start');
+    // 応答しないまま待たせる
+    await page.route('**/streaming/live/**', () => undefined);
+    await page.goto(liveUrl(streamer, live));
+    await expectPlaying(page);
+
+    await page.locator('video').hover();
+    await page.getByRole('button', { name: 'ソース画質' }).click();
+    await expect(
+      page.getByRole('menuitemradio', { name: /FLV-WS/ })
+    ).toBeChecked();
+
+    // 次に開いたときは、また標準の方式から試す
+    await page.unroute('**/streaming/live/**');
+    await page.reload();
+    await expectPlaying(page);
+    await page.locator('video').hover();
+    await page.getByRole('button', { name: 'ソース画質' }).click();
+    await expect(
+      page.getByRole('menuitemradio', { name: /FLV-HTTP/ })
+    ).toBeChecked();
+  });
+
   test('録画とコメントのリプレイを再生する', async ({ page }) => {
     const streamer = await loginAsStreamer();
     const live = await createLive(streamer, {

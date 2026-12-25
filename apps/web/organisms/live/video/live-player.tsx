@@ -6,7 +6,8 @@ import { usePlayerTouch } from '~/utils/hooks/use-player-touch';
 import { Blocking } from './blocking';
 import { Controller } from './controller';
 import { LiveUrls } from 'api-types/api/v1/lives/_liveId@number/url';
-import { useVideoStream } from '~/utils/hooks/use-video-stream';
+import { LivePlayType, useVideoStream } from '~/utils/hooks/use-video-stream';
+import { useStartTimeout } from '~/utils/hooks/use-start-timeout';
 import { useMuxData } from '~/utils/hooks/use-mux-data';
 import { CommentPublic } from 'api-types/common/types';
 import { Gravity } from '~/utils/danmaku/gravity/jgravity-fork';
@@ -233,6 +234,12 @@ export const LivePlayer: FC<Props> = ({
     const timeout = setTimeout(() => {
       // 長期間バッファチェック
 
+      // 自動再生が止められている間は、画質のせいではない
+      if (videoRef.current?.paused) {
+        void updateUrl();
+        return;
+      }
+
       stealingCount++;
       console.warn('Stealing, count:', stealingCount);
       // 連続でバッファリングが発生した場合は画質を下げる
@@ -247,6 +254,14 @@ export const LivePlayer: FC<Props> = ({
 
     return () => clearTimeout(timeout);
   }, [latency, handleToLowerQuality, canPlay, updateUrl]);
+
+  // HLS は配信の開始直後だと準備に時間がかかるので、FLV だけを見る
+  const isFlv =
+    playType === LivePlayType.FlvHttp || playType === LivePlayType.FlvWs;
+  useStartTimeout(videoRef, isFlv && !canPlay ? playType : undefined, () => {
+    console.warn('Could not start playing, switching from', playType);
+    handleToLowerQuality();
+  });
 
   const isStable = latency > 0;
   useEffect(() => {
