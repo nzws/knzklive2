@@ -139,6 +139,10 @@ test('コメントの投稿・受信・削除', async ({ page, context }) => {
   await expect(
     page.getByRole('menuitem', { name: 'コメントを削除' })
   ).toHaveCount(0);
+  // メニューは表示の直後にフォーカスを受け取る。それより前の Escape は効かない
+  await expect(
+    page.getByRole('menuitem', { name: 'アカウントページ' })
+  ).toBeFocused();
   await page.keyboard.press('Escape');
 
   await openCommentMenu(page, '自分のコメント');
