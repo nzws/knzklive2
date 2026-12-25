@@ -26,7 +26,10 @@ const closing = new Map<number, Promise<unknown>>();
 
 /** 前の接続の後片付けがすべて終わるまで待つ */
 export const waitForClosing = async (liveId: number) => {
-  await closing.get(liveId);
+  // 待つ間に別の接続の後片付けが始まることもある
+  while (closing.has(liveId)) {
+    await closing.get(liveId);
+  }
 };
 
 export const isServerIdling = () => {

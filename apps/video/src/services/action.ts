@@ -2,6 +2,7 @@ import { mkdir, rm, stat } from 'fs/promises';
 import { client, serverToken } from '../utils/api';
 import { download } from './downloader';
 import { Encoder, getDirectory } from './encoder';
+import { notifyRecording } from './notify';
 import { sessions } from '../utils/sessions';
 import { getDirectorySize, getQuotaFreeSize } from './file-io';
 import { describeError } from '../utils/redact';
@@ -16,16 +17,7 @@ export class Action {
     const path = `/home/node/recordings/${liveId}_${watchToken}.mp4`;
 
     try {
-      // 完了の通知より後に届かないように待つ
-      await client.v1.internals.video.signal
-        .$post({
-          body: {
-            liveId,
-            action: 'record:processing',
-            serverToken
-          }
-        })
-        .catch(e => console.warn(describeError(e)));
+      notifyRecording(liveId, { action: 'record:processing' });
 
       await mkdir(`/home/node/recordings`, { recursive: true });
       await download(originalVideoUrl, path);
@@ -49,23 +41,9 @@ export class Action {
         try {
           await encoder.encodeToHqHls();
 
-          await client.v1.internals.video.signal.$post({
-            body: {
-              liveId,
-              action: 'record:done',
-              serverToken,
-              type: 'hq'
-            }
-          });
+          notifyRecording(liveId, { action: 'record:done', type: 'hq' });
         } catch {
-          void client.v1.internals.video.signal.$post({
-            body: {
-              liveId,
-              action: 'record:failed',
-              serverToken,
-              type: 'hq'
-            }
-          });
+          notifyRecording(liveId, { action: 'record:failed', type: 'hq' });
         }
       })();
 
@@ -79,13 +57,9 @@ export class Action {
         getDirectory(liveId, watchToken)
       );
 
-      void client.v1.internals.video.signal.$post({
-        body: {
-          liveId,
-          action: 'record:done',
-          serverToken,
-          cacheSize: currentCacheSize.toString()
-        }
+      notifyRecording(liveId, {
+        action: 'record:done',
+        cacheSize: currentCacheSize.toString()
       });
 
       void Action.checkQuota();
@@ -96,13 +70,7 @@ export class Action {
         console.warn(describeError(e))
       );
 
-      void client.v1.internals.video.signal.$post({
-        body: {
-          liveId,
-          action: 'record:failed',
-          serverToken
-        }
-      });
+      notifyRecording(liveId, { action: 'record:failed' });
     } finally {
       sessions.delete(liveId);
     }
@@ -153,23 +121,11 @@ export class Action {
 
       await rm(getDirectory(liveId, watchToken), { recursive: true });
 
-      void client.v1.internals.video.signal.$post({
-        body: {
-          liveId,
-          action: 'record:deleted',
-          serverToken
-        }
-      });
+      notifyRecording(liveId, { action: 'record:deleted' });
     } catch (e) {
       console.warn(describeError(e));
 
-      void client.v1.internals.video.signal.$post({
-        body: {
-          liveId,
-          action: 'record:failed',
-          serverToken
-        }
-      });
+      notifyRecording(liveId, { action: 'record:failed' });
     } finally {
       sessions.delete(liveId);
     }
