@@ -32,7 +32,9 @@ final class LiveSession: Identifiable {
     private(set) var comments: [Comment] = []
     private(set) var users: [Int: User] = [:]
     private(set) var viewers: ViewerCount?
-    private(set) var connection = Connection.stopped
+    private(set) var connection = Connection.stopped {
+        didSet { alertOutage(from: oldValue) }
+    }
     private(set) var isReceivingComments = false
     private(set) var isUploadingThumbnail = false
     private(set) var isEnded = false
@@ -47,6 +49,7 @@ final class LiveSession: Identifiable {
 
     @ObservationIgnored private let service: any LiveService
     @ObservationIgnored private var announcement: String?
+    @ObservationIgnored private let outage = OutageAlert()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var publishing: Task<Void, Never>?
     @ObservationIgnored private var isReturningToMicrophone = false
@@ -103,6 +106,7 @@ final class LiveSession: Identifiable {
         let id = live.id
         await attempt {
             try await self.mic.start { try Self.publishURL(try await service.publishTarget(id)) }
+            await OutageAlert.requestPermission()
         }
     }
 
@@ -176,6 +180,16 @@ final class LiveSession: Identifiable {
         if connection == .live { publishIfNeeded() }
     }
 
+    private func alertOutage(from old: Connection) {
+        guard connection != old else { return }
+        switch connection {
+        case .live: outage.recovered()
+        // 自分で切り替えている間は、途切れても知らせない
+        case .connecting: if old == .live, !isSwitching { outage.disconnected() }
+        case .stopped: outage.stopped()
+        }
+    }
+
     func publishIfNeeded() {
         guard live.startedAt == nil, publishing == nil else { return }
         needsPublish = false
@@ -239,6 +253,7 @@ final class LiveSession: Identifiable {
         tasks.forEach { $0.cancel() }
         tasks = []
         publishing?.cancel()
+        outage.stopped()
         await mic.stop()
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
         screen.stop()
