@@ -24,9 +24,9 @@ struct SignInView: View {
             if isRevealed {
                 Text("KnzkLive: Streamers")
                     .font(.subheadline.weight(.medium))
-                    .tracking(5)
+                    .tracking(2.5)
                     // 最後の文字の後ろにも間隔が付くので、その分だけ右へ寄せて中央に揃える
-                    .padding(.leading, 5)
+                    .padding(.leading, 2.5)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(Color(hex: 0x5A6880))
