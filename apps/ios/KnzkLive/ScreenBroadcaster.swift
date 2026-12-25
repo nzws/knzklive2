@@ -150,6 +150,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             }
 
             self.mixer = mixer
+            // 準備の間にミュートを切り替えていても合わせる
+            await mixer.setAudioMixerSettings(makeAudioSettings())
             self.encoder = encoder
             self.stream = stream
             consumers = makeConsumers(output: output, encoder: encoder, mixer: mixer)

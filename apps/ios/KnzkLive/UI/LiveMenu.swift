@@ -35,6 +35,7 @@ struct LiveMenu: View {
                     NavigationLink { EditLiveView(session: session) } label: {
                         Label("配信情報を編集", systemImage: "pencil")
                     }
+                    .disabled(isEnding)
                     NavigationLink { LogView(log: session.log) } label: {
                         Label("接続の記録", systemImage: "list.bullet.rectangle")
                     }
@@ -80,7 +81,8 @@ struct LiveMenu: View {
         Task {
             await session.end()
             isEnding = false
-            dismiss()
+            // 失敗したときは、理由を見てやり直せるように残す
+            if session.isEnded { dismiss() }
         }
     }
 }
@@ -115,6 +117,8 @@ private struct EditLiveView: View {
             Toggle("センシティブな内容を含む", isOn: $sensitive)
         }
         .disabled(isSaving)
+        .interactiveDismissDisabled(isSaving)
+        .navigationBarBackButtonHidden(isSaving)
         .scrollContentBackground(.hidden)
         .background(Theme.backdrop)
         .navigationTitle("配信情報を編集")

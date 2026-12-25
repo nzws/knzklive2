@@ -139,7 +139,7 @@ final class LiveSession: Identifiable {
         }
         screen.onChange = { [weak self] in self?.connectionChanged($0, from: .screen) }
         screen.onPicked = { [weak self] in
-            guard let self else { return }
+            guard let self, !self.isClosed else { return }
             self.source = .screen
             self.connection = .connecting
             // 同じ送信先を使うので、先にマイクの送信を終わらせる
@@ -247,7 +247,10 @@ final class LiveSession: Identifiable {
         }
         // ここで失敗しても、公開はできている
         try? await refresh()
-        if live.startedAt == nil { live.startedAt = Date() }
+        if live.startedAt == nil {
+            revision += 1
+            live.startedAt = Date()
+        }
         Task { await announce() }
     }
 
@@ -321,9 +324,12 @@ final class LiveSession: Identifiable {
         if Self.current === self { ToggleMuteIntent.action = nil }
         let previous = Self.lastClosing
         let task = Task {
+            #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
+            // 後片付けの間に画面が選ばれても始まらないように、先に止める
+            screen.stop()
+            #endif
             await mic.stop()
             #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
-            screen.stop()
             await screen.waitUntilStopped()
             #endif
             await activity.end()
@@ -344,7 +350,9 @@ final class LiveSession: Identifiable {
         }
         return .init(
             title: live.title,
-            status: status, isMuted: isMuted, hasMicrophone: hasMicrophone, isSharingScreen: source == .screen,
+            status: status, isMuted: isMuted,
+            // 電話などで使えない間も、声は届いていない
+            hasMicrophone: hasMicrophone && !(source == .microphone && mic.isInterrupted), isSharingScreen: source == .screen,
             startedAt: live.startedAt, viewers: viewers?.current
         )
     }
@@ -464,7 +472,7 @@ final class LiveSession: Identifiable {
         await attempt {
             let image = try await self.service.uploadThumbnail(jpeg, tenantId: self.live.tenant.id)
             // 送っている間に選び直されていたら、新しいほうに任せる
-            guard current == self.thumbnailRevision else { return }
+            guard current == self.thumbnailRevision, !self.isClosed else { return }
             let previous = self.revision
             try await self.service.update(self.live.id, LivePatch(
                 config: .init(preferThumbnailType: "custom"), customThumbnailId: image.id

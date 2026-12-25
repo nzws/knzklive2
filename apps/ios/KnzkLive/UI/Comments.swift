@@ -184,7 +184,7 @@ struct CommentField: View {
         // 待っている間に次のコメントを書けるように先に消し、送れなかったら戻す
         text = ""
         Task {
-            if await !session.send(sent, publicly: isPublic), text.isEmpty { text = sent }
+            if await !session.send(sent, publicly: isPublic) { text = text.isEmpty ? sent : "\(sent) \(text)" }
             isSending = false
         }
     }

@@ -126,6 +126,7 @@ final class HTTPLiveService: LiveService {
         body: Data? = nil,
         contentType: String = "application/json"
     ) async throws -> Response {
+        guard !isInvalidated else { throw CancellationError() }
         var url = AppConfig.apiURL.appending(path: "v1/\(path)")
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)

@@ -12,6 +12,8 @@ struct HomeView: View {
     /// 終わらせずに画面だけ閉じた配信。自動では開き直さない
     @State private var closedLiveIds: Set<Int> = []
     @State private var isCreating = false
+    /// 重なって読み込んだときに、古い結果を使わない
+    @State private var loadRevision = 0
     @State private var errorMessage: String?
     @State private var me: User?
     @State private var avatar: UIImage?
@@ -66,6 +68,9 @@ struct HomeView: View {
                 let session = LiveSession(live: live, service: service, announcement: announcement)
                 open(session)
                 Task { await session.start() }
+            } onFail: {
+                // 返事だけが届かず、配信はできていることがある
+                Task { await load() }
             }
             // 配信ページを切り替えたら、そのページの前回の設定で作り直す
             .id(entry.tenant.id)
@@ -200,11 +205,13 @@ struct HomeView: View {
 
     private func load() async {
         errorMessage = nil
+        loadRevision += 1
+        let current = loadRevision
         do {
             let selected = tenantId
             let entries = try await service.tenants()
             // 作っている途中なら、終わったときに開く
-            guard !isCreating else { return }
+            guard !isCreating, current == loadRevision else { return }
             self.entries = entries
             // 選んでいる配信ページになければ、ほかの配信ページの終わっていない配信を開く
             if tenantId == selected, !hasUnfinished(entry), let unfinished = entries.first(where: { hasUnfinished($0) }) {
@@ -214,7 +221,7 @@ struct HomeView: View {
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
-            errorMessage = error.localizedDescription
+            if current == loadRevision { errorMessage = error.localizedDescription }
         }
     }
 }

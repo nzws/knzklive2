@@ -74,6 +74,7 @@ final class OutageAlert {
     private func vibrate(times: Int) {
         vibrating?.cancel()
         vibrating = Task {
+            guard !Task.isCancelled else { return }
             let session = AVAudioSession.sharedInstance()
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             for _ in 0..<times {

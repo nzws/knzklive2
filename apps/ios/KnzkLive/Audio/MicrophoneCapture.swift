@@ -78,7 +78,11 @@ final class MicrophoneProcessor {
 
     private let level: MicrophoneLevel
     private var converter: AVAudioConverter?
+    /// アプリごと止められていたときなど、これより長い途切れは埋めずに詰める。埋めると大量の無音が一度にできる
+    private static let maximumGap = 5.0
+
     private var nextSampleTime: AVAudioFramePosition?
+    private var skipped: AVAudioFramePosition = 0
 
     init(level: MicrophoneLevel) { self.level = level }
 
@@ -135,8 +139,12 @@ final class MicrophoneProcessor {
 
     private func time(hostTime: UInt64, frames: AVAudioFrameCount) -> AVAudioTime {
         let seconds = AVAudioTime.seconds(forHostTime: hostTime)
-        let measured = AVAudioFramePosition((seconds * MicrophoneCapture.sampleRate).rounded())
+        var measured = AVAudioFramePosition((seconds * MicrophoneCapture.sampleRate).rounded()) - skipped
         var sampleTime = nextSampleTime ?? measured
+        if Double(measured - sampleTime) > Self.maximumGap * MicrophoneCapture.sampleRate {
+            skipped += measured - sampleTime
+            measured = sampleTime
+        }
         if Double(measured - sampleTime) > Self.maximumDrift * MicrophoneCapture.sampleRate { sampleTime = measured }
         nextSampleTime = sampleTime + AVAudioFramePosition(frames)
         return AVAudioTime(hostTime: hostTime, sampleTime: sampleTime, atRate: MicrophoneCapture.sampleRate)

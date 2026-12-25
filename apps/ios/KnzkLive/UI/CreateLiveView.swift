@@ -6,6 +6,7 @@ struct CreateLiveView: View {
     /// 作っている間は、親の画面でも配信ページの切り替えを止める
     @Binding var isCreating: Bool
     let onCreate: (Live, _ announcement: String?) -> Void
+    let onFail: () -> Void
 
     @AppStorage("announces") private var announces = true
     @AppStorage("announcement") private var announcement = Self.defaultAnnouncement
@@ -33,12 +34,13 @@ struct CreateLiveView: View {
     /// - Parameter previous: 前回の配信。Web と同じように、設定を次の配信に引き継ぐ
     init(
         tenant: Tenant, previous: Live?, service: any LiveService, isCreating: Binding<Bool>,
-        onCreate: @escaping (Live, _ announcement: String?) -> Void
+        onCreate: @escaping (Live, _ announcement: String?) -> Void, onFail: @escaping () -> Void
     ) {
         self.tenant = tenant
         self.service = service
         _isCreating = isCreating
         self.onCreate = onCreate
+        self.onFail = onFail
         let description = previous?.description ?? ""
         let sensitive = previous?.sensitive ?? false
         _title = State(initialValue: previous?.title ?? "")
@@ -242,6 +244,7 @@ struct CreateLiveView: View {
                 onCreate(live, announces ? announcement : nil)
             } catch {
                 errorMessage = error.localizedDescription
+                onFail()
             }
         }
     }
