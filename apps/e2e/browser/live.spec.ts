@@ -474,7 +474,7 @@ test('別の端末で終了したら、ブラウザからの配信も止まる',
   );
   await pushAction(live.id, 'stream:start');
   await expect(page.getByRole('button', { name: 'ミュート' })).toBeVisible();
-  expect(await micStates()).toEqual(['live']);
+  await expect.poll(micStates).toEqual(['live']);
 
   await action(streamer, live.id, 'end');
   await expect(

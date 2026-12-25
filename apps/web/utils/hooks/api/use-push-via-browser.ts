@@ -15,11 +15,18 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
   const requestConnectingRef = useRef(false);
   // 接続や切断のたびに増やし、古い処理の結果を無視する
   const generationRef = useRef(0);
+  // connect の結果を待っている処理に、一度だけ結果を伝える
+  const settleRef = useRef<((isReady: boolean) => void) | undefined>(undefined);
   useAPIError(websocketError);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
 
-  const disconnect = useCallback(() => {
+  const settle = useCallback((isReady: boolean) => {
+    settleRef.current?.(isReady);
+    settleRef.current = undefined;
+  }, []);
+
+  const reset = useCallback(() => {
     generationRef.current++;
     requestConnectingRef.current = false;
     setIsConnectingWs(false);
@@ -36,6 +43,11 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
       clearTimeout(timeoutRef.current);
     }
   }, []);
+
+  const disconnect = useCallback(() => {
+    reset();
+    settle(false);
+  }, [reset, settle]);
 
   // 別の配信に移ったときや、画面を離れたときに切断する
   useEffect(() => disconnect, [disconnect, liveId]);
@@ -63,19 +75,15 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
     return body.websocket.url;
   }, [liveId, token]);
 
-  /** 接続を始められたら true を返す */
-  const connect = useCallback(async (): Promise<boolean> => {
-    disconnect();
-    if (!liveId || isEndedRef.current) {
-      return false;
-    }
+  const open = useCallback(async () => {
+    reset();
     const generation = generationRef.current;
     const isCurrent = () => generationRef.current === generation;
 
     try {
       const url = await getPushUrl();
       if (!isCurrent()) {
-        return false;
+        return;
       }
       const ws = new WebSocket(url);
       webSocketRef.current = ws;
@@ -102,10 +110,12 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
         if ('error' in data) {
           setWebsocketError(data?.error);
           requestConnectingRef.current = false;
+          settle(false);
           return;
         }
         if (data.type === 'ready') {
           setIsConnectedWs(true);
+          settle(true);
           return;
         }
       };
@@ -119,19 +129,32 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
         setIsConnectedWs(false);
         webSocketRef.current = undefined;
         if (requestConnectingRef.current) {
-          timeoutRef.current = setTimeout(() => void connect(), 1000);
+          timeoutRef.current = setTimeout(() => void open(), 1000);
+        } else {
+          settle(false);
         }
       };
-
-      return true;
     } catch (e) {
       console.warn(e);
       if (isCurrent()) {
         setError(e);
+        settle(false);
       }
+    }
+  }, [reset, settle, getPushUrl]);
+
+  /** 配信サーバーに受け付けられたら true、始められなければ false を返す */
+  const connect = useCallback(async (): Promise<boolean> => {
+    disconnect();
+    if (!liveId || isEndedRef.current) {
       return false;
     }
-  }, [liveId, disconnect, getPushUrl]);
+
+    return new Promise(resolve => {
+      settleRef.current = resolve;
+      void open();
+    });
+  }, [liveId, disconnect, open]);
 
   useEffect(() => {
     if (!audioStream) {

@@ -75,13 +75,6 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
   const [liveId] = useConvertLiveId(slug, id);
   const [stream, mutate] = useStream(liveId);
   const live = stream?.live;
-  const {
-    isConnectingWs,
-    isConnectedWs,
-    isVoiceMuted,
-    setIsVoiceMuted,
-    connect
-  } = usePushViaBrowser(live?.id, !!live?.endedAt);
   const [count] = useLiveRealtimeCount(!live?.endedAt ? live?.id : undefined);
   const {
     comments,
@@ -89,6 +82,18 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
     isConnecting: isConnectingStreaming,
     reconnect: reconnectStreaming
   } = useLiveRealtime(live?.id);
+  // 終了の通知を受け取ったら、配信情報を取得し直すのを待たない
+  const isEnded = !!(
+    live?.endedAt ||
+    (realtimeLive?.id === live?.id && realtimeLive?.endedAt)
+  );
+  const {
+    isConnectingWs,
+    isConnectedWs,
+    isVoiceMuted,
+    setIsVoiceMuted,
+    connect
+  } = usePushViaBrowser(live?.id, isEnded);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -194,17 +199,12 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
   }, [live, toast]);
 
   useEffect(() => {
-    if (
-      !isConnectedWs ||
-      live?.startedAt ||
-      live?.endedAt ||
-      !live?.isPushing
-    ) {
+    if (!isConnectedWs || live?.startedAt || isEnded || !live?.isPushing) {
       return;
     }
 
     handlePublish(true);
-  }, [live, isConnectedWs, handlePublish]);
+  }, [live, isEnded, isConnectedWs, handlePublish]);
 
   useEffect(() => {
     void mutate();
@@ -228,7 +228,7 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
 
       <StartedNote />
 
-      {live && !live.endedAt && (
+      {live && !isEnded && (
         <StartModal
           isOpen={isOpenStart}
           onClose={onCloseStart}
@@ -309,7 +309,7 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
             {live && <CommentPost liveId={live.id} hashtag={live.hashtag} />}
 
             <Flex gap={4} p={2}>
-              {live?.endedAt ? (
+              {isEnded ? (
                 <Button isDisabled>配信は終了しました</Button>
               ) : live?.startedAt ? (
                 live.isPushing ? (
@@ -399,7 +399,7 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
                 </Stack>
               )}
 
-              {live?.startedAt && !live.endedAt && (
+              {live?.startedAt && !isEnded && (
                 <Button colorScheme="red" width="100%" onClick={onOpenStop}>
                   配信を終了
                 </Button>
