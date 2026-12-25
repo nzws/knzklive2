@@ -30,8 +30,9 @@ export const createFakeFfmpeg = (name: string) => {
   const entries = () =>
     existsSync(log)
       ? readFileSync(log, 'utf8')
-          .trim()
+          // 書き込み途中の行は読まない
           .split('\n')
+          .slice(0, -1)
           .map(line => JSON.parse(line) as Entry)
       : [];
 

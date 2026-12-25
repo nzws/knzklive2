@@ -214,7 +214,7 @@ describe('push-serverless', () => {
     const clients = ['multi1', 'multi2', 'multi3', 'multi4'];
 
     await publish(liveId, watchToken, token, clients[0]);
-    await Promise.all(
+    const results = await Promise.all(
       clients.slice(1).map(client => publish(liveId, watchToken, token, client))
     );
     await call('/api/externals/v1/action', {
@@ -223,9 +223,15 @@ describe('push-serverless', () => {
       serverToken: SERVER_TOKEN
     });
 
-    expect(
-      (await recorded('/api/v1/clients/multi')).map(r => r.path).sort()
-    ).toEqual(clients.map(client => `/api/v1/clients/${client}`));
+    // 受け付けた接続はすべて切断する。拒否した接続は SRS が自分で閉じる
+    const closed = (await recorded('/api/v1/clients/multi')).map(r => r.path);
+    const accepted = clients.filter(
+      (_, i) => i === 0 || results[i - 1].status !== 409
+    );
+    expect(accepted.length).toBeGreaterThan(1);
+    expect(closed).toEqual(
+      expect.arrayContaining(accepted.map(c => `/api/v1/clients/${c}`))
+    );
 
     // 終了の通知は最後に1度だけ届く
     await waitForSignal(liveId, 'stream:stop');

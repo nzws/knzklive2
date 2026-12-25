@@ -37,7 +37,8 @@ export const usePushViaBrowser = (liveId?: number) => {
     }
   }, []);
 
-  useEffect(() => disconnect, [disconnect]);
+  // 別の配信に移ったときや、画面を離れたときに切断する
+  useEffect(() => disconnect, [disconnect, liveId]);
 
   const getPushUrl = useCallback(async () => {
     if (!liveId || !token) {

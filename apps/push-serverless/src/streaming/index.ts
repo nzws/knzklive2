@@ -4,6 +4,7 @@ import WebSocket from 'ws';
 import { Encoder } from '../services/encoder';
 import { Readable } from 'stream';
 import { checkToken } from '../utils/api';
+import { ConnectionOrder } from '../utils/connection-order';
 import { describeError, withoutQuery } from '../utils/redact';
 
 const streamPushRegexp =
@@ -20,8 +21,8 @@ const IDLE_TIMEOUT = 60 * 1000;
 
 export class Streaming {
   /** ブラウザーから配信中の接続 */
-  private pushing = new Map<number, { socket: WebSocket; order: number }>();
-  private lastOrder = 0;
+  private pushing = new Map<number, WebSocket>();
+  private connections = new ConnectionOrder();
 
   constructor(server: Server) {
     const ws = new WebSocketServer({
@@ -95,7 +96,7 @@ export class Streaming {
     watchToken: string,
     token: string
   ) {
-    const order = ++this.lastOrder;
+    const order = this.connections.next();
     if (!(await checkToken(liveId, watchToken, token))) {
       return this.closeConnection(socket, 'invalid_token');
     }
@@ -104,13 +105,13 @@ export class Streaming {
       return;
     }
 
-    // つなぎ直した場合は、前の接続を閉じて置き換える
-    const current = this.pushing.get(liveId);
-    if (current && current.order > order) {
+    if (!this.connections.accept(liveId, order)) {
       return this.closeConnection(socket);
     }
-    current?.socket.close();
-    this.pushing.set(liveId, { socket, order });
+
+    // つなぎ直した場合は、前の接続を閉じて置き換える
+    this.pushing.get(liveId)?.close();
+    this.pushing.set(liveId, socket);
 
     const encoder = new Encoder(liveId, watchToken, token);
     const stream = new Readable({
@@ -134,7 +135,7 @@ export class Streaming {
     socket.on('close', () => {
       console.log('websocket closed', liveId);
       clearTimeout(idle);
-      if (this.pushing.get(liveId)?.socket === socket) {
+      if (this.pushing.get(liveId) === socket) {
         this.pushing.delete(liveId);
       }
       stream.destroy();

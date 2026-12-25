@@ -238,6 +238,19 @@ export const useAuthInProvider = (): Returns => {
   ]);
 
   const refresh = useCallback(async () => {
+    // 待つ間にログアウトしたか、別のアカウントでログインし直していれば、結果を使わない
+    const discardIfChanged = () => {
+      if (
+        (localStorage.getItem(MASTODON_LS) || undefined) === mastodonToken &&
+        (localStorage.getItem(MISSKEY_LS) || undefined) === misskeyToken
+      ) {
+        return false;
+      }
+      setRequiredRefresh(false);
+      handleForceUpdateToken();
+      return true;
+    };
+
     setToken(undefined);
     try {
       if (mastodonToken) {
@@ -256,10 +269,7 @@ export const useAuthInProvider = (): Returns => {
           throw new Error('failed to get');
         }
 
-        // 待つ間にログアウトしたか、別のアカウントでログインし直した
-        if (localStorage.getItem(MASTODON_LS) !== mastodonToken) {
-          setRequiredRefresh(false);
-          handleForceUpdateToken();
+        if (discardIfChanged()) {
           return;
         }
 
@@ -283,10 +293,7 @@ export const useAuthInProvider = (): Returns => {
           throw new Error('failed to get');
         }
 
-        // 待つ間にログアウトしたか、別のアカウントでログインし直した
-        if (localStorage.getItem(MISSKEY_LS) !== misskeyToken) {
-          setRequiredRefresh(false);
-          handleForceUpdateToken();
+        if (discardIfChanged()) {
           return;
         }
 
@@ -297,6 +304,9 @@ export const useAuthInProvider = (): Returns => {
       }
     } catch (e) {
       console.warn(e);
+      if (discardIfChanged()) {
+        return;
+      }
     }
 
     await signOut();

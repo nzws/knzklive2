@@ -2,6 +2,9 @@ import { Middleware } from 'koa';
 import { SRSPublishCallback } from '../../types';
 import { checkToken } from '../../utils/api';
 import { Action } from '../../services/action';
+import { ConnectionOrder } from '../../utils/connection-order';
+
+const connections = new ConnectionOrder();
 
 export const apiInternalOnPublish: Middleware = async ctx => {
   const body = ctx.request.body as SRSPublishCallback;
@@ -28,6 +31,7 @@ export const apiInternalOnPublish: Middleware = async ctx => {
     return;
   }
 
+  const order = connections.next();
   const endedCount = Action.getEndedCount(liveId);
   if (
     !(await checkToken(liveId, watchToken, token)) ||
@@ -41,12 +45,16 @@ export const apiInternalOnPublish: Middleware = async ctx => {
     return;
   }
 
-  const isStarted = await Action.startStream(
-    liveId,
-    watchToken,
-    body.client_id,
-    body.stream_id
-  );
+  // SRS が待つのをやめた接続や、より新しい接続がある場合は始めない
+  const isStarted =
+    !ctx.req.socket.destroyed &&
+    connections.accept(liveId, order) &&
+    (await Action.startStream(
+      liveId,
+      watchToken,
+      body.client_id,
+      body.stream_id
+    ));
   if (!isStarted) {
     ctx.status = 409;
     ctx.body = {
