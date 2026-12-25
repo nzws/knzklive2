@@ -160,3 +160,6 @@ dockerdata/
 packages/api-types/dist
 
 apps/web/public/static/vendor/
+
+# 外部のスキルをそのまま置いている (github.com/emilkowalski/skills)
+.claude/skills/**
