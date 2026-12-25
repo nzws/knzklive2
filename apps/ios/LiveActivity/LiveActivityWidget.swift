@@ -32,16 +32,9 @@ struct LiveActivityWidget: Widget {
             } compactLeading: {
                 StatusDot(status: state.status).padding(.leading, 4)
             } compactTrailing: {
-                MicrophoneIcon(state: state)
+                CompactIcon(state: state)
             } minimal: {
-                // 出せるものが 1 つだけなので、届いていないときはそれを優先する
-                switch state.status {
-                case .live, .preparing: MicrophoneIcon(state: state)
-                case .reconnecting, .stopped:
-                    Image(systemName: state.status == .stopped ? "stop.fill" : "arrow.trianglehead.clockwise")
-                        .foregroundStyle(state.status.color)
-                        .accessibilityLabel(state.status.label)
-                }
+                CompactIcon(state: state)
             }
             .keylineTint(state.status.color)
         }
@@ -119,6 +112,21 @@ private struct MuteButton: View {
     }
 }
 
+/// 小さい表示。届いていないときは、マイクよりもそのことを優先して見せる
+private struct CompactIcon: View {
+    let state: LiveActivityAttributes.ContentState
+
+    var body: some View {
+        switch state.status {
+        case .live, .preparing: MicrophoneIcon(state: state)
+        case .reconnecting, .stopped:
+            Image(systemName: state.status == .stopped ? "stop.fill" : "arrow.trianglehead.clockwise")
+                .foregroundStyle(state.status.color)
+                .accessibilityLabel(state.status.label)
+        }
+    }
+}
+
 private struct MicrophoneIcon: View {
     let state: LiveActivityAttributes.ContentState
 
@@ -127,7 +135,7 @@ private struct MicrophoneIcon: View {
     var body: some View {
         Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
             .foregroundStyle(isMuted ? Theme.live : Theme.accent)
-            .accessibilityLabel(isMuted ? "ミュート中" : "マイクはオン")
+            .accessibilityLabel(state.hasMicrophone ? (isMuted ? "ミュート中" : "マイクはオン") : "マイクはオフ")
     }
 }
 

@@ -133,6 +133,8 @@ struct CommentField: View {
     @State private var text = ""
     @State private var isSending = false
 
+    /// サーバーは Unicode のコードポイントで 100 文字まで受け付ける
+    private var excess: Int { trimmed.unicodeScalars.count - 100 }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -149,15 +151,21 @@ struct CommentField: View {
                 .focused(isTyping)
                 .submitLabel(.send)
                 .onSubmit(send)
-                .onChange(of: text) { text = text.limited(to: Limit.comment) }
                 .padding(.leading, session.live.hashtag == nil ? 16 : 0)
+            if excess > 0 {
+                Text("−\(excess)")
+                    .font(.footnote.bold())
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.live)
+                    .accessibilityLabel("\(excess) 文字多すぎます")
+            }
             Button(action: send) {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.title)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 44, height: 44)
             }
-            .disabled(trimmed.isEmpty || isSending)
+            .disabled(trimmed.isEmpty || excess > 0 || isSending)
             .accessibilityLabel("送信")
         }
         .frame(minHeight: 48)
@@ -170,13 +178,13 @@ struct CommentField: View {
     }
 
     private func send() {
-        guard !trimmed.isEmpty, !isSending else { return }
+        guard !trimmed.isEmpty, excess <= 0, !isSending else { return }
         isSending = true
-        let sent = text
+        let sent = trimmed
+        // 待っている間に次のコメントを書けるように先に消し、送れなかったら戻す
+        text = ""
         Task {
-            // 待っている間に次のコメントを書き始めていたら、消さない
-            if await session.send(sent.trimmingCharacters(in: .whitespacesAndNewlines), publicly: isPublic),
-               text == sent { text = "" }
+            if await !session.send(sent, publicly: isPublic), text.isEmpty { text = sent }
             isSending = false
         }
     }

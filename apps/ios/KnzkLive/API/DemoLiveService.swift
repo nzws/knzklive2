@@ -59,6 +59,7 @@ final class DemoLiveService: LiveService {
     func update(_ id: Int, _ patch: LivePatch) async throws {
         if let title = patch.title { current.title = title }
         if let description = patch.description { current.description = description }
+        if let config = patch.config { current.config?.preferThumbnailType = config.preferThumbnailType }
         if let sensitive = patch.sensitive { current.sensitive = sensitive }
         continuation?.yield(.updated(current))
     }

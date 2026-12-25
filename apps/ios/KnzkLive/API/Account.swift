@@ -99,6 +99,8 @@ final class AccountStore {
     /// ログインするたびに変わる。前のログインの通信があとから終わっても、いまの状態を書き換えさせない
     private var sessionID = UUID()
     private var revoking: Task<Void, Never>?
+    /// 開いている配信。ログアウトなどで画面がなくなるときに、声が流れ続けないように止める
+    @ObservationIgnored weak var session: LiveSession?
 
     init() {
         if let account = Keychain.load() { use(account) }
@@ -154,14 +156,22 @@ final class AccountStore {
 
     private func clear() {
         Keychain.delete()
-        sessionID = UUID()
+        leaveService()
         account = nil
         service = nil
     }
 
+    /// いまのログインで続いている処理を、すべて無効にする
+    private func leaveService() {
+        sessionID = UUID()
+        (service as? HTTPLiveService)?.invalidate()
+        if let session { Task { await session.close() } }
+        session = nil
+    }
+
     private func use(_ account: Account) {
-        let id = UUID()
-        sessionID = id
+        leaveService()
+        let id = sessionID
         self.account = account
         service = HTTPLiveService(
             account: account,
@@ -182,13 +192,15 @@ final class AccountStore {
 
     func useDemo(publishTo target: PublishTarget) {
         UserDefaults.standard.set([target.serverURL, target.streamKey], forKey: Self.demoKey)
-        sessionID = UUID()
+        leaveService()
         service = DemoLiveService(target: target)
     }
 
     func endDemo() {
         UserDefaults.standard.removeObject(forKey: Self.demoKey)
-        if account == nil { service = nil }
+        guard account == nil else { return }
+        leaveService()
+        service = nil
     }
     #endif
 

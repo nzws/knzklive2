@@ -44,6 +44,11 @@ final class OutageAlert {
     /// 配信をやめた。途切れの知らせも、戻った知らせも残さない
     func stopped() {
         cancel()
+        if vibrating != nil {
+            vibrating?.cancel()
+            vibrating = nil
+            try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(false)
+        }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.notificationID])
     }
 

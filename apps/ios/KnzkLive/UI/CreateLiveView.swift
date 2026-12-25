@@ -3,6 +3,8 @@ import SwiftUI
 struct CreateLiveView: View {
     let tenant: Tenant
     let service: any LiveService
+    /// 作っている間は、親の画面でも配信ページの切り替えを止める
+    @Binding var isCreating: Bool
     let onCreate: (Live, _ announcement: String?) -> Void
 
     @AppStorage("announces") private var announces = true
@@ -19,8 +21,9 @@ struct CreateLiveView: View {
     @State private var previousThumbnail: RemoteImage?
     @State private var thumbnail: UIImage?
     @State private var isReadingThumbnail = false
-    @State private var isCreating = false
     @State private var isTitleMissing = false
+    /// 直してほしいところがあるまま押された回数
+    @State private var problemCount = 0
     @FocusState private var isTitleFocused: Bool
     @State private var errorMessage: String?
 
@@ -29,11 +32,12 @@ struct CreateLiveView: View {
 
     /// - Parameter previous: 前回の配信。Web と同じように、設定を次の配信に引き継ぐ
     init(
-        tenant: Tenant, previous: Live?, service: any LiveService,
+        tenant: Tenant, previous: Live?, service: any LiveService, isCreating: Binding<Bool>,
         onCreate: @escaping (Live, _ announcement: String?) -> Void
     ) {
         self.tenant = tenant
         self.service = service
+        _isCreating = isCreating
         self.onCreate = onCreate
         let description = previous?.description ?? ""
         let sensitive = previous?.sensitive ?? false
@@ -49,6 +53,11 @@ struct CreateLiveView: View {
         _showsDetails = State(initialValue: !description.isEmpty || sensitive || previous?.hashtag?.isEmpty == false)
     }
 
+    private var tag: String { hashtag.trimmingCharacters(in: CharacterSet(charactersIn: "#＃ 　")) }
+    private var titleProblem: String? {
+        trimmedTitle.isEmpty
+            ? (isTitleMissing ? "タイトルを入力してください" : nil) : InputRule.title.problem(in: trimmedTitle)
+    }
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -102,16 +111,14 @@ struct CreateLiveView: View {
                     DisclosureGroup("くわしい設定", isExpanded: $showsDetails) {
                         VStack(alignment: .leading, spacing: 0) {
                             row { TextField("説明文", text: $description, axis: .vertical).lineLimit(2...6) }
-                                .onChange(of: description) { description = description.limited(to: Limit.description) }
+                            problem(InputRule.description.problem(in: description))
                             Divider()
                             row {
                                 TextField("コメント用ハッシュタグ", text: $hashtag)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
-                                    .onChange(of: hashtag) {
-                                        hashtag = hashtag.hashtagOnly.limited(to: Limit.hashtag)
-                                    }
                             }
+                            problem(InputRule.hashtag.problem(in: tag))
                             Divider()
                             row { Toggle("センシティブな内容を含む", isOn: $sensitive) }
                         }
@@ -131,7 +138,12 @@ struct CreateLiveView: View {
             .safeAreaInset(edge: .bottom) {
                 // タイトルが空でも押せるようにして、何が足りないかを伝える
                 Button {
-                    guard trimmedTitle.isEmpty else { return create() }
+                    let details = InputRule.description.problem(in: description) ?? InputRule.hashtag.problem(in: tag)
+                    if details != nil { withAnimation(Theme.spring) { showsDetails = true } }
+                    guard trimmedTitle.isEmpty || titleProblem != nil else {
+                        if details == nil { create() } else { problemCount += 1 }
+                        return
+                    }
                     withAnimation(Theme.spring) {
                         isTitleMissing = true
                         scroll.scrollTo(Self.formID, anchor: .top)
@@ -151,6 +163,7 @@ struct CreateLiveView: View {
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert($errorMessage)
         .sensoryFeedback(.error, trigger: isTitleMissing) { _, isMissing in isMissing }
+        .sensoryFeedback(.error, trigger: problemCount)
     }
 
     private var privacyPicker: some View {
@@ -171,25 +184,19 @@ struct CreateLiveView: View {
                 .background(Theme.surface, in: .rect(cornerRadius: 14))
                 .overlay(
                     RoundedRectangle(cornerRadius: 14)
-                        .strokeBorder(titleBorder, lineWidth: isTitleMissing || isTitleFocused ? 2 : 1)
+                        .strokeBorder(titleBorder, lineWidth: titleProblem != nil || isTitleFocused ? 2 : 1)
                 )
                 .contentShape(.rect)
                 .onTapGesture { isTitleFocused = true }
                 .onChange(of: title) {
-                    title = title.limited(to: Limit.title)
                     if !trimmedTitle.isEmpty { isTitleMissing = false }
                 }
-            if isTitleMissing {
-                Label("タイトルを入力してください", systemImage: "exclamationmark.circle.fill")
-                    .font(.footnote.bold())
-                    .foregroundStyle(Theme.live)
-                    .transition(.opacity)
-            }
+            ProblemLabel(message: titleProblem)
         }
     }
 
     private var titleBorder: Color {
-        if isTitleMissing { return Theme.live }
+        if titleProblem != nil { return Theme.live }
         return isTitleFocused ? Theme.accent : .white.opacity(0.2)
     }
 
@@ -206,6 +213,11 @@ struct CreateLiveView: View {
             .padding(.horizontal, 16)
     }
 
+    @ViewBuilder
+    private func problem(_ message: String?) -> some View {
+        if message != nil { ProblemLabel(message: message).padding([.horizontal, .bottom], 16) }
+    }
+
     private func create() {
         isCreating = true
         Task { await PushServer.wakeLastUsed() }
@@ -219,7 +231,7 @@ struct CreateLiveView: View {
                 let isPrivate = privacy == .signedIn
                 let live = try await service.create(NewLive(
                     tenantId: tenant.id, title: trimmedTitle, description: description, privacy: privacy,
-                    sensitive: sensitive, hashtag: hashtag,
+                    sensitive: sensitive, hashtag: tag,
                     config: .init(
                         preferThumbnailType: imageId == nil ? "generate" : "custom",
                         isRequiredFollowing: isPrivate && requiresFollowing,
@@ -231,6 +243,20 @@ struct CreateLiveView: View {
             } catch {
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+}
+
+/// 入力欄の下に、直してほしいことを出す
+struct ProblemLabel: View {
+    let message: String?
+
+    var body: some View {
+        if let message {
+            Label(message, systemImage: "exclamationmark.circle.fill")
+                .font(.footnote.bold())
+                .foregroundStyle(Theme.live)
+                .transition(.opacity)
         }
     }
 }

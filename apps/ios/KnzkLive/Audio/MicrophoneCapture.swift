@@ -111,6 +111,8 @@ final class MicrophoneProcessor {
     private func convert(_ input: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
         if converter?.inputFormat != input.format {
             converter = AVAudioConverter(from: input.format, to: MicrophoneCapture.format)
+            // 入力が複数ある機器でも、片方の声が消えないように混ぜる
+            converter?.downmix = input.format.channelCount > 1
         }
         let ratio = MicrophoneCapture.sampleRate / input.format.sampleRate
         let capacity = AVAudioFrameCount(Double(input.frameLength) * ratio) + 64

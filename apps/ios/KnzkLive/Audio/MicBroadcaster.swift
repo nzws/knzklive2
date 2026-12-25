@@ -45,7 +45,7 @@ final class MicBroadcaster {
         guard current == generation else { return }
         guard isAllowed else {
             connection = .stopped
-            throw ServiceError(message: "マイクが許可されていません。「設定」アプリの KnzkLive でオンにしてください。")
+            throw ServiceError(message: "マイクが許可されていません。「設定」アプリの Streamers でオンにしてください。")
         }
         let capture = MicrophoneCapture()
         do {

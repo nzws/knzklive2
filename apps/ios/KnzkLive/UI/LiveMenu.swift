@@ -14,7 +14,7 @@ struct LiveMenu: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(session.live.title).font(.headline)
+                        Text(session.live.title).font(.headline).lineLimit(2)
                         if let viewers = session.viewers {
                             Text("視聴中 \(viewers.current.formatted()) 人・のべ \(viewers.sum.formatted()) 人")
                                 .font(.subheadline)
@@ -101,12 +101,17 @@ private struct EditLiveView: View {
         _sensitive = State(initialValue: session.live.sensitive)
     }
 
+    private var canSave: Bool {
+        !title.trimmingCharacters(in: .whitespaces).isEmpty
+            && InputRule.title.problem(in: title) == nil && InputRule.description.problem(in: description) == nil
+    }
+
     var body: some View {
         Form {
             TextField("タイトル", text: $title)
-                .onChange(of: title) { title = title.limited(to: Limit.title) }
+            ProblemLabel(message: InputRule.title.problem(in: title))
             TextField("説明文", text: $description, axis: .vertical).lineLimit(3...8)
-                .onChange(of: description) { description = description.limited(to: Limit.description) }
+            ProblemLabel(message: InputRule.description.problem(in: description))
             Toggle("センシティブな内容を含む", isOn: $sensitive)
         }
         .disabled(isSaving)
@@ -124,7 +129,7 @@ private struct EditLiveView: View {
                     if isSaved { dismiss() }
                 }
             }
-            .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
+            .disabled(!canSave || isSaving)
         }
     }
 }

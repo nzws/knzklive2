@@ -1,5 +1,6 @@
 #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
 import Accelerate
+import AVFoundation
 import CoreMedia
 import Foundation
 import ImageIO
@@ -81,6 +82,11 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     func setDeviceOrientation(_ orientation: UIDeviceOrientation) {
         guard orientation.isPortrait || orientation.isLandscape else { return }
         deviceOrientation.withLock { $0 = orientation }
+    }
+
+    /// マイクの音が最初から届かないときも、無音で埋める
+    func expectMicrophone() {
+        audioQueue.async { [self] in microphoneGap.prepare(at: CMClock.hostTimeClock.time) }
     }
 
     func finish() {
@@ -226,6 +232,17 @@ private struct MicrophoneGap {
     private var duration = CMTime.invalid
     private var end = CMTime.invalid
     private var isFilling = false
+
+    /// 本物の音が届くまでは、よくある形式で代わりをする
+    mutating func prepare(at now: CMTime) {
+        guard format == nil else { return }
+        sampleCount = 960
+        byteCount = sampleCount * MemoryLayout<Float>.size
+        duration = CMTime(value: CMTimeValue(sampleCount), timescale: 48_000)
+        // 始めてから約 1 秒は待つ
+        end = now + CMTime(seconds: 0.7, preferredTimescale: 48_000)
+        format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)?.formatDescription
+    }
 
     /// - Returns: 無音で埋めたところに遅れて届いた音なら false
     mutating func accept(_ sample: CMSampleBuffer) -> Bool {

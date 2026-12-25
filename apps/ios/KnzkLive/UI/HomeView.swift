@@ -10,7 +10,8 @@ struct HomeView: View {
     @State private var tenantId: Int?
     @State private var session: LiveSession?
     /// 終わらせずに画面だけ閉じた配信。自動では開き直さない
-    @State private var closedLiveId: Int?
+    @State private var closedLiveIds: Set<Int> = []
+    @State private var isCreating = false
     @State private var errorMessage: String?
     @State private var me: User?
     @State private var avatar: UIImage?
@@ -40,10 +41,6 @@ struct HomeView: View {
         .task { await load() }
         .task { await loadMe() }
         .onChange(of: tenantId) { openUnfinished() }
-        .onDisappear {
-            // ログアウトなどでこの画面がなくなったら、操作できないまま声が流れ続けないように止める
-            if let session { Task { await session.close() } }
-        }
         .onChange(of: scenePhase) { _, phase in
             // Web など別の場所で配信を始めていたら、その配信を開く
             if phase == .active, session == nil, entries != nil { Task { await load() } }
@@ -61,9 +58,11 @@ struct HomeView: View {
                 Button("配信の画面を開く") { open(LiveSession(live: live, service: service)) }
             }
         } else if let entry {
-            CreateLiveView(tenant: entry.tenant, previous: entry.recentLive, service: service) { live, announcement in
-                // 作っている間にログアウトしたり、配信ページを切り替えたりしていたら、始めない
-                guard store.service === service, self.entry?.tenant.id == entry.tenant.id, self.session == nil else { return }
+            CreateLiveView(
+                tenant: entry.tenant, previous: entry.recentLive, service: service, isCreating: $isCreating
+            ) { live, announcement in
+                // 作っている間にログインが切れていたら、始めない
+                guard store.service === service, self.session == nil else { return }
                 let session = LiveSession(live: live, service: service, announcement: announcement)
                 open(session)
                 Task { await session.start() }
@@ -150,6 +149,7 @@ struct HomeView: View {
                 Label("アカウント", systemImage: "person.crop.circle")
             }
         }
+        .disabled(isCreating)
     }
 
     /// 取れなくても配信はできるので、失敗したら人型のアイコンのままにする
@@ -172,6 +172,7 @@ struct HomeView: View {
     private func open(_ new: LiveSession) {
         if let session { Task { await session.close() } }
         session = new
+        store.session = new
     }
 
     /// 開くだけで、送信は始めない。アプリを開いただけで声が流れるのを防ぐ
@@ -180,7 +181,7 @@ struct HomeView: View {
         open(LiveSession(live: live, service: service))
     }
 
-    private func opensAutomatically(_ live: Live) -> Bool { live.endedAt == nil && live.id != closedLiveId }
+    private func opensAutomatically(_ live: Live) -> Bool { live.endedAt == nil && !closedLiveIds.contains(live.id) }
 
     private func hasUnfinished(_ entry: TenantEntry?) -> Bool {
         guard let live = entry?.recentLive else { return false }
@@ -189,7 +190,7 @@ struct HomeView: View {
 
     private func close() {
         if let session, !session.isEnded {
-            closedLiveId = session.live.id
+            closedLiveIds.insert(session.live.id)
             Task { await session.close() }
         }
         session = nil
@@ -200,10 +201,13 @@ struct HomeView: View {
     private func load() async {
         errorMessage = nil
         do {
+            let selected = tenantId
             let entries = try await service.tenants()
+            // 作っている途中なら、終わったときに開く
+            guard !isCreating else { return }
             self.entries = entries
             // 選んでいる配信ページになければ、ほかの配信ページの終わっていない配信を開く
-            if !hasUnfinished(entry), let unfinished = entries.first(where: { hasUnfinished($0) }) {
+            if tenantId == selected, !hasUnfinished(entry), let unfinished = entries.first(where: { hasUnfinished($0) }) {
                 tenantId = unfinished.tenant.id
             }
             openUnfinished()

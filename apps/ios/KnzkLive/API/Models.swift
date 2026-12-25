@@ -156,29 +156,23 @@ struct ServiceError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-extension String {
-    /// サーバーと同じ数え方 (Unicode のコードポイント) で切り詰める。絵文字の途中では切らない
-    func limited(to maximum: Int) -> String {
-        var count = 0
-        return String(prefix {
-            count += $0.unicodeScalars.count
-            return count <= maximum
-        })
-    }
+/// サーバーが受け付ける入力。入力の途中で書き換えると日本語の変換が乱れるので、直さずに伝える
+enum InputRule {
+    case title
+    case description
+    case hashtag
 
-    /// ハッシュタグに使える文字だけを残す
-    var hashtagOnly: String {
+    private var maximumLength: Int { self == .description ? 1000 : 100 }
+
+    /// 問題がなければ nil
+    func problem(in text: String) -> String? {
+        // サーバーは Unicode のコードポイントで数える
+        let excess = text.unicodeScalars.count - maximumLength
+        if excess > 0 { return "\(maximumLength) 文字までです。あと \(excess) 文字減らしてください" }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_・"))
-        var kept = String.UnicodeScalarView()
-        for scalar in unicodeScalars where allowed.contains(scalar) { kept.append(scalar) }
-        return String(kept)
+        if self == .hashtag, !text.unicodeScalars.allSatisfy(allowed.contains) {
+            return "空白や記号は使えません。使えるのは文字、数字、_、・だけです"
+        }
+        return nil
     }
-}
-
-/// サーバーが受け付ける長さ
-enum Limit {
-    static let title = 100
-    static let description = 1000
-    static let hashtag = 100
-    static let comment = 100
 }

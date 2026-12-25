@@ -32,7 +32,14 @@ struct ToggleMuteIntent: LiveActivityIntent {
     @MainActor static var action: (@MainActor () async -> Void)?
 
     func perform() async throws -> some IntentResult {
-        await Self.action?()
+        if let action = await Self.action {
+            await action()
+        } else {
+            // アプリが落ちたあとに残った表示。配信は止まっているので消す
+            for activity in Activity<LiveActivityAttributes>.activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
         return .result()
     }
 }

@@ -105,7 +105,7 @@ struct ThumbnailButton: View {
             if await AVCaptureDevice.requestAccess(for: .video) {
                 showsCamera = true
             } else {
-                errorMessage = "カメラが許可されていません。「設定」アプリの KnzkLive でオンにしてください。"
+                errorMessage = "カメラが許可されていません。「設定」アプリの Streamers でオンにしてください。"
             }
         }
     }

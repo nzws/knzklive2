@@ -7,12 +7,16 @@ final class HTTPLiveService: LiveService {
     /// ログインし直す以外に続けられないとき
     private let onExpired: () -> Void
     private var refreshing: Task<String, Error>?
+    private var isInvalidated = false
 
     init(account: Account, onUpdate: @escaping (Account) -> Void, onExpired: @escaping () -> Void) {
         self.account = account
         self.onUpdate = onUpdate
         self.onExpired = onExpired
     }
+
+    /// ログアウトしたあとに、更新したトークンで送り直さないようにする
+    func invalidate() { isInvalidated = true }
 
     func tenants() async throws -> [TenantEntry] { try await request("GET", "tenants") }
     func me() async throws -> User { try await request("GET", "users/me") }
@@ -131,7 +135,9 @@ final class HTTPLiveService: LiveService {
         do {
             return try await HTTP.send(request, token: account.liveToken)
         } catch let error as HTTP.StatusError where error.status == 401 {
-            return try await HTTP.send(request, token: try await refresh())
+            let token = try await refresh()
+            guard !isInvalidated else { throw CancellationError() }
+            return try await HTTP.send(request, token: token)
         }
     }
 

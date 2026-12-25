@@ -85,6 +85,8 @@ final class VideoEncoder: @unchecked Sendable {
         queue.sync {
             output?.finish()
             output = continuation
+            // 前の接続のために圧縮していたフレームは、遅れて届いても使わない
+            generation += 1
             needsKeyFrame = true
             waitingSince = nil
         }

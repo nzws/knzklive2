@@ -155,6 +155,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             consumers = makeConsumers(output: output, encoder: encoder, mixer: mixer)
             await mixer.startRunning()
             try await stream.startCapture()
+            if useMicrophone { output.expectMicrophone() }
             guard state == .starting else { return }
 
             log.write("取り込み開始 (マイク: \(useMicrophone ? "オン" : "オフ"))")
