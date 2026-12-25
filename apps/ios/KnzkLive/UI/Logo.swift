@@ -37,8 +37,8 @@ struct Logo: View {
     }
 
     private func gradient(at time: TimeInterval) -> some View {
-        // 周期をずらして、同じ動きの繰り返しに見えないようにする
-        func wave(_ speed: Double, _ phase: Double) -> Float { Float(0.5 + sin(time * speed + phase) * 0.35) }
+        // 周期をずらして、同じ動きの繰り返しに見えないようにする。大きく動かすと格子が折り返し、色の境目が線に見える
+        func wave(_ speed: Double, _ phase: Double) -> Float { Float(0.5 + sin(time * speed + phase) * 0.17) }
         return MeshGradient(
             width: 3, height: 3,
             points: [
