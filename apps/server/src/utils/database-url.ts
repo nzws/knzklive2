@@ -10,15 +10,18 @@ export const parseDatabaseUrl = (connectionString?: string) => {
     throw new Error('DATABASE_URL is required');
   }
 
-  const params = new URL(connectionString).searchParams;
+  // ホストを省略した形も使えるので、URL としては解析しない
+  const params = new URLSearchParams(connectionString.split('?')[1]);
   const getNumber = (key: string) => {
-    const value = Number(params.get(key));
-    return value > 0 ? value : undefined;
+    const value = Number(params.get(key) || NaN);
+    return value >= 0 ? value : undefined;
   };
-  const connectTimeout = Math.max(
+  const timeouts = [
     getNumber('connect_timeout') ?? 5,
     getNumber('pool_timeout') ?? 5
-  );
+  ];
+  // Prisma でも pg でも 0 は無制限
+  const connectTimeout = timeouts.includes(0) ? 0 : Math.max(...timeouts);
   const queryTimeout = getNumber('socket_timeout');
 
   return {

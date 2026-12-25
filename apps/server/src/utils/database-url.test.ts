@@ -21,6 +21,24 @@ test('Prisma のパラメーターを引き継ぐ', () => {
   });
 });
 
+test.each([
+  ['connect_timeout=0&pool_timeout=0', 0],
+  ['connect_timeout=0', 0],
+  ['connect_timeout=', 5000]
+])('接続のタイムアウト: %s', (params, expected) => {
+  expect(parseDatabaseUrl(`${url}?${params}`).config).toMatchObject({
+    connectionTimeoutMillis: expected
+  });
+});
+
+test('ホストを省略して Unix ソケットを使える', () => {
+  const socketUrl = 'postgresql://user@/app?host=/var/run/postgresql&schema=a';
+  expect(parseDatabaseUrl(socketUrl)).toMatchObject({
+    schema: 'a',
+    config: { connectionString: socketUrl }
+  });
+});
+
 test.each([undefined, ''])('未設定ならエラーにする: %j', value => {
   expect(() => parseDatabaseUrl(value)).toThrow('DATABASE_URL');
 });

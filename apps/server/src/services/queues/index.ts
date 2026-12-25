@@ -5,7 +5,9 @@ export const queues = [webhookQueue, backgroundQueue, cronQueue];
 
 export const initializeQueues = async () => {
   await Promise.all(
-    [...webhookWorkers, cronWorker].map(worker => worker.waitUntilReady())
+    [...queues, ...webhookWorkers, cronWorker].map(item =>
+      item.waitUntilReady()
+    )
   );
   await initializeCronQueue();
 };

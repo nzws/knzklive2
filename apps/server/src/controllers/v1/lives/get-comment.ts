@@ -72,6 +72,21 @@ export const getV1LivesComment: APIRoute<
     take: 1000
   });
 
+  // 取得している間に公開範囲が変わっていないかを確認する
+  if (typeof ctx.query.viewerToken !== 'string') {
+    const latest = await lives.get(live.id);
+    if (
+      !latest ||
+      !(await lives.isAccessibleInformationByUser(latest, ctx.state.userId))
+    ) {
+      ctx.status = 403;
+      ctx.body = {
+        errorCode: 'forbidden_live'
+      };
+      return;
+    }
+  }
+
   const result = items
     .map(comments.getPublic)
     .filter(v => v) as CommentPublic[];

@@ -118,6 +118,14 @@ export class Streaming {
       console.log('websocket connected', liveId);
 
       const recentComments = await comments.getComments(liveId, commentAfter);
+      // 取得している間に公開範囲が変わっていないかを確認する
+      if (
+        !isViewer &&
+        !isStreamer &&
+        !(await this.checkAccessible(liveId, userId))
+      ) {
+        return this.closeConnection(socket, 'forbidden_live');
+      }
       this.send(
         socket,
         JSON.stringify({
