@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 extension View {
     /// しばらく触らないと画面を暗くする。触ると戻る。
