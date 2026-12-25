@@ -39,7 +39,10 @@ export const Invites = (prismaInvite: PrismaClient['invite']) =>
 
       return await prisma.$transaction(async tx => {
         // 同時に発行しても上限を超えないように、同じユーザーの発行を順番に処理する
-        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+        await tx.user.update({
+          where: { id: user.id },
+          data: { id: user.id }
+        });
 
         const count = await tx.invite.count({
           where: {

@@ -11,14 +11,31 @@ const subClient = new Redis(redisUrl, {
 type Cb = {
   event: string;
   callback: (message: string) => void;
+  /** 接続が切れて、その間の通知を受け取れなかったとき */
+  onMissed?: () => void;
+};
+
+type Channel = {
+  callbacks: Set<Cb>;
+  subscribed: Promise<unknown>;
 };
 
 class PubSub {
-  private callbacks = new Map<string, Set<Cb>>();
+  private channels = new Map<string, Channel>();
 
   constructor() {
     subClient.on('message', (channel: string, message: string) => {
-      this.callbacks.get(channel)?.forEach(cb => cb.callback(message));
+      this.channels.get(channel)?.callbacks.forEach(cb => cb.callback(message));
+    });
+
+    let isReconnect = false;
+    subClient.on('ready', () => {
+      if (isReconnect) {
+        this.channels.forEach(({ callbacks }) =>
+          callbacks.forEach(cb => cb.onMissed?.())
+        );
+      }
+      isReconnect = true;
     });
   }
 
@@ -28,23 +45,35 @@ class PubSub {
 
   async on(data: Cb) {
     // 購読を待つ間に off されても残らないよう、先に登録する
-    const current = this.callbacks.get(data.event);
-    if (current) {
-      current.add(data);
-      return;
+    let channel = this.channels.get(data.event);
+    if (channel) {
+      channel.callbacks.add(data);
+    } else {
+      channel = {
+        callbacks: new Set([data]),
+        subscribed: subClient.subscribe(data.event)
+      };
+      this.channels.set(data.event, channel);
     }
 
-    this.callbacks.set(data.event, new Set([data]));
-    await subClient.subscribe(data.event);
+    try {
+      await channel.subscribed;
+    } catch (e) {
+      // 次に購読するときにやり直せるようにする
+      if (this.channels.get(data.event) === channel) {
+        this.channels.delete(data.event);
+      }
+      throw e;
+    }
   }
 
   off(data: Cb) {
-    const current = this.callbacks.get(data.event);
-    if (!current?.delete(data) || current.size > 0) {
+    const channel = this.channels.get(data.event);
+    if (!channel?.callbacks.delete(data) || channel.callbacks.size > 0) {
       return;
     }
 
-    this.callbacks.delete(data.event);
+    this.channels.delete(data.event);
     subClient.unsubscribe(data.event).catch(e => console.warn(e));
   }
 }

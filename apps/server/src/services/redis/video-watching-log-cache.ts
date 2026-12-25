@@ -34,28 +34,32 @@ export class VideoWatchingLogCache {
   }
 
   async cleanupAll() {
-    await redis.del(this.key);
-    await redis.srem(ACTIVE_IDS_KEY, this.liveId);
+    await redis.multi().del(this.key).srem(ACTIVE_IDS_KEY, this.liveId).exec();
   }
 
   async insert(ip: string) {
     const now = Date.now();
-    const current = await redis.hget(this.key, ip);
-    if (!current && (await redis.hlen(this.key)) >= MAX_VIEWERS) {
-      return;
+    const log: VideoWatchingLog = { first: now, last: now };
+    let current = await redis.hget(this.key, ip);
+    if (!current) {
+      if ((await redis.hlen(this.key)) >= MAX_VIEWERS) {
+        return;
+      }
+
+      // 同時に届いた場合は、先に記録された時刻を使う
+      await redis.hsetnx(this.key, ip, JSON.stringify(log));
+      current = await redis.hget(this.key, ip);
+    }
+    if (current) {
+      log.first = (JSON.parse(current) as VideoWatchingLog).first;
     }
 
-    const first = current
-      ? (JSON.parse(current) as VideoWatchingLog).first
-      : now;
-
-    await redis.hset(
-      this.key,
-      ip,
-      JSON.stringify({ first, last: now } satisfies VideoWatchingLog)
-    );
-    await redis.expire(this.key, EXPIRE);
-    await redis.sadd(ACTIVE_IDS_KEY, this.liveId);
+    await redis
+      .multi()
+      .hset(this.key, ip, JSON.stringify(log))
+      .expire(this.key, EXPIRE)
+      .sadd(ACTIVE_IDS_KEY, this.liveId)
+      .exec();
   }
 
   static async getAllActiveLiveIds() {

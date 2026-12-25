@@ -87,85 +87,92 @@ export class Streaming {
     ) {
       return this.closeConnection(socket, 'invalid_comment_after');
     }
-    const verifyAsViewer =
-      token && (await jwtCommentViewer.verifyToken(token, liveId));
-
     let userId: number | undefined;
     let isStreamer = false;
-    if (!verifyAsViewer) {
-      if (token) {
-        userId = await userToken.get(token);
-        if (!userId) {
-          return this.closeConnection(socket, 'invalid_token');
+    let isViewer = false;
+
+    const initialize = async () => {
+      isViewer =
+        !!token && !!(await jwtCommentViewer.verifyToken(token, liveId));
+      if (!isViewer) {
+        if (token) {
+          userId = await userToken.get(token);
+          if (!userId) {
+            return this.closeConnection(socket, 'invalid_token');
+          }
         }
+        const live = await lives.get(liveId);
+        if (!live) {
+          return this.closeConnection(socket, 'live_not_found');
+        }
+        const isAccessible = await lives.isAccessibleInformationByUser(
+          live,
+          userId
+        );
+        if (!isAccessible) {
+          return this.closeConnection(socket, 'forbidden_live');
+        }
+        isStreamer = live.userId === userId;
       }
-      const live = await lives.get(liveId);
-      if (!live) {
-        return this.closeConnection(socket, 'live_not_found');
-      }
-      const isAccessible = await lives.isAccessibleInformationByUser(
-        live,
-        userId
+
+      console.log('websocket connected', liveId);
+
+      const recentComments = await comments.getComments(liveId, commentAfter);
+      this.send(
+        socket,
+        JSON.stringify({
+          type: 'comment:created',
+          data: recentComments
+            .map(comments.getPublic)
+            .filter(item => item !== undefined)
+        } satisfies LiveUpdateCommentCreated)
       );
-      if (!isAccessible) {
-        return this.closeConnection(socket, 'forbidden_live');
+    };
+
+    const handleMessage = async (message: string) => {
+      if (socket.readyState !== WebSocket.OPEN) {
+        return;
       }
-      isStreamer = live.userId === userId;
-    }
+      const data = JSON.parse(message) as LiveUpdateMessage;
 
-    console.log('websocket connected', liveId);
+      // 非表示のコメントは配信者だけが確認できる
+      if (data.type === 'comment:created' && !isStreamer) {
+        const visible = data.data.filter(comment => !comment.isHidden);
+        if (visible.length > 0) {
+          this.send(socket, JSON.stringify({ ...data, data: visible }));
+        }
+        return;
+      }
 
-    const recentComments = await comments.getComments(liveId, commentAfter);
-    socket.send(
-      JSON.stringify({
-        type: 'comment:created',
-        data: recentComments
-          .map(comments.getPublic)
-          .filter(item => item !== undefined)
-      } satisfies LiveUpdateCommentCreated)
-    );
+      // 公開範囲が変わったら、引き続き見られるかを確認する
+      if (
+        data.type === 'live:update' &&
+        data.data.privacy !== 'Public' &&
+        !isViewer &&
+        !isStreamer &&
+        !(await this.checkAccessible(liveId, userId))
+      ) {
+        this.closeConnection(socket, 'forbidden_live');
+        return;
+      }
 
-    if (socket.readyState !== WebSocket.OPEN) {
-      return;
-    }
+      this.send(socket, message);
+    };
 
+    // 確認が終わる前に届いたものを先に送らないよう、1件ずつ順番に処理する
+    let queue = Promise.resolve();
     const handle = {
       event: getLiveUpdateKey(liveId),
       callback: (message: string) => {
-        const data = JSON.parse(message) as LiveUpdateMessage;
-
-        // 非表示のコメントは配信者だけが確認できる
-        if (data.type === 'comment:created' && !isStreamer) {
-          const visible = data.data.filter(comment => !comment.isHidden);
-          if (visible.length !== data.data.length) {
-            if (visible.length > 0) {
-              this.send(socket, JSON.stringify({ ...data, data: visible }));
-            }
-            return;
-          }
-        }
-
-        // 公開範囲が変わったら、引き続き見られるかを確認する
-        if (
-          data.type === 'live:update' &&
-          data.data.privacy !== 'Public' &&
-          !verifyAsViewer &&
-          !isStreamer
-        ) {
-          this.checkAccessible(liveId, userId)
-            .then(isAccessible => {
-              if (isAccessible) {
-                this.send(socket, message);
-              } else {
-                this.closeConnection(socket, 'forbidden_live');
-              }
-            })
-            .catch(e => console.warn(e));
-          return;
-        }
-
-        this.send(socket, message);
-      }
+        queue = queue
+          .then(() => handleMessage(message))
+          .catch(e => {
+            console.warn(e);
+            socket.close();
+          });
+      },
+      // 受け取れなかった通知があるので、つなぎ直してもらう
+      onMissed: () => socket.close()
     };
 
     socket.on('message', message => {
@@ -180,7 +187,9 @@ export class Streaming {
       pubsub.off(handle);
     });
 
-    await pubsub.on(handle);
+    // 確認している間の変更も届くように、先に購読する
+    queue = pubsub.on(handle).then(initialize);
+    await queue;
   }
 
   private async checkAccessible(liveId: number, userId?: number) {

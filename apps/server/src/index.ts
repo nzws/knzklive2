@@ -21,6 +21,7 @@ if (dsn) {
     dataCollection: {
       userInfo: false,
       cookies: false,
+      httpHeaders: false,
       httpBodies: [],
       urlQueryParams: false,
       databaseQueryData: false,
@@ -32,4 +33,9 @@ if (dsn) {
 
 import { app } from './app';
 
-void app();
+app().catch(async (e: unknown) => {
+  // 一部だけ動いている状態にせず、終了して再起動に任せる
+  console.error('failed to start', e);
+  await Sentry.close(2000);
+  process.exit(1);
+});

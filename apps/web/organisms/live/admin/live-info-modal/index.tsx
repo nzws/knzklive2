@@ -107,7 +107,8 @@ export const LiveInfoModal: FC<Props> = ({
               title,
               description,
               privacy: privacy as LivePrivate['privacy'],
-              hashtag: hashTag,
+              // 先頭に # を付けて入力しても受け付ける
+              hashtag: hashTag.trim().replace(/^[#＃]/, ''),
               sensitive,
               tenantId,
               isRecording,

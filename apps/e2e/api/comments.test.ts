@@ -8,6 +8,7 @@ import {
   control,
   login,
   loginAsStreamer,
+  redis,
   startedLive,
   uniqueName,
   until
@@ -113,15 +114,34 @@ describe('コメント', () => {
     const user = await watch(live.id, `?token=${(await login()).token}`);
     await guest.next(() => true);
     await user.next(() => true);
-    await new Promise(r => setTimeout(r, 200));
     await api('PATCH', `/v1/streams/${live.id}`, {
       token: streamer.token,
       body: { privacy: 'Private' }
     });
+    await comment(live.id, streamer.token, '変更後');
     await until(() => guest.isClosed());
+    expect(guest.messages).toEqual([
+      { type: 'comment:created', data: [] },
+      { error: 'forbidden_live' }
+    ]);
     await user.next((m: Message) => m.type === 'live:update');
     expect(user.isClosed()).toBe(false);
     user.socket.close();
+  });
+
+  it('Redis との接続が切れたら、つなぎ直してもらう', async () => {
+    const live = await startedLive(await loginAsStreamer());
+    const ws = await watch(live.id);
+    await ws.next(() => true);
+    redis('client', 'kill', 'type', 'pubsub');
+    await until(() => ws.isClosed());
+
+    const viewer = await login();
+    const resumed = await watch(live.id);
+    await resumed.next(() => true);
+    const { body } = await comment(live.id, viewer.token, '再開後');
+    await resumed.next((m: Message) => m.data?.[0]?.id === body.id);
+    resumed.socket.close();
   });
 
   it('短時間に続けて投稿できる数を制限する', async () => {

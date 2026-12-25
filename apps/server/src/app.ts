@@ -9,7 +9,7 @@ import { middlewareCatch } from './middlewares/catch';
 import { middlewareGetUserId } from './middlewares/user-id';
 import { MastodonStreaming } from './streaming/mastodon';
 import { createBoard } from './services/queues/_board';
-import { initializeCronQueue } from './services/queues/cron';
+import { initializeQueues } from './services/queues';
 
 export const app = async (): Promise<void> => {
   const app = new Koa();
@@ -40,7 +40,7 @@ export const app = async (): Promise<void> => {
   await mastodon.prepareHashtag();
   mastodon.connect();
 
-  await initializeCronQueue();
+  await initializeQueues();
 
   process.on('SIGTERM', () => {
     server.close();

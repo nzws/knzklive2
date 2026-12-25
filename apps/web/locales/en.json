@@ -56,7 +56,7 @@
   "create-live.privacy.private.require-follower": "You need to be following the watcher",
   "create-live.privacy.private.require-following": "Watcher needs to be a your follower",
   "create-live.hashtag": "Hashtag for comments",
-  "create-live.hashtag.note": "視聴者がコメントを ActivityPub へ同時に投稿したり、ActivityPub から投稿をコメントとして取得する機能を有効にする場合は入力してください。ハッシュタグは混乱を防ぐために他のユーザーやコミュニティが使用していないか確認してください。",
+  "create-live.hashtag.note": "視聴者がコメントを ActivityPub へ同時に投稿したり、ActivityPub から投稿をコメントとして取得する機能を有効にする場合は入力してください。ハッシュタグは混乱を防ぐために他のユーザーやコミュニティが使用していないか確認してください。使えるのは文字、数字、アンダースコア、中点だけです。",
   "create-live.hashtag.placeholder": "e.g. KnzkLive",
   "create-live.sensitive": "Mark as sensitive",
   "create-live.sensitive.note": "有効にすると視聴者がページを開く際に警告が表示されます。この設定は配信中にも変更できます。",

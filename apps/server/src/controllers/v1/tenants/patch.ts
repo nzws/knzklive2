@@ -34,7 +34,7 @@ const reqBodySchema: JSONSchemaType<Request> = {
           type: 'string',
           nullable: true,
           maxLength: 200,
-          pattern: '^(https?://.+)?$'
+          pattern: '^([hH][tT][tT][pP][sS]?://.+)?$'
         }
       },
       additionalProperties: false

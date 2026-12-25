@@ -73,13 +73,14 @@ const processor = async (
   return { success: true };
 };
 
-[
+export const webhookWorkers = [
   new Worker(webhookQueue.name, processor, { connection: queueRedis }),
   new Worker(backgroundQueue.name, processor, {
     connection: queueRedis,
     concurrency: 10
   })
-].forEach(worker =>
+];
+webhookWorkers.forEach(worker =>
   worker.on('error', err => {
     console.error('worker error', err);
   })

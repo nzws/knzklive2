@@ -30,7 +30,7 @@ const dailyVideoWatchingLog = async () => {
   console.log('dailyVideoWatchingLog', ids);
 };
 
-const worker = new Worker<undefined, void, Event>(
+export const cronWorker = new Worker<undefined, void, Event>(
   name,
   async job => {
     const name = job.name;
@@ -42,7 +42,7 @@ const worker = new Worker<undefined, void, Event>(
   { connection: queueRedis }
 );
 
-worker.on('error', err => {
+cronWorker.on('error', err => {
   console.error('worker error', err);
 });
 
