@@ -145,6 +145,12 @@ struct SignInView: View {
                 }
             } catch is CancellationError {
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                // iOS は、アプリとサイトの対応を確かめられなかったときも「キャンセル」として返し、理由だけを添える
+                let info = (error as NSError).userInfo
+                if let reason = info[NSLocalizedFailureReasonErrorKey] ?? info[NSDebugDescriptionErrorKey] {
+                    print("Sign-in could not start: \(reason)")
+                    errorMessage = "ログイン画面を開けませんでした。アプリを入れ直してから、もう一度お試しください。"
+                }
             } catch {
                 errorMessage = error.localizedDescription
             }
