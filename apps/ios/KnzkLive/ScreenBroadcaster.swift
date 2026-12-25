@@ -30,6 +30,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     private var mixer: MediaMixer?
     private var stream: SCStream?
     private var output: CaptureOutput?
+    private var encoder: VideoEncoder?
     private var consumers: [Task<Void, Never>] = []
     private var starting: Task<Void, Never>?
     private var publishing: Task<Void, Never>?
@@ -93,6 +94,12 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             await mixer.setMonitoringEnabled(false)
 
             let output = CaptureOutput()
+            let log = self.log
+            let encoder = VideoEncoder(
+                size: settings.orientation.size,
+                bitRate: settings.videoBitRate,
+                onEvent: { message in Task { @MainActor in log.write(message) } }
+            )
             let stream = SCStream(filter: filter, configuration: makeCaptureConfiguration(), delegate: self)
             try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.videoQueue)
             try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: output.audioQueue)
@@ -102,9 +109,10 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
 
             self.mixer = mixer
             self.output = output
+            self.encoder = encoder
             self.stream = stream
             isMicrophoneEnabled = useMicrophone
-            consumers = makeConsumers(output: output, mixer: mixer)
+            consumers = makeConsumers(output: output, encoder: encoder, mixer: mixer)
             await mixer.startRunning()
             try await stream.startCapture()
             guard state == .starting else { return }
@@ -113,7 +121,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             state = .connecting
             startMonitoring()
             publishing = Task { [weak self] in
-                await self?.publishLoop(url: publishURL, settings: settings, mixer: mixer)
+                await self?.publishLoop(url: publishURL, settings: settings, encoder: encoder, mixer: mixer)
             }
         } catch {
             guard state != .stopping else { return }
@@ -156,6 +164,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             await consumer.value
         }
         consumers = []
+        encoder?.invalidate()
+        encoder = nil
 
         await mixer?.stopRunning()
         mixer = nil
@@ -194,10 +204,14 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         return configuration
     }
 
-    private func makeConsumers(output: CaptureOutput, mixer: MediaMixer) -> [Task<Void, Never>] {
+    private func makeConsumers(
+        output: CaptureOutput,
+        encoder: VideoEncoder,
+        mixer: MediaMixer
+    ) -> [Task<Void, Never>] {
         [
             Task.detached(priority: .userInitiated) {
-                for await sample in output.video.stream { await mixer.append(sample) }
+                for await sample in output.video.stream { encoder.encode(sample) }
             },
             Task.detached(priority: .userInitiated) {
                 for await sample in output.appAudio.stream { await mixer.append(sample, track: 0) }
@@ -211,18 +225,23 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     // MARK: 送信
 
     /// 停止されるまで、切れるたびに間隔を空けてつなぎ直す。
-    private func publishLoop(url: URL, settings: BroadcastSettings, mixer: MediaMixer) async {
+    private func publishLoop(
+        url: URL,
+        settings: BroadcastSettings,
+        encoder: VideoEncoder,
+        mixer: MediaMixer
+    ) async {
         var failures = 0
         while !Task.isCancelled {
             state = .connecting
             do {
                 let startedAt = Date()
-                try await publishOnce(url: url, settings: settings, mixer: mixer)
+                try await publishOnce(url: url, settings: settings, encoder: encoder, mixer: mixer)
                 // すぐ切られ続けるときは、つながったものとして数えない
                 if Date().timeIntervalSince(startedAt) > 30 { failures = 0 }
                 if !Task.isCancelled { log.write("サーバーとの接続が切れました") }
             } catch {
-                if !Task.isCancelled { log.write("接続に失敗しました: \(error.localizedDescription)") }
+                if !Task.isCancelled { logConnectionFailure(error, failures: failures) }
             }
             guard !Task.isCancelled, state != .stopping else { return }
             state = .connecting
@@ -232,8 +251,24 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         }
     }
 
+    /// 初回はローカルネットワークの許可を待つ間にも失敗するので、続くまでは失敗と表示しない。
+    private func logConnectionFailure(_ error: Error, failures: Int) {
+        var reason = error.localizedDescription
+        if let error = error as? RTMPConnection.Error {
+            // localizedDescription では原因が分からない
+            reason = String(describing: error)
+        }
+        let message = failures < 3 ? "接続し直しています" : "接続に失敗しました"
+        log.write("\(message): \(reason)")
+    }
+
     /// 1 回分の接続。切断されるか停止されると戻る。
-    private func publishOnce(url: URL, settings: BroadcastSettings, mixer: MediaMixer) async throws {
+    private func publishOnce(
+        url: URL,
+        settings: BroadcastSettings,
+        encoder: VideoEncoder,
+        mixer: MediaMixer
+    ) async throws {
         await StreamSessionBuilderFactory.shared.register(RTMPSessionFactory())
         guard let session = try await StreamSessionBuilderFactory.shared.make(url).setMode(.publish).build() else {
             throw URLError(.unsupportedURL)
@@ -245,19 +280,28 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         var audio = await rtmp.audioSettings
         audio.bitRate = BroadcastSettings.audioBitRate
         try await rtmp.setAudioSettings(audio)
-        await rtmp.setVideoInputBufferCounts(3)
-        await rtmp.setBitRateStrategy(NetworkBitRateStrategy(maximumVideoBitRate: settings.videoBitRate))
+        await rtmp.setBitRateStrategy(NetworkBitRateStrategy(
+            encoder: encoder,
+            maximumVideoBitRate: settings.videoBitRate
+        ))
 
         let disconnected = AsyncStream<Void>.makeStream()
         do {
             try await session.connect { disconnected.continuation.finish() }
             await mixer.addOutput(rtmp)
+            // 圧縮は自前で行い、圧縮済みの映像を直接渡す。音声だけ mixer を通す
+            let video = encoder.attach()
+            let sending = Task.detached(priority: .userInitiated) {
+                for await sample in video { await rtmp.append(sample) }
+            }
             if !Task.isCancelled {
                 state = .live
                 log.write("配信サーバーに接続しました")
                 // Task が取り消されたときもここを抜ける
                 for await _ in disconnected.stream {}
             }
+            encoder.detach()
+            await sending.value
         } catch {
             await mixer.removeOutput(rtmp)
             try? await session.close()
@@ -267,6 +311,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         try? await session.close()
     }
 
+    /// 圧縮は VideoEncoder が行う。ここの値は配信サーバーへ伝える情報にだけ使われる。
     private func makeVideoSettings(_ settings: BroadcastSettings) -> VideoCodecSettings {
         VideoCodecSettings(
             videoSize: settings.orientation.size,
@@ -287,6 +332,9 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         monitoring = Task { [weak self] in
             var lastTick = Date()
             var lastReport = Date()
+            var captured = 0
+            var video = VideoEncoder.Statistics()
+            var stalledSeconds = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self else { return }
@@ -296,10 +344,30 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
                     self.log.write("⚠️ \(Int(gap)) 秒間アプリが止まっていました")
                 }
                 lastTick = now
+
+                let statistics = self.encoder?.takeStatistics() ?? .init()
+                captured += self.output?.takeCapturedFrameCount() ?? 0
+                video.encoded += statistics.encoded
+                video.dropped += statistics.dropped
+                video.failed += statistics.failed
+                if self.state == .live, statistics.encoded == 0 {
+                    stalledSeconds += 1
+                    if stalledSeconds == 3 { self.log.write("⚠️ 映像を送れていません") }
+                } else {
+                    if stalledSeconds >= 3, self.state == .live {
+                        self.log.write("映像の送信が戻りました (\(stalledSeconds) 秒ぶり)")
+                    }
+                    stalledSeconds = 0
+                }
+
                 if now.timeIntervalSince(lastReport) >= 60 {
-                    let frames = self.output?.takeCapturedFrameCount() ?? 0
                     let status = self.state == .live ? "配信中" : "未接続"
-                    self.log.write("\(status) 直近1分の取り込み: \(frames) フレーム")
+                    self.log.write(
+                        "\(status) 直近1分: 取り込み \(captured) / 圧縮 \(video.encoded)"
+                            + " / 見送り \(video.dropped) / 失敗 \(video.failed)"
+                    )
+                    captured = 0
+                    video = .init()
                     lastReport = now
                 }
             }
