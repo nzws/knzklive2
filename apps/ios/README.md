@@ -4,6 +4,7 @@
 
 - 音声とサムネイル画像だけで配信を始める。Web の「ブラウザから配信」に当たる
 - 配信中に左下の「画面を共有」を押すと、ほかのアプリの画面と音も配信できる。やめるとマイクだけに戻る
+- 配信の状態とミュートボタンは、ロック画面と Dynamic Island にも出る
 
 ログインには Web 側の対応が必要で、まだ使えません。
 開発用のビルドでは、ログイン画面の「サーバーなしで試す」から画面と送信を確かめられます。
@@ -28,6 +29,9 @@
 ```sh
 xcodebuild ... CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD) BUILD_COMMIT=$(git rev-parse --short HEAD)
 ```
+
+検証用に別の ID でビルドするには `APP_BUNDLE_ID` を渡します。拡張の ID も一緒に変わります。
+「サーバーなしで試す」は、Release では `EXTRA_CONDITIONS=DEMO` を渡したときだけ入ります。
 
 ## サーバーなしで試す
 

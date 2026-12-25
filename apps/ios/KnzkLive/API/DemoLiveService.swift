@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEMO
 import Foundation
 
 /// サーバーなしで画面と音声を確かめるための版。音声だけは指定した RTMP サーバーへ実際に送る。

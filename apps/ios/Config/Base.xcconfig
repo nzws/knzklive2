@@ -1,3 +1,6 @@
+// アプリと拡張で共通の ID。検証用のビルドでは APP_BUNDLE_ID を渡して変える
+APP_BUNDLE_ID = me.knzk.live.streamers
+
 // 署名などの個人設定は Local.xcconfig に書く (git には含めない)
 // 例: DEVELOPMENT_TEAM = ABCDE12345
 #include? "Local.xcconfig"

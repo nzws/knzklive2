@@ -4,6 +4,8 @@
 <dict>
 	<key>BuildCommit</key>
 	<string>$(BUILD_COMMIT)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>配信のサムネイル画像を撮影するために使います。</string>
 	<key>NSLocalNetworkUsageDescription</key>
@@ -12,6 +14,8 @@
 	<string>配信にマイクの音声を入れるために使います。</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>選択した画面をライブ配信するために使います。</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

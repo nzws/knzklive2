@@ -52,6 +52,7 @@ final class LiveSession: Identifiable {
     @ObservationIgnored private let service: any LiveService
     @ObservationIgnored private var announcement: String?
     @ObservationIgnored private let outage = OutageAlert()
+    @ObservationIgnored private let activity = LiveActivityController()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var publishing: Task<Void, Never>?
     @ObservationIgnored private var isReturningToMicrophone = false
@@ -75,6 +76,7 @@ final class LiveSession: Identifiable {
         tasks = [
             Task { [weak self] in await self?.receiveEvents() },
             Task { [weak self] in await self?.pollViewers() },
+            Task { [weak self] in await self?.updateActivity() },
             logWhen(UIApplication.didEnterBackgroundNotification, "裏に回りました"),
             logWhen(UIApplication.willEnterForegroundNotification, "表に戻りました"),
             // ロックから数秒遅れて届く。パスコードがない端末では届かない
@@ -257,11 +259,45 @@ final class LiveSession: Identifiable {
         tasks = []
         publishing?.cancel()
         outage.stopped()
+        ToggleMuteIntent.action = nil
+        await activity.end()
         await mic.stop()
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
         screen.stop()
         await screen.waitUntilStopped()
         #endif
+    }
+
+    // MARK: ロック画面
+
+    private var activityState: LiveActivityAttributes.ContentState {
+        let status: LiveActivityAttributes.Status = switch connection {
+        case .stopped: .stopped
+        case .connecting: live.startedAt == nil || isSwitching ? .preparing : .reconnecting
+        case .live: .live
+        }
+        return .init(
+            status: status, isMuted: isMuted, hasMicrophone: hasMicrophone, isSharingScreen: source == .screen,
+            startedAt: live.startedAt, viewers: viewers?.current
+        )
+    }
+
+    /// 状態が変わるたびに、ロック画面の表示を合わせる
+    private func updateActivity() async {
+        await LiveActivityController.removeLeftovers()
+        ToggleMuteIntent.action = { [weak self] in await self?.toggleMuteFromLockScreen() }
+        let states = Observations { [weak self] in self?.activityState }
+        for await state in states {
+            guard !Task.isCancelled, let state else { return }
+            await activity.show(state, title: live.title)
+        }
+    }
+
+    private func toggleMuteFromLockScreen() async {
+        guard connection != .stopped, hasMicrophone, !isEnded else { return }
+        isMuted.toggle()
+        // 戻る前に表示を変えておかないと、ボタンが古いまま見える
+        await activity.show(activityState, title: live.title)
     }
 
     // MARK: コメント
