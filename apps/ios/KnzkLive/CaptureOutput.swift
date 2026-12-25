@@ -16,8 +16,8 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     let microphone = AsyncStream<CMSampleBuffer>.makeStream(bufferingPolicy: .bufferingNewest(16))
 
     /// 映像の状態はすべてこのキューの上で触る
-    let videoQueue = DispatchQueue(label: "me.nzws.knzklive.capture.video", qos: .userInteractive)
-    let audioQueue = DispatchQueue(label: "me.nzws.knzklive.capture.audio", qos: .userInteractive)
+    let videoQueue = DispatchQueue(label: "me.knzk.live.capture.video", qos: .userInteractive)
+    let audioQueue = DispatchQueue(label: "me.knzk.live.capture.audio", qos: .userInteractive)
 
     private static let repeatAfter = 0.2
     /// これより短い間隔で届いたフレームは送らない。届く時刻の揺れで落としすぎないよう少し短くする
