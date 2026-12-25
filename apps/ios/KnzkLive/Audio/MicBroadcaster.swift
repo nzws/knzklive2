@@ -202,7 +202,7 @@ final class MicBroadcaster {
             guard !Task.isCancelled else { return }
             connection = .connecting
             failures = Date().timeIntervalSince(startedAt) > 30 ? 1 : failures + 1
-            try? await Task.sleep(for: .seconds(min(pow(2, Double(failures - 1)), 15)))
+            try? await Task.sleep(for: reconnectDelay(failures: failures))
         }
     }
 

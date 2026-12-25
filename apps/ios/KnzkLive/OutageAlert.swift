@@ -8,7 +8,7 @@ import UserNotifications
 @MainActor
 final class OutageAlert {
     private static let notificationID = "broadcast-outage"
-    private static let delay = Duration.seconds(2)
+    private static let delay = Duration.seconds(3)
 
     private var waiting: Task<Void, Never>?
     private var vibrating: Task<Void, Never>?

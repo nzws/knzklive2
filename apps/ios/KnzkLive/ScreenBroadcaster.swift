@@ -343,8 +343,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             guard !Task.isCancelled, state != .stopping else { return }
             state = .connecting
             failures += 1
-            let delay = min(pow(2, Double(failures - 1)), 15)
-            try? await Task.sleep(for: .seconds(delay))
+            try? await Task.sleep(for: reconnectDelay(failures: failures))
         }
     }
 

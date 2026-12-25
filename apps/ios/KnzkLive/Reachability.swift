@@ -19,6 +19,11 @@ nonisolated func waitUntilReachable(_ url: URL, limit: Duration = .seconds(60)) 
     return false
 }
 
+/// つなぎ直すまでの間隔。1 回目はすぐに試し、失敗が続くほど空ける
+nonisolated func reconnectDelay(failures: Int) -> Duration {
+    failures <= 1 ? .milliseconds(200) : .seconds(min(pow(2, Double(failures - 1)), 15))
+}
+
 private nonisolated func canConnect(to endpoint: NWEndpoint, within limit: Duration) async -> Bool {
     let connection = NWConnection(to: endpoint, using: .tcp)
     let (results, continuation) = AsyncStream<Bool>.makeStream()
