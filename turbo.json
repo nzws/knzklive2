@@ -1,18 +1,20 @@
 {
   "$schema": "https://turborepo.org/schema.json",
-  "pipeline": {
+  "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "dist/**"]
+      "outputs": [".next/**", "dist/**", "src/generated/**", "!.next/cache/**"]
     },
     "test": {
-      "outputs": [],
-      "inputs": ["**/*.tsx", "**/*.ts", "**/*.ts", "**/*.tsx"]
+      "dependsOn": ["build"],
+      "outputs": []
     },
     "lint": {
+      "dependsOn": ["^build"],
       "outputs": []
     },
     "//#lint": {
+      "dependsOn": ["server#lint"],
       "outputs": []
     }
   }

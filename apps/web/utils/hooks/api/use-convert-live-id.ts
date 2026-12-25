@@ -6,9 +6,11 @@ import { useAPIError } from './use-api-error';
 
 export const useConvertLiveId = (slug: string, liveIdInTenant: string) => {
   const { headers } = useAuth();
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data, error, mutate } = useAspidaSWR(
-    client.v1.lives.find._slug(slug)._idInTenant(parseInt(liveIdInTenant, 10)),
+    client.v1.lives.find
+      ._slug(encodeURIComponent(slug))
+      ._idInTenant(parseInt(liveIdInTenant, 10)),
     {
       revalidateIfStale: false,
       revalidateOnFocus: false,

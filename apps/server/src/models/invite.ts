@@ -1,7 +1,8 @@
-import type { Invite, PrismaClient, User } from '@prisma/client';
+import type { Invite, PrismaClient, User } from '../generated/prisma/client';
 import crypto from 'crypto';
 import { InvitePublic } from 'api-types/common/types';
-import { invites, tenants } from '.';
+import { tenants } from '.';
+import { prisma } from './_client';
 
 export const Invites = (prismaInvite: PrismaClient['invite']) =>
   Object.assign(prismaInvite, {
@@ -36,21 +37,29 @@ export const Invites = (prismaInvite: PrismaClient['invite']) =>
         throw new NoTenantError();
       }
 
-      const current = await invites.getList(user.id);
-      if (current.length >= 5) {
-        throw new TooManyInvitesError();
-      }
+      return await prisma.$transaction(async tx => {
+        // 同時に発行しても上限を超えないように、同じユーザーの発行を順番に処理する
+        await tx.user.update({
+          where: { id: user.id },
+          data: { id: user.id }
+        });
 
-      const inviteId = crypto.randomUUID();
-
-      const invite = await prismaInvite.create({
-        data: {
-          inviteId,
-          createdById: user.id
+        const count = await tx.invite.count({
+          where: {
+            createdById: user.id
+          }
+        });
+        if (count >= 5) {
+          throw new TooManyInvitesError();
         }
-      });
 
-      return invite;
+        return await tx.invite.create({
+          data: {
+            inviteId: crypto.randomUUID(),
+            createdById: user.id
+          }
+        });
+      });
     },
     createInviteByAdmin: async (): Promise<Invite> => {
       const inviteId = crypto.randomUUID();

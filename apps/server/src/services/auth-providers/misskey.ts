@@ -1,14 +1,18 @@
-import crypto from 'crypto';
-import isValidDomain from 'is-valid-domain';
+import { frontendUrl } from '../../utils/constants';
 import { AuthProvider, ExternalUser, RelationData } from './_base';
 
 type MisskeyApiError = {
   error: unknown;
 };
 
-type MisskeyApiMiAuthSessionCheck = {
-  token: string;
-  user: unknown;
+type MisskeyOauthMetadata = {
+  authorization_endpoint?: string;
+  token_endpoint?: string;
+  code_challenge_methods_supported?: string[];
+};
+
+type MisskeyOauthToken = {
+  access_token?: string;
 };
 
 type MisskeyApiAccount = {
@@ -28,62 +32,99 @@ type MisskeyApiUsersRelation = {
 // https://misskey-hub.net/docs/api/permission.html
 const scopes = ['read:following', 'read:account', 'write:notes'];
 
-const uuidV4Regex =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const endpoint = process.env.SERVER_ENDPOINT || '';
 
-// docs: https://misskey-hub.net/docs/api
+// docs: https://misskey-hub.net/docs/for-developers/api/token/oauth/
+// OAuth に対応しているのは Misskey 2023.9.0 以降
 export class AuthMisskey extends AuthProvider {
-  private readonly domain: string;
+  // アプリの登録はなく、アプリの情報を載せたページの URL がそのまま ID になる
+  private readonly clientId: string;
 
   constructor(domain: string) {
-    domain = domain.toLowerCase();
-    if (!isValidDomain(domain)) {
-      throw new Error('Invalid domain');
-    }
-
-    super('misskey');
-    this.domain = domain;
+    super('misskey', domain);
+    this.clientId = `${endpoint}/v1/auth/misskey/client/${this.domain}`;
   }
 
-  getAuthUrl(): Promise<string> {
-    const session = this.createSession();
+  /** Misskey が認可画面を出す前に読み取るページ */
+  getClientPage(): string {
+    return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>KnzkLive2</title>
+    <link rel="redirect_uri" href="${this.redirectUrl}">
+  </head>
+  <body>
+    <div class="h-app">
+      <img class="u-logo" src="${frontendUrl}/static/surprized_knzk.png" alt="">
+      <a class="u-url p-name" href="${this.clientId}">KnzkLive2</a>
+    </div>
+  </body>
+</html>
+`;
+  }
 
+  async isSupported(): Promise<boolean> {
+    try {
+      const response = await this.request(
+        '/.well-known/oauth-authorization-server',
+        { method: 'GET' }
+      );
+      if (!response.ok) {
+        return false;
+      }
+      const body = response.json() as MisskeyOauthMetadata | null;
+
+      return (
+        body?.authorization_endpoint === this.getUrl('/oauth/authorize') &&
+        body.token_endpoint === this.getUrl('/oauth/token') &&
+        !!body.code_challenge_methods_supported?.includes('S256')
+      );
+    } catch (e) {
+      console.warn(e);
+      return false;
+    }
+  }
+
+  getAuthUrl(state: string, codeChallenge: string): string {
     const query = this.objToQueryString({
-      name: 'KnzkLive2',
-      icon: 'https://knzk.live/static/surprized_knzk.png',
-      callback: this.redirectUrl,
-      permission: scopes.join(',')
+      response_type: 'code',
+      client_id: this.clientId,
+      redirect_uri: this.redirectUrl,
+      scope: scopes.join(' '),
+      state,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256'
     });
 
-    return Promise.resolve(`https://${this.domain}/miauth/${session}?${query}`);
+    return `${this.getUrl('/oauth/authorize')}?${query}`;
   }
 
-  async getToken(session: string): Promise<string> {
-    if (!this.checkIsValidSession(session)) {
-      throw new Error('Invalid session');
-    }
+  async getToken(code: string, codeVerifier: string): Promise<string> {
+    const response = await this.request('/oauth/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: this.objToQueryString({
+        grant_type: 'authorization_code',
+        client_id: this.clientId,
+        redirect_uri: this.redirectUrl,
+        code,
+        code_verifier: codeVerifier
+      })
+    });
+    const body = response.json() as MisskeyOauthToken | MisskeyApiError;
 
-    const response = await fetch(
-      `https://${this.domain}/api/miauth/${session}/check`,
-      {
-        method: 'POST'
-      }
-    );
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as
-      | MisskeyApiMiAuthSessionCheck
-      | MisskeyApiError;
-
-    if (!response.ok || !('token' in body)) {
-      console.warn(body);
+    if (!response.ok || 'error' in body || !body.access_token) {
       throw new Error('Failed to get token');
     }
 
-    return body.token;
+    return body.access_token;
   }
 
   async getUser(token: string): Promise<ExternalUser> {
-    const response = await fetch(`https://${this.domain}/api/i`, {
+    const response = await this.request(`/api/i`, {
       method: 'POST',
       body: JSON.stringify({
         i: token
@@ -92,15 +133,14 @@ export class AuthMisskey extends AuthProvider {
         'Content-Type': 'application/json'
       }
     });
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as MisskeyApiAccount | MisskeyApiError;
+    const body = response.json() as MisskeyApiAccount | MisskeyApiError;
     if (!response.ok || 'error' in body || !body.username) {
       console.warn(body);
       throw new Error('Failed to get user');
     }
 
     return {
-      account: `${body.username}@${this.domain}`.toLowerCase(),
+      account: this.getAccount(body.username),
       displayName: body.name,
       avatarUrl: body.avatarUrl,
       // fixme: なんか知らんけど Misskey API 上で分からない
@@ -121,7 +161,7 @@ export class AuthMisskey extends AuthProvider {
       throw new Error('Invalid acct');
     }
 
-    const response = await fetch(`https://${this.domain}/api/users/show`, {
+    const response = await this.request(`/api/users/show`, {
       method: 'POST',
       body: JSON.stringify({
         i: token,
@@ -132,8 +172,7 @@ export class AuthMisskey extends AuthProvider {
         'Content-Type': 'application/json'
       }
     });
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as MisskeyApiAccount;
+    const body = response.json() as MisskeyApiAccount;
     if (!response.ok || 'error' in body || !body.id) {
       console.warn(body);
       throw new Error('Failed to get user');
@@ -143,7 +182,7 @@ export class AuthMisskey extends AuthProvider {
   }
 
   async getRelation(token: string, targetId: string): Promise<RelationData> {
-    const response = await fetch(`https://${this.domain}/api/users/relation`, {
+    const response = await this.request(`/api/users/relation`, {
       method: 'POST',
       body: JSON.stringify({
         userId: targetId,
@@ -153,10 +192,7 @@ export class AuthMisskey extends AuthProvider {
         'Content-Type': 'application/json'
       }
     });
-    console.log('[AuthMisskey]', response.url, response.status);
-    const body = (await response.json()) as
-      | MisskeyApiUsersRelation
-      | MisskeyApiError;
+    const body = response.json() as MisskeyApiUsersRelation | MisskeyApiError;
     if (!response.ok || 'error' in body) {
       console.warn(body);
       throw new Error('Failed to get relation');
@@ -168,11 +204,7 @@ export class AuthMisskey extends AuthProvider {
     };
   }
 
-  private createSession(): string {
-    return crypto.randomUUID();
-  }
-
-  private checkIsValidSession(session: string): boolean {
-    return uuidV4Regex.test(session);
+  private getUrl(path: string): string {
+    return `https://${this.domain}${path}`;
   }
 }

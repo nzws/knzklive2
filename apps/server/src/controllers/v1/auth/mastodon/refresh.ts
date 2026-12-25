@@ -2,6 +2,7 @@ import type { JSONSchemaType } from 'ajv';
 import type { Methods } from 'api-types/api/v1/auth/mastodon/refresh';
 import { users } from '../../../../models';
 import { UserToken } from '../../../../services/redis/user-token';
+import { ProviderToken } from '../../../../services/redis/provider-token';
 import { AuthMastodon } from '../../../../services/auth-providers/mastodon';
 import type { ExternalUser } from '../../../../services/auth-providers/_base';
 import type { APIRoute } from '../../../../utils/types';
@@ -27,6 +28,7 @@ const schema: JSONSchemaType<Params> = {
 };
 
 const userToken = new UserToken();
+const providerToken = new ProviderToken();
 
 export const v1AuthMastodonRefresh: APIRoute<
   never,
@@ -42,6 +44,16 @@ export const v1AuthMastodonRefresh: APIRoute<
     return;
   }
   const query = ctx.request.body;
+
+  // KnzkLive へのログインで発行されたトークンだけを受け付ける
+  const userId = await providerToken.getUserId(query.domain, query.token);
+  if (!userId) {
+    ctx.status = 403;
+    ctx.body = {
+      errorCode: 'user_not_found'
+    };
+    return;
+  }
 
   let authUser: ExternalUser;
 
@@ -67,7 +79,7 @@ export const v1AuthMastodonRefresh: APIRoute<
   }
 
   const currentUser = await users.get(undefined, authUser.account);
-  if (!currentUser) {
+  if (currentUser?.id !== userId) {
     ctx.status = 403;
     ctx.body = {
       errorCode: 'user_not_found'

@@ -1,9 +1,10 @@
-import { Center, Spinner } from '@chakra-ui/react';
+import { Center, Spinner, Text } from '@chakra-ui/react';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { defaultGetStaticPaths } from '~/utils/data-fetching/default-static-paths';
 import { defaultStaticProps } from '~/utils/data-fetching/default-static-props';
+import { useIntl } from 'react-intl';
 import { useAPIError } from '~/utils/hooks/api/use-api-error';
 import { useAuth } from '~/utils/hooks/use-auth';
 
@@ -11,17 +12,26 @@ const Page: NextPage = () => {
   const { signInCallback } = useAuth();
   const [error, setError] = useState<Error>();
   useAPIError(error);
+  const intl = useIntl();
   const { query } = useRouter();
+  const isStarted = useRef(false);
 
   useEffect(() => {
-    const code = query.code || query.session;
-    if (!code || typeof code !== 'string' || !signInCallback) {
+    const { code, state, domain } = query;
+    if (
+      typeof code !== 'string' ||
+      typeof state !== 'string' ||
+      typeof domain !== 'string' ||
+      !signInCallback ||
+      isStarted.current
+    ) {
       return;
     }
+    isStarted.current = true;
 
     void (async () => {
       try {
-        await signInCallback(code);
+        await signInCallback({ code, state, domain });
       } catch (e) {
         setError(e as Error);
         return;
@@ -30,6 +40,21 @@ const Page: NextPage = () => {
       window.close();
     })();
   }, [query, signInCallback]);
+
+  useEffect(() => {
+    // ログインをキャンセルした
+    if (query.error === 'access_denied') {
+      window.close();
+    }
+  }, [query.error]);
+
+  if (query.error === 'unsupported_server') {
+    return (
+      <Center width="100vw" height="100vh" padding={6}>
+        <Text>{intl.formatMessage({ id: 'auth.unsupported-server' })}</Text>
+      </Center>
+    );
+  }
 
   return (
     <Center width="100vw" height="100vh">

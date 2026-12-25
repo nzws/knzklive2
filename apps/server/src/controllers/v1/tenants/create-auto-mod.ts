@@ -55,6 +55,15 @@ export const postV1TenantsAutoMod: APIRoute<
     return;
   }
 
+  if (await commentAutoMods.isFull(ctx.state.tenant.id)) {
+    ctx.status = 400;
+    ctx.body = {
+      errorCode: 'invalid_request',
+      message: 'これ以上ルールを追加できません'
+    };
+    return;
+  }
+
   const result = await commentAutoMods.createItem(
     ctx.state.tenant.id,
     ctx.request.body.type,

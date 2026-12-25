@@ -1,8 +1,8 @@
-import type { PrismaClient, User } from '@prisma/client';
+import type { PrismaClient, User } from '../generated/prisma/client';
 import { UserConfig, UserPrivate, UserPublic } from 'api-types/common/types';
 import isValidDomain from 'is-valid-domain';
 import { users } from '.';
-import { USERNAME_REGEX } from '../utils/constants';
+import { isValidAccount } from '../utils/account';
 
 export const Users = (prismaUser: PrismaClient['user']) =>
   Object.assign(prismaUser, {
@@ -27,10 +27,10 @@ export const Users = (prismaUser: PrismaClient['user']) =>
     createAccount: async (account: string) => {
       const acct = account.toLowerCase();
 
-      const [username, domain] = acct.split('@');
-      if (!USERNAME_REGEX.test(username || '')) {
+      if (!isValidAccount(acct)) {
         throw new Error('Invalid username');
       }
+      const [, domain] = acct.split('@');
       if (!isValidDomain(domain || '')) {
         throw new Error('Invalid domain');
       }
@@ -82,6 +82,9 @@ export const Users = (prismaUser: PrismaClient['user']) =>
       avatarUrl?: string
     ) => {
       account = account.toLowerCase();
+      if (!isValidAccount(account)) {
+        throw new Error('Invalid account');
+      }
 
       const user = await prismaUser.findUnique({
         where: {

@@ -7,7 +7,7 @@ import { APIRoute, LiveState, UserState } from '../../../utils/types';
 import { validateWithType } from '../../../utils/validate';
 import { getLiveUpdateKey } from '../../../services/redis/pubsub/keys';
 import { LiveUpdateUpdate } from 'api-types/streaming/live-update';
-import { Image, Live, Tenant } from '@prisma/client';
+import { Image, Live, Tenant } from '../../../generated/prisma/client';
 
 type Request = Methods['post']['reqBody'];
 type Response = Methods['post']['resBody'];
@@ -49,7 +49,8 @@ export const postV1StreamsAction: APIRoute<
       })
     | undefined;
   if (body.command === 'publish') {
-    if (ctx.state.live.startedAt) {
+    newLive = await lives.startLive(ctx.state.live);
+    if (!newLive) {
       ctx.status = 400;
       ctx.body = {
         errorCode: 'invalid_request',
@@ -57,8 +58,6 @@ export const postV1StreamsAction: APIRoute<
       };
       return;
     }
-
-    newLive = await lives.startLive(ctx.state.live);
   } else if (body.command === 'end') {
     if (ctx.state.live.endedAt) {
       ctx.status = 400;
@@ -72,14 +71,16 @@ export const postV1StreamsAction: APIRoute<
     const { sum } = await liveWatching.get(ctx.state.live.id);
     newLive = await lives.endLive(ctx.state.live, sum);
 
-    await pubsub.publish(
-      'update:hashtag',
-      JSON.stringify({
-        type: 'remove',
-        liveId: ctx.state.live.id,
-        hashtag: ctx.state.live.hashtag
-      })
-    );
+    if (ctx.state.live.hashtag) {
+      await pubsub.publish(
+        'update:hashtag',
+        JSON.stringify({
+          type: 'remove',
+          liveId: ctx.state.live.id,
+          hashtag: ctx.state.live.hashtag
+        })
+      );
+    }
 
     await liveWatching.stopLive(ctx.state.live.id);
   }
@@ -90,7 +91,7 @@ export const postV1StreamsAction: APIRoute<
       JSON.stringify({
         type: 'live:update',
         data: lives.getPublic(newLive)
-      } as LiveUpdateUpdate)
+      } satisfies LiveUpdateUpdate)
     );
   }
 

@@ -1,6 +1,7 @@
 import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/api/v1/lives/_liveId@number/comments';
 import { comments } from '../../../models';
+import { checkRateLimit } from '../../../services/redis/rate-limit';
 import { APIRoute, LiveState, UserState } from '../../../utils/types';
 import { validateWithType } from '../../../utils/validate';
 
@@ -54,6 +55,16 @@ export const postV1LivesComment: APIRoute<
     ctx.status = 400;
     ctx.body = {
       errorCode: 'invalid_request'
+    };
+    return;
+  }
+
+  if (!(await checkRateLimit(`comment:${ctx.state.user.id}`, 20, 10))) {
+    ctx.status = 429;
+    ctx.body = {
+      errorCode: 'invalid_request',
+      message:
+        'コメントの間隔が短すぎます。しばらく待ってから投稿してください。'
     };
     return;
   }

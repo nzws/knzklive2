@@ -4,6 +4,9 @@ import { redis } from './_client';
 // field: ip / value: timestamp
 // -1 は視聴終了
 
+// 1配信あたりに記録する視聴者数の上限
+const MAX_VIEWERS = 50000;
+
 export class LiveWatching {
   lastCleanup = this.getTimestamp();
 
@@ -14,7 +17,15 @@ export class LiveWatching {
       console.error(e);
     }
 
-    await redis.hset(this.getKey(liveId), ip, this.getTimestamp());
+    const key = this.getKey(liveId);
+    if (
+      (await redis.hlen(key)) >= MAX_VIEWERS &&
+      !(await redis.hexists(key, ip))
+    ) {
+      return;
+    }
+
+    await redis.hset(key, ip, this.getTimestamp());
   }
 
   async get(liveId: number) {

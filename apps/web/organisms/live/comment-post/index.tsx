@@ -60,7 +60,7 @@ export const CommentPost: FC<Props> = ({ liveId, hashtag }) => {
       void (async () => {
         try {
           await handlePublish(
-            hashtag ? enablePublish ?? false : false,
+            hashtag ? (enablePublish ?? false) : false,
             comment
           );
 

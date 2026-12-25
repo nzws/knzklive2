@@ -5,7 +5,8 @@ export const kickoffClient = async (id: string) => {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json'
-    }
+    },
+    signal: AbortSignal.timeout(5 * 1000)
   });
 };
 

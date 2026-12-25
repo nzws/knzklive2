@@ -1,24 +1,59 @@
-import ffmpeg from 'fluent-ffmpeg';
 import { mkdir, rm } from 'fs/promises';
 import { Readable } from 'stream';
+import { describeError } from '../utils/redact';
+import { Ffmpeg } from './ffmpeg';
 
 const ffmpegPath = process.env.FFMPEG_PATH;
-const ffprobePath = process.env.FFPROBE_PATH;
 
-if (!ffmpegPath || !ffprobePath) {
-  throw new Error('ffmpeg or ffprobe path not found');
+if (!ffmpegPath) {
+  throw new Error('ffmpeg path not found');
 }
+const ffmpeg = (args: string[], input?: Readable) =>
+  new Ffmpeg(ffmpegPath, args, input);
 
-ffmpeg.setFfmpegPath(ffmpegPath);
-ffmpeg.setFfprobePath(ffprobePath);
+type HlsOutput = { time: string; codec: string[]; options?: string[] };
+
+const HLS_OUTPUTS = {
+  high: { time: '1', codec: ['-acodec', 'copy', '-vcodec', 'copy'] },
+  low: {
+    time: '2',
+    codec: [
+      '-acodec',
+      'aac',
+      '-b:a',
+      '128k',
+      '-vcodec',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-tune',
+      'zerolatency',
+      '-b:v',
+      '800k'
+    ],
+    options: ['-filter:v', 'fps=30']
+  },
+  audio: { time: '1', codec: ['-acodec', 'copy', '-vn'] }
+} satisfies Record<string, HlsOutput>;
+type HlsType = keyof typeof HLS_OUTPUTS;
+
+const HLS_STABLE_TIME = 60 * 1000;
+const HLS_MAX_RETRY_DELAY = 30 * 1000;
+const NO_STREAM_MESSAGE = 'does not contain any stream';
+
+const THUMBNAIL_TIMEOUT = 20 * 1000;
 
 export class Encoder {
   private rtmp: string;
   private dir: string;
-  private persistentDir: string;
+  private isClosed = false;
+  /** 出力先を準備している処理 */
+  private preparing = new Set<Promise<string>>();
+  /** 再開を待っている変換 */
+  private retryTimers = new Set<NodeJS.Timeout>();
   private streams: {
     type: string;
-    stream: ffmpeg.FfmpegCommand;
+    stream: Ffmpeg;
     onRequestClose: () => Promise<void>;
   }[] = [];
 
@@ -29,201 +64,172 @@ export class Encoder {
   ) {
     this.rtmp = `rtmp://localhost:1935/live/${liveId}_${watchToken}?token=${pushToken}`;
     this.dir = `/tmp/knzklive/static/live/${liveId}_${watchToken}`;
-    this.persistentDir = `/tmp/knzklive/record/${liveId}_${watchToken}`;
   }
 
   async cleanup(removeDir = true) {
+    this.isClosed = true;
+    this.retryTimers.forEach(timer => clearTimeout(timer));
+    this.retryTimers.clear();
+    await Promise.allSettled(this.preparing);
     await Promise.all(this.streams.map(s => s.onRequestClose()));
 
     if (removeDir) {
       try {
         await rm(this.dir, { recursive: true });
-      } catch (e) {
+      } catch {
         //
       }
     }
   }
 
-  private async cleanupDirectory(name: string) {
+  private async prepareOutput(name: string, keepFiles = false) {
+    const task = this.prepareDirectory(name, keepFiles);
+    this.preparing.add(task);
+    try {
+      return await task;
+    } finally {
+      this.preparing.delete(task);
+    }
+  }
+
+  private async prepareDirectory(name: string, keepFiles: boolean) {
     const path = `${this.dir}/${name}`;
 
-    try {
-      await rm(path, { recursive: true });
-    } catch (e) {
-      //
+    if (!keepFiles) {
+      await rm(path, { recursive: true, force: true });
     }
     await mkdir(path, { recursive: true });
 
     return path;
   }
 
-  async encodeToHighQualityHls() {
-    if (this.streams.find(s => s.type === 'high')) {
-      return;
+  /** HLS への変換を始める。途中で止まっても、配信が続いている間は再開する */
+  startHls() {
+    for (const type of Object.keys(HLS_OUTPUTS) as HlsType[]) {
+      void this.runHls(type);
     }
-
-    const idx = Math.round(Date.now() / 1000);
-    const path = await this.cleanupDirectory('high');
-
-    const stream = ffmpeg(this.rtmp)
-      .audioCodec('copy')
-      .videoCodec('copy')
-      .autopad()
-      .format('hls')
-      .outputOptions([
-        '-g 30',
-        '-hls_time 1',
-        '-hls_list_size 10',
-        '-hls_flags delete_segments+omit_endlist',
-        `-hls_segment_filename ${path}/${idx}-%d.ts`
-      ])
-      .output(`${path}/stream.m3u8`)
-      .inputOptions(['-re', '-preset', 'ultrafast', '-tune', 'zerolatency']);
-
-    stream.on('start', (cmd: string) => {
-      console.log('Start HQ-HLS', this.liveId, cmd);
-    });
-
-    stream.on('error', err => {
-      console.warn('Error HQ-HLS', this.liveId, err);
-    });
-
-    stream.on('end', () => {
-      console.log('End HQ-HLS', this.liveId);
-      this.streams = this.streams.filter(s => s.stream !== stream);
-    });
-
-    stream.run();
-    this.streams.push({
-      type: 'high',
-      stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
-      }
-    });
-
-    return stream;
   }
 
-  async encodeToLowQualityHls() {
-    if (this.streams.find(s => s.type === 'low')) {
+  private async runHls(type: HlsType, failures = 0) {
+    const startedAt = Date.now();
+    const retry = () => {
+      if (this.isClosed) {
+        return;
+      }
+      // しばらく動いていれば、続けて失敗したとはみなさない
+      const count = Date.now() - startedAt > HLS_STABLE_TIME ? 0 : failures;
+      const timer = setTimeout(
+        () => {
+          this.retryTimers.delete(timer);
+          void this.runHls(type, count + 1);
+        },
+        Math.min(1000 * 2 ** count, HLS_MAX_RETRY_DELAY)
+      );
+      this.retryTimers.add(timer);
+    };
+
+    const isRestart = failures > 0;
+    let path: string;
+    try {
+      // 再開するときは、視聴中のプレイヤーが続きを読めるように残しておく
+      path = await this.prepareOutput(type, isRestart);
+    } catch (e) {
+      console.warn('Error HLS', type, this.liveId, describeError(e));
+      retry();
+      return;
+    }
+    if (this.isClosed) {
       return;
     }
 
-    const idx = Math.round(Date.now() / 1000);
-    const path = await this.cleanupDirectory('low');
-
-    const stream = ffmpeg(this.rtmp)
-      .audioCodec('aac')
-      .audioBitrate('128k')
-      // .audioChannels(2)
-      .videoCodec('libx264')
-      .videoBitrate('800k')
-      .size('640x360')
-      .autopad()
-      .format('hls')
-      .outputOptions([
-        '-g 30',
-        '-hls_time 2',
-        '-hls_list_size 10',
-        '-hls_flags delete_segments+omit_endlist',
-        `-hls_segment_filename ${path}/${idx}-%d.ts`,
-        '-filter:v fps=30'
-      ])
-      .output(`${path}/stream.m3u8`)
-      .inputOptions(['-re', '-preset', 'ultrafast', '-tune', 'zerolatency']);
-
-    stream.on('start', (cmd: string) => {
-      console.log('Start LQ-HLS', this.liveId, cmd);
-    });
-
-    stream.on('error', err => {
-      console.warn('Error LQ-HLS', this.liveId, err);
-    });
-
-    stream.on('end', () => {
-      console.log('End LQ-HLS', this.liveId);
-      this.streams = this.streams.filter(s => s.stream !== stream);
-    });
-
-    stream.run();
-    this.streams.push({
-      type: 'low',
-      stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
-      }
-    });
-
-    return stream;
-  }
-
-  async encodeToAudio() {
-    if (this.streams.find(s => s.type === 'audio')) {
-      return;
+    const { time, codec, options = [] }: HlsOutput = HLS_OUTPUTS[type];
+    const idx = Math.round(startedAt / 1000);
+    const flags = ['delete_segments', 'omit_endlist'];
+    if (isRestart) {
+      flags.push('append_list');
     }
+    const stream = ffmpeg([
+      '-re',
+      '-i',
+      this.rtmp,
+      '-y',
+      ...codec,
+      '-f',
+      'hls',
+      '-g',
+      '30',
+      '-hls_time',
+      time,
+      '-hls_list_size',
+      '10',
+      '-hls_flags',
+      flags.join('+'),
+      '-hls_segment_filename',
+      `${path}/${idx}-%d.ts`,
+      ...options,
+      `${path}/stream.m3u8`
+    ]);
 
-    const idx = Math.round(Date.now() / 1000);
-    const path = await this.cleanupDirectory('audio');
+    const remove = () => {
+      this.streams = this.streams.filter(s => s.stream !== stream);
+    };
 
-    const stream = ffmpeg(this.rtmp)
-      .audioCodec('copy')
-      .noVideo()
-      .format('hls')
-      .outputOptions([
-        '-g 30',
-        '-hls_time 1',
-        '-hls_list_size 10',
-        '-hls_flags delete_segments+omit_endlist',
-        `-hls_segment_filename ${path}/${idx}-%d.ts`
-      ])
-      .output(`${path}/stream.m3u8`)
-      .inputOptions(['-re', '-preset', 'ultrafast', '-tune', 'zerolatency']);
-
-    stream.on('start', (cmd: string) => {
-      console.log('Start Audio', this.liveId, cmd);
+    stream.on('start', cmd => {
+      console.log('Start HLS', type, this.liveId, cmd);
     });
 
     stream.on('error', err => {
-      console.warn('Error Audio', this.liveId, err);
-    });
-
-    stream.on('end', () => {
-      console.log('End Audio', this.liveId);
-      this.streams = this.streams.filter(s => s.stream !== stream);
-    });
-
-    stream.run();
-    this.streams.push({
-      type: 'audio',
-      stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
+      remove();
+      if (this.isClosed) {
+        return;
+      }
+      console.warn('Error HLS', type, this.liveId, err);
+      // 音声だけ、映像だけの配信では、もう片方の変換はできない
+      if (!err.message.includes(NO_STREAM_MESSAGE)) {
+        retry();
       }
     });
 
-    return stream;
+    stream.on('end', () => {
+      console.log('End HLS', type, this.liveId);
+      remove();
+      retry();
+    });
+
+    this.streams.push({
+      type,
+      stream,
+      onRequestClose: () => stream.stop()
+    });
+    stream.run();
   }
 
   publishToRtmp(pipe: Readable) {
-    const stream = ffmpeg(pipe)
-      .audioCodec('aac')
-      .audioBitrate('128k')
-      // .audioChannels(2)
-      .videoCodec('libx264')
-      .videoBitrate('1000k')
-      .format('flv')
-      .inputOptions(['-re'])
-      .outputOptions(['-preset', 'ultrafast', '-tune', 'zerolatency'])
-      .output(this.rtmp);
+    const stream = ffmpeg(
+      [
+        '-re',
+        '-i',
+        'pipe:0',
+        '-acodec',
+        'aac',
+        '-b:a',
+        '128k',
+        '-vcodec',
+        'libx264',
+        '-b:v',
+        '1000k',
+        '-f',
+        'flv',
+        '-preset',
+        'ultrafast',
+        '-tune',
+        'zerolatency',
+        this.rtmp
+      ],
+      pipe
+    );
 
-    stream.on('start', (cmd: string) => {
+    stream.on('start', cmd => {
       console.log('Start RTMP', this.liveId, cmd);
     });
 
@@ -240,43 +246,52 @@ export class Encoder {
     this.streams.push({
       type: 'rtmp',
       stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
-      }
+      onRequestClose: () => stream.stop()
     });
 
     return stream;
   }
 
   async generateThumbnail() {
-    const path = await this.cleanupDirectory('thumbnails');
+    const path = await this.prepareOutput('thumbnails');
 
     return new Promise<string>((resolve, reject) => {
       const file = `${Math.round(Date.now() / 1000)}.png`;
 
-      const stream = ffmpeg(this.rtmp)
-        .noAudio()
-        // https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/issues/352#issuecomment-136297117
-        .outputOptions([
-          '-f image2',
-          '-vframes 1',
-          '-vcodec png',
-          '-f rawvideo',
-          '-s 1920x1080',
-          '-ss 00:00:01'
-        ])
-        .output(`${path}/${file}`);
+      const stream = ffmpeg([
+        '-i',
+        this.rtmp,
+        '-y',
+        '-an',
+        '-f',
+        'image2',
+        '-vframes',
+        '1',
+        '-vcodec',
+        'png',
+        '-f',
+        'rawvideo',
+        '-s',
+        '1920x1080',
+        '-ss',
+        '00:00:01',
+        `${path}/${file}`
+      ]);
+      // 映像が届かない場合に待ち続けないようにする
+      const timeout = setTimeout(
+        () => stream.kill('SIGKILL'),
+        THUMBNAIL_TIMEOUT
+      );
 
-      stream.on('start', (cmd: string) => {
+      stream.on('start', cmd => {
         console.log('Start Thumbnail', this.liveId, cmd);
       });
 
-      stream.on('error', (err: Error) => {
+      stream.on('error', err => {
+        clearTimeout(timeout);
         console.warn('Error Thumbnail', this.liveId, err);
 
-        if (err.message.includes('does not contain any stream')) {
+        if (err.message.includes(NO_STREAM_MESSAGE)) {
           resolve('');
         } else {
           reject(err);
@@ -284,6 +299,7 @@ export class Encoder {
       });
 
       stream.on('end', () => {
+        clearTimeout(timeout);
         console.log('End Thumbnail', this.liveId);
 
         resolve(`${path}/${file}`);

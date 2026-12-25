@@ -2,9 +2,11 @@ import type {
   CommentAutoMod,
   CommentAutoModType,
   PrismaClient
-} from '@prisma/client';
+} from '../generated/prisma/client';
 import { CommentAutoModPrivate } from 'api-types/common/types';
 import { CommentAutoModCache } from '../services/redis/comment-auto-mod';
+
+const MAX_RULES = 200;
 
 export const CommentAutoMods = (client: PrismaClient['commentAutoMod']) =>
   Object.assign(client, {
@@ -41,6 +43,8 @@ export const CommentAutoMods = (client: PrismaClient['commentAutoMod']) =>
 
       await new CommentAutoModCache(tenantId).updateCache();
     },
+    isFull: async (tenantId: number) =>
+      (await client.count({ where: { tenantId } })) >= MAX_RULES,
     createItem: async (
       tenantId: number,
       type: CommentAutoModType,

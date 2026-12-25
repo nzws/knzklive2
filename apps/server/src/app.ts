@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/node';
 import Koa from 'koa';
-import bodyParser from 'koa-bodyparser';
+import { bodyParser } from '@koa/bodyparser';
 import logger from 'koa-logger';
 import cors from '@koa/cors';
 import { router } from './router';
@@ -9,14 +9,19 @@ import { middlewareCatch } from './middlewares/catch';
 import { middlewareGetUserId } from './middlewares/user-id';
 import { MastodonStreaming } from './streaming/mastodon';
 import { createBoard } from './services/queues/_board';
-import { initializeCronQueue } from './services/queues/cron';
+import { initializeQueues } from './services/queues';
 
 export const app = async (): Promise<void> => {
   const app = new Koa();
 
   app.use(middlewareCatch);
   app.use(bodyParser());
-  app.use(logger());
+  app.use(
+    logger((_, [format, method, url, ...rest]) =>
+      // クエリには認可コードなどが含まれる
+      console.log(format, method, url.split('?')[0], ...rest)
+    )
+  );
   app.use(cors());
   app.use(middlewareGetUserId);
 
@@ -40,7 +45,7 @@ export const app = async (): Promise<void> => {
   await mastodon.prepareHashtag();
   mastodon.connect();
 
-  await initializeCronQueue();
+  await initializeQueues();
 
   process.on('SIGTERM', () => {
     server.close();

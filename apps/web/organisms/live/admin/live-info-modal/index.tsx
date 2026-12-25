@@ -105,8 +105,10 @@ export const LiveInfoModal: FC<Props> = ({
           } = await client.v1.streams.post({
             body: {
               title,
+              description,
               privacy: privacy as LivePrivate['privacy'],
-              hashtag: hashTag,
+              // 先頭に # を付けて入力しても受け付ける
+              hashtag: hashTag.trim().replace(/^[#＃]/, ''),
               sensitive,
               tenantId,
               isRecording,
@@ -126,7 +128,7 @@ export const LiveInfoModal: FC<Props> = ({
           });
 
           onClose();
-          onSubmitted && onSubmitted(live, preferMoveTo);
+          onSubmitted?.(live, preferMoveTo);
         } else {
           if (!live?.id) {
             throw new Error('live id is not found');
@@ -151,7 +153,7 @@ export const LiveInfoModal: FC<Props> = ({
           });
 
           onClose();
-          onSubmitted && onSubmitted();
+          onSubmitted?.();
         }
       } catch (e) {
         console.warn(e);
@@ -233,6 +235,7 @@ export const LiveInfoModal: FC<Props> = ({
               <Input
                 type="text"
                 value={title}
+                maxLength={100}
                 onChange={e => setTitle(e.target.value)}
               />
             </FormControl>
@@ -242,6 +245,7 @@ export const LiveInfoModal: FC<Props> = ({
 
               <Textarea
                 value={description}
+                maxLength={1000}
                 onChange={e => setDescription(e.target.value)}
               />
             </FormControl>
@@ -311,6 +315,7 @@ export const LiveInfoModal: FC<Props> = ({
                   <Input
                     type="text"
                     value={hashTag}
+                    maxLength={100}
                     onChange={e => setHashTag(e.target.value)}
                     placeholder={intl.formatMessage({
                       id: 'create-live.hashtag.placeholder'

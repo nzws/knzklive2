@@ -1,6 +1,9 @@
 name: Lint and Test
 
-on: [push]
+on:
+  push:
+    # main と production は release-* から同じチェックが実行される
+    branches-ignore: [main, production]
 
 jobs:
   check:

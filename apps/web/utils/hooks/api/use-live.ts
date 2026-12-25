@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 export const useLive = (liveId?: number, fallbackData?: LivePublic) => {
   const { headers } = useAuth();
   const [isLiveEnded, setIsLiveEnded] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data, error, mutate } = useAspidaSWR(
     client.v1.lives._liveId(liveId || 0),
     {
@@ -21,7 +21,7 @@ export const useLive = (liveId?: number, fallbackData?: LivePublic) => {
   useAPIError(error);
 
   useEffect(() => {
-    setIsLiveEnded(!!data?.endedAt ?? false);
+    setIsLiveEnded(!!data?.endedAt);
   }, [data?.endedAt]);
 
   return [data, mutate] as const;

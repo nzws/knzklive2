@@ -10,7 +10,7 @@ const schema: JSONSchemaType<Requests> = {
   type: 'object',
   properties: {
     liveId: { type: 'number' },
-    watchToken: { type: 'string' },
+    watchToken: { type: 'string', pattern: '^\\w+$' },
     serverToken: { type: 'string' }
   },
   required: ['liveId', 'watchToken', 'serverToken'],

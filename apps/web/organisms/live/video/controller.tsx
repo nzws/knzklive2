@@ -41,7 +41,7 @@ import { formatSeconds } from '~/utils/time';
 type CommonProps = {
   onToggleContainerSize?: () => void;
   onToggleMaximize: () => void;
-  videoRef: RefObject<HTMLVideoElement>;
+  videoRef: RefObject<HTMLVideoElement | null>;
   show: boolean;
 };
 

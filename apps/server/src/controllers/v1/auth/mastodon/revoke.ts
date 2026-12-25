@@ -1,6 +1,7 @@
 import type { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/api/v1/auth/mastodon/revoke';
 import { UserToken } from '../../../../services/redis/user-token';
+import { ProviderToken } from '../../../../services/redis/provider-token';
 import { AuthMastodon } from '../../../../services/auth-providers/mastodon';
 import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
@@ -9,6 +10,7 @@ export type Params = Methods['post']['reqBody'];
 export type Response = Methods['post']['resBody'];
 
 const userToken = new UserToken();
+const providerToken = new ProviderToken();
 
 const schema: JSONSchemaType<Params> = {
   type: 'object',
@@ -51,6 +53,14 @@ export const v1AuthMastodonRevoke: APIRoute<
     try {
       const provider = new AuthMastodon(query.domain);
       await provider.revokeToken(query.mastodonToken);
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+
+  if (query.domain && query.mastodonToken) {
+    try {
+      await providerToken.revoke(query.domain, query.mastodonToken);
     } catch (e) {
       console.warn(e);
     }

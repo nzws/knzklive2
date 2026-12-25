@@ -154,3 +154,14 @@ dist
 
 dockerdata/
 .turbo
+
+# E2E
+apps/e2e/.tmp
+apps/e2e/test-results
+apps/e2e/playwright-report
+
+# Prisma
+apps/server/src/generated
+
+# Next.js
+next-env.d.ts

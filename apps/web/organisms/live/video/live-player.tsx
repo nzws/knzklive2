@@ -51,11 +51,8 @@ export const LivePlayer: FC<Props> = ({
   const [canPlay, setCanPlay] = useState(false);
   const [maybeBlocked, setMaybeBlocked] = useState(false);
   const [danmaku, setDanmaku] = useState(true);
-  const { playType, setPlayType, play, handleToLowerQuality } = useVideoStream(
-    'live',
-    videoRef,
-    url
-  );
+  const { playType, setPlayType, play, seekToLive, handleToLowerQuality } =
+    useVideoStream('live', videoRef, url);
   useMuxData(videoRef, liveId, liveTitle, userId, playType);
 
   const autoSeek = useCallback(() => {
@@ -74,12 +71,12 @@ export const LivePlayer: FC<Props> = ({
       }
 
       try {
-        video.currentTime = video.buffered.end(0) - 2;
+        seekToLive();
       } catch (e) {
         console.warn(e);
       }
     })();
-  }, [play]);
+  }, [play, seekToLive]);
 
   const toggleMaximize = useCallback(() => {
     const container = containerRef.current;
@@ -107,7 +104,7 @@ export const LivePlayer: FC<Props> = ({
 
       let bufferTime = 0;
       try {
-        bufferTime = video.buffered.end(0);
+        bufferTime = video.buffered.end(video.buffered.length - 1);
       } catch (e) {
         console.warn(e);
       }
@@ -172,7 +169,7 @@ export const LivePlayer: FC<Props> = ({
 
   useEffect(() => {
     if (canPlay) {
-      void autoSeek();
+      autoSeek();
     }
   }, [canPlay, autoSeek]);
 
@@ -214,7 +211,11 @@ export const LivePlayer: FC<Props> = ({
     }
 
     const comment = comments[0];
-    if (comment && !commentAddedRef.current?.has(comment.id)) {
+    if (
+      comment &&
+      !comment.isHidden &&
+      !commentAddedRef.current?.has(comment.id)
+    ) {
       commentAddedRef.current.add(comment.id);
       const dom = gravity.add(comment.content, false);
 
@@ -246,6 +247,20 @@ export const LivePlayer: FC<Props> = ({
 
     return () => clearTimeout(timeout);
   }, [latency, handleToLowerQuality, canPlay, updateUrl]);
+
+  const isStable = latency > 0;
+  useEffect(() => {
+    if (!isStable) {
+      return;
+    }
+
+    // しばらく安定していれば、連続とはみなさない
+    const timeout = setTimeout(() => {
+      stealingCount = 0;
+    }, 60 * 1000);
+
+    return () => clearTimeout(timeout);
+  }, [isStable]);
 
   return (
     <Box

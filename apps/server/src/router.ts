@@ -1,4 +1,5 @@
 import Router from '@koa/router';
+import type { Context, Middleware } from 'koa';
 import Multer from '@koa/multer';
 import { getV1TenantsOnce } from './controllers/v1/tenants/get-once';
 import { getV1UsersMe } from './controllers/v1/users/me';
@@ -39,6 +40,7 @@ import { postV1StreamsThumbnail } from './controllers/v1/streams/post-thumbnail'
 import { getV1InternalsWebInternalJwt } from './controllers/v1/internals/web-internal/jwt';
 import { getV1TenantsLives } from './controllers/v1/tenants/get-lives';
 import { v1AuthMisskeyLogin } from './controllers/v1/auth/misskey/login';
+import { v1AuthMisskeyClient } from './controllers/v1/auth/misskey/client';
 import { v1AuthMisskeyCallback } from './controllers/v1/auth/misskey/callback';
 import { v1AuthMisskeyToken } from './controllers/v1/auth/misskey/token';
 import { v1AuthMisskeyRefresh } from './controllers/v1/auth/misskey/refresh';
@@ -58,27 +60,41 @@ import { postV1StreamsRecording } from './controllers/v1/streams/post-recording'
 
 const multer = Multer({
   limits: {
-    fileSize: 1024 * 1024 * 5 // 5MB
+    fileSize: 1024 * 1024 * 5, // 5MB
+    files: 1,
+    fields: 5,
+    parts: 6,
+    fieldSize: 1024
   }
 });
 
+// パスごとに params や state の型が異なるので、登録時はハンドラーの型を問わない（中身は APIRoute で検査される）
+// oxlint-disable-next-line typescript/no-explicit-any
+type Handler = Middleware<any, any, any>;
+type TypedRouter = Record<
+  'get' | 'post' | 'patch' | 'delete',
+  (path: string, ...handlers: Handler[]) => unknown
+>;
+
 export const router = (): Router => {
-  const route = new Router();
+  const router = new Router();
+  const route: TypedRouter = router;
 
   route.get('/', ctx => {
-    ctx.redirect('https://youtu.be/8C7s7BiRxdA');
+    (ctx as Context).redirect('https://youtu.be/8C7s7BiRxdA');
   });
 
   route.get('/v1/about', getV1About);
 
   route.get('/v1/auth/mastodon/login', v1AuthMastodonLogin);
-  route.get('/v1/auth/mastodon/callback', v1AuthMastodonCallback);
+  route.get('/v1/auth/mastodon/callback/:domain', v1AuthMastodonCallback);
   route.post('/v1/auth/mastodon/token', v1AuthMastodonToken);
   route.post('/v1/auth/mastodon/refresh', v1AuthMastodonRefresh);
   route.post('/v1/auth/mastodon/revoke', v1AuthMastodonRevoke);
 
   route.get('/v1/auth/misskey/login', v1AuthMisskeyLogin);
-  route.get('/v1/auth/misskey/callback', v1AuthMisskeyCallback);
+  route.get('/v1/auth/misskey/client/:domain', v1AuthMisskeyClient);
+  route.get('/v1/auth/misskey/callback/:domain', v1AuthMisskeyCallback);
   route.post('/v1/auth/misskey/token', v1AuthMisskeyToken);
   route.post('/v1/auth/misskey/refresh', v1AuthMisskeyRefresh);
   route.post('/v1/auth/misskey/revoke', v1AuthMisskeyRevoke);
@@ -226,5 +242,5 @@ export const router = (): Router => {
     postV1InternalsVideoSignal
   );
 
-  return route;
+  return router;
 };

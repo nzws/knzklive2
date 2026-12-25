@@ -2,7 +2,8 @@ export type Methods = {
   post: {
     reqBody: {
       domain: string;
-      session: string;
+      code: string;
+      codeVerifier: string;
     };
 
     resBody: {

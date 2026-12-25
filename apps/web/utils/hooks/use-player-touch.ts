@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 export const usePlayerTouch = () => {
-  const lastTouchRef = useRef<NodeJS.Timeout>();
+  const lastTouchRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const [show, setShow] = useState(false);
 
   const onTouchStart = useCallback(() => {

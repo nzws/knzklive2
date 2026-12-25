@@ -1,4 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+// oxlint-disable-next-line typescript/triple-slash-reference
 /// <reference path="../../../../node_modules/mux-embed/dist/types/mux-embed.d.ts"/>
 
 import * as React from 'react';
@@ -9,7 +9,7 @@ const muxEnv = process.env.NEXT_PUBLIC_MUX_DATA_ENV;
 let muxInterface: typeof Mux | undefined;
 
 export function useMuxData(
-  element: React.RefObject<HTMLMediaElement>,
+  element: React.RefObject<HTMLMediaElement | null>,
   liveId: number | undefined,
   liveTitle: string | undefined,
   userId: number | undefined,

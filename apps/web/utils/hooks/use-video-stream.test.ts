@@ -1,0 +1,112 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { LiveUrls } from 'api-types/api/v1/lives/_liveId@number/url';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+const flv = vi.hoisted(() => ({ supported: true, created: [] as string[] }));
+const hls = vi.hoisted(() => ({ loaded: [] as string[] }));
+
+vi.mock('./api/use-api-error', () => ({ useAPIError: () => undefined }));
+vi.mock('mpegts.js', () => ({
+  default: {
+    getFeatureList: () => ({ mseLivePlayback: flv.supported }),
+    createPlayer: ({ url }: { url: string }) => {
+      flv.created.push(url);
+      return { attachMediaElement() {}, load() {}, destroy() {} };
+    }
+  }
+}));
+vi.mock('hls.js', () => ({
+  default: class {
+    static Events = { ERROR: 'error' };
+    static isSupported = () => true;
+    loadSource(url: string) {
+      hls.loaded.push(url);
+    }
+    attachMedia() {}
+    startLoad() {}
+    on() {}
+    destroy() {}
+  }
+}));
+
+const KEY = 'knzklive-live-selected-play-type';
+const urls = {
+  flvWs: 'flv-ws',
+  flvHttp: 'flv-http',
+  hlsHq: 'hls-hq',
+  hlsLq: 'hls-lq',
+  audio: 'audio'
+} satisfies LiveUrls;
+
+/** モジュールを読み直して、ページを開いた直後の状態にする */
+const openPage = async () => {
+  vi.resetModules();
+  const { useVideoStream, LivePlayType } = await import('./use-video-stream');
+  const ref = { current: document.createElement('video') };
+  const mount = () =>
+    renderHook(() => useVideoStream('live', ref, urls)).result;
+  return { mount, LivePlayType };
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  flv.supported = true;
+  flv.created = [];
+  hls.loaded = [];
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue();
+});
+
+test('何も選んでいなければ FLV で再生し、保存はしない', async () => {
+  const { mount } = await openPage();
+  expect(mount().current.playType).toBe('flvWs');
+  await waitFor(() => expect(flv.created).toEqual(['flv-ws']));
+  expect(localStorage.getItem(KEY)).toBeNull();
+});
+
+test('以前の保存先に残った HLS は引き継がない', async () => {
+  localStorage.setItem('knzklive-live-play-type', '"hlsHq"');
+  const { mount } = await openPage();
+  expect(mount().current.playType).toBe('flvWs');
+});
+
+test('FLV に対応していなければ HLS で再生し、保存はしない', async () => {
+  flv.supported = false;
+  const { mount } = await openPage();
+  const result = mount();
+  await waitFor(() => expect(hls.loaded).toEqual(['hls-hq']));
+  expect(result.current.playType).toBe('hlsHq');
+  expect(flv.created).toEqual([]);
+  expect(localStorage.getItem(KEY)).toBeNull();
+
+  // ブラウザが対応したら FLV に戻る
+  flv.supported = true;
+  expect((await openPage()).mount().current.playType).toBe('flvWs');
+});
+
+test('自動で下げた画質は再マウントでは保ち、開き直すと戻る', async () => {
+  const { mount, LivePlayType } = await openPage();
+  const first = mount();
+  act(() => first.current.setPlayType(LivePlayType.HlsHq));
+  act(() => void first.current.handleToLowerQuality());
+  expect(first.current.playType).toBe('hlsLq');
+  expect(mount().current.playType).toBe('hlsLq');
+
+  expect((await openPage()).mount().current.playType).toBe('hlsHq');
+});
+
+test('選んだ方式は、自動で下げた画質より優先し、次回も使う', async () => {
+  const { mount, LivePlayType } = await openPage();
+  const result = mount();
+  act(() => void result.current.handleToLowerQuality());
+  expect(result.current.playType).toBe('flvHttp');
+  act(() => result.current.setPlayType(LivePlayType.Audio));
+  expect(result.current.playType).toBe('audio');
+
+  expect((await openPage()).mount().current.playType).toBe('audio');
+});
+
+test('保存された値が不正なら標準に戻す', async () => {
+  localStorage.setItem(KEY, '"unknown"');
+  const { mount } = await openPage();
+  expect(mount().current.playType).toBe('flvWs');
+});

@@ -6,6 +6,7 @@ import { useAPIError } from './api/use-api-error';
 import { VideoUrls } from 'api-types/api/v1/videos/_liveId@number';
 import type { HlsConfig } from 'hls.js';
 import { useLocalStorage } from 'react-use';
+import { attachLiveBuffer } from '../live-buffer';
 
 export enum LivePlayType {
   FlvWs = 'flvWs',
@@ -32,21 +33,58 @@ type UrlType<T> = T extends 'live' ? LiveUrls : VideoUrls;
 let hlsInterface: typeof Hls | undefined;
 let mpegtsInterface: typeof Mpegts | undefined;
 
-const isLivePlayType = (type: string): type is LivePlayType =>
+const isLivePlayType = (type: string | undefined): type is LivePlayType =>
   Object.values(LivePlayType).includes(type as LivePlayType);
+
+const isPlayType = <T extends 'live' | 'video'>(
+  entityType: T,
+  type: string | undefined
+): type is PlayType<T> =>
+  entityType === 'live'
+    ? isLivePlayType(type)
+    : Object.values(VideoPlayType).includes(type as VideoPlayType);
+
+// 自動で切り替えた再生方式。URL の更新による再マウントでは保持し、
+// ページを読み込み直したら選んだ方式に戻すため、保存はしない
+let liveFallback: LivePlayType | undefined;
 
 export const useVideoStream = <T extends 'live' | 'video'>(
   entityType: T,
-  videoTagRef: RefObject<HTMLVideoElement>,
+  videoTagRef: RefObject<HTMLVideoElement | null>,
   url?: UrlType<T>
 ) => {
-  const mpegtsPlayerRef = useRef<Mpegts.Player>();
-  const hlsPlayerRef = useRef<Hls>();
-  const [playType, setPlayType] = useLocalStorage<PlayType<T>>(
-    `knzklive-${entityType}-play-type`
+  const mpegtsPlayerRef = useRef<Mpegts.Player | undefined>(undefined);
+  const liveBufferRef = useRef<ReturnType<typeof attachLiveBuffer>>(undefined);
+  const hlsPlayerRef = useRef<Hls | undefined>(undefined);
+  // 以前の `-play-type` には自動で切り替えた結果も保存されていたため、引き継がない
+  const [selected, setSelected] = useLocalStorage<PlayType<T>>(
+    `knzklive-${entityType}-selected-play-type`
   );
+  const [fallback, setFallbackState] = useState(
+    entityType === 'live' ? liveFallback : undefined
+  );
+  const defaultPlayType = (
+    entityType === 'live' ? LivePlayType.FlvWs : VideoPlayType.HlsHq
+  ) as PlayType<T>;
+  const playType =
+    (fallback as PlayType<T> | undefined) ??
+    (isPlayType(entityType, selected) ? selected : defaultPlayType);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
+
+  const setFallback = useCallback((type: LivePlayType | undefined) => {
+    liveFallback = type;
+    setFallbackState(type);
+  }, []);
+
+  /** 視聴者が選んだ再生方式に切り替え、次回も使う */
+  const setPlayType = useCallback(
+    (type: PlayType<T>) => {
+      setFallback(undefined);
+      setSelected(type);
+    },
+    [setFallback, setSelected]
+  );
 
   const play = useCallback(async () => {
     if (mpegtsPlayerRef.current) {
@@ -56,16 +94,30 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     }
   }, [videoTagRef]);
 
+  /** 最新の位置まで飛ばす */
+  const seekToLive = useCallback(() => {
+    const video = videoTagRef.current;
+    if (liveBufferRef.current) {
+      liveBufferRef.current.seekToLive();
+    } else if (video?.buffered.length) {
+      video.currentTime = video.buffered.end(video.buffered.length - 1) - 2;
+    }
+  }, [videoTagRef]);
+
+  const destroyFlv = useCallback(() => {
+    liveBufferRef.current?.destroy();
+    liveBufferRef.current = undefined;
+    mpegtsPlayerRef.current?.destroy();
+    mpegtsPlayerRef.current = undefined;
+  }, []);
+
   const handleFlv = useCallback(
     async (playType: LivePlayType, url: string) => {
       if (!videoTagRef.current) {
         return;
       }
 
-      if (mpegtsPlayerRef.current) {
-        mpegtsPlayerRef.current.destroy();
-        mpegtsPlayerRef.current = undefined;
-      }
+      destroyFlv();
 
       try {
         const Mpegts = mpegtsInterface || (await import('mpegts.js')).default;
@@ -75,27 +127,13 @@ export const useVideoStream = <T extends 'live' | 'video'>(
           throw new FlvNotSupportedError();
         }
 
-        let flvConfig: Partial<Mpegts.Config> = {
+        // 遅れの調整は attachLiveBuffer で行うので、mpegts.js 側の機能は使わない
+        const flvConfig: Partial<Mpegts.Config> = {
           enableWorker: true,
-          autoCleanupSourceBuffer: true,
-          liveBufferLatencyChasing: true,
-          liveBufferLatencyMinRemain: 0.2,
-          // @ts-expect-error: type error
           enableWorkerForMSE: true,
-          liveBufferLatencyChasingOnPaused: true,
-          liveSync: true
+          enableStashBuffer: false,
+          autoCleanupSourceBuffer: true
         };
-
-        const isLowLatency = LowLatency.includes(playType);
-        if (isLowLatency) {
-          flvConfig = {
-            ...flvConfig,
-            enableStashBuffer: false,
-            liveBufferLatencyMaxLatency: 3,
-            // @ts-expect-error: type error
-            liveSyncTargetLatency: 0.5
-          };
-        }
 
         const player = Mpegts.createPlayer(
           {
@@ -109,6 +147,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
 
         player.attachMediaElement(videoTagRef.current);
         player.load();
+        liveBufferRef.current = attachLiveBuffer(videoTagRef.current);
       } catch (e) {
         if (e instanceof FlvNotSupportedError) {
           throw e;
@@ -117,7 +156,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
         setError(e);
       }
     },
-    [videoTagRef]
+    [videoTagRef, destroyFlv]
   );
 
   const handleHls = useCallback(
@@ -217,22 +256,19 @@ export const useVideoStream = <T extends 'live' | 'video'>(
   );
 
   const handleToLowerQuality = useCallback(() => {
-    if (!playType) {
-      return;
-    }
     if (isLivePlayType(playType)) {
       const qualities = Object.values(LivePlayType);
       const currentIndex = qualities.indexOf(playType);
       const nextQuality = qualities[currentIndex + 1];
       if (nextQuality && nextQuality !== LivePlayType.Audio) {
-        setPlayType(nextQuality as PlayType<T>);
+        setFallback(nextQuality);
 
         return true;
       }
     }
 
     return false;
-  }, [playType, setPlayType]);
+  }, [playType, setFallback]);
 
   useEffect(() => {
     const video = videoTagRef.current;
@@ -248,7 +284,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
             await handleFlv(playType, live.flvHttp);
           } catch (e) {
             if (e instanceof FlvNotSupportedError) {
-              setPlayType(LivePlayType.HlsHq as PlayType<T>);
+              setFallback(LivePlayType.HlsHq);
             }
           }
         })();
@@ -258,7 +294,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
             await handleFlv(playType, live.flvWs);
           } catch (e) {
             if (e instanceof FlvNotSupportedError) {
-              setPlayType(LivePlayType.HlsHq as PlayType<T>);
+              setFallback(LivePlayType.HlsHq);
             }
           }
         })();
@@ -268,26 +304,19 @@ export const useVideoStream = <T extends 'live' | 'video'>(
         void handleHls(live.hlsLq, playType, true);
       } else if (playType === LivePlayType.Audio) {
         void handleHls(live.audio, playType, true);
-      } else {
-        setPlayType(LivePlayType.FlvWs as PlayType<T>);
       }
     } else {
-      const video = url as VideoUrls;
+      const video = url;
       if (playType === VideoPlayType.HlsHq) {
         // todo: lq でフォールバック？
         if (video.hlsHq) {
           void handleHls(video.hlsHq, playType, false);
         }
-      } else {
-        setPlayType(VideoPlayType.HlsHq as PlayType<T>);
       }
     }
 
     return () => {
-      if (mpegtsPlayerRef.current) {
-        mpegtsPlayerRef.current.destroy();
-        mpegtsPlayerRef.current = undefined;
-      }
+      destroyFlv();
       if (hlsPlayerRef.current) {
         hlsPlayerRef.current.destroy();
         hlsPlayerRef.current = undefined;
@@ -301,16 +330,18 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     videoTagRef,
     url,
     playType,
+    destroyFlv,
     handleFlv,
     handleHls,
     entityType,
-    setPlayType
+    setFallback
   ]);
 
   return {
     playType,
     setPlayType,
     play,
+    seekToLive,
     handleToLowerQuality
   } as const;
 };

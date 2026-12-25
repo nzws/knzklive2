@@ -16,7 +16,7 @@ export const getAPIError = async (
   const response = error.response;
 
   try {
-    return (await response.json()) as APIError;
+    return (await response.clone().json()) as APIError;
   } catch (e) {
     console.warn(e);
     return undefined;
@@ -25,7 +25,7 @@ export const getAPIError = async (
 
 export const useAPIError = (error?: unknown): [APIError | undefined] => {
   const intl = useIntl();
-  const lastMessageRef = useRef<string>();
+  const lastMessageRef = useRef<string | undefined>(undefined);
   const toast = useToast();
   const [apiError, setApiError] = useState<APIError>();
 
@@ -60,7 +60,7 @@ export const useAPIError = (error?: unknown): [APIError | undefined] => {
 
         return;
       } else {
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string
+        // oxlint-disable-next-line typescript/no-base-to-string
         const message = error.toString();
         if (lastMessageRef.current === message) {
           return;

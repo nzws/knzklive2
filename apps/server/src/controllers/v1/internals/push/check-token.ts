@@ -43,8 +43,9 @@ export const postV1InternalsPushCheckToken: APIRoute<
     return;
   }
 
-  const valid = await jwtEdge.verify(ctx.request.body.pushToken);
-  if (!valid) {
+  const { liveId, pushToken } = ctx.request.body;
+  const payload = await jwtEdge.verify(pushToken);
+  if (payload?.type !== 'push' || payload.liveId !== liveId) {
     ctx.status = 400;
     ctx.body = {
       errorCode: 'invalid_request',
@@ -53,7 +54,7 @@ export const postV1InternalsPushCheckToken: APIRoute<
     return;
   }
 
-  const live = await lives.get(ctx.request.body.liveId);
+  const live = await lives.get(liveId);
   if (!live) {
     ctx.status = 404;
     ctx.body = {

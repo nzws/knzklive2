@@ -4,7 +4,7 @@ import { useAPIError } from './api/use-api-error';
 export const useWakeLock = () => {
   const [isWakeLockSupported, setIsWakeLockSupported] = useState(false);
   const [isWakeLockEnabled, setIsWakeLockEnabled] = useState(false);
-  const wakeLockRef = useRef<WakeLockSentinel>();
+  const wakeLockRef = useRef<WakeLockSentinel | undefined>(undefined);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
 

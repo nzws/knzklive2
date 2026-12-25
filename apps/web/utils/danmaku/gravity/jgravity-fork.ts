@@ -104,15 +104,15 @@ export class Gravity {
       target:
         config.target === 'everything'
           ? 'body *'
-          : config.target ??
-            'div, span, img, ol, ul, li, a, blockquote, button, input, embed, h1, h2, h3, h4, h5, h6, label, object, option, p, pre, span, table',
+          : (config.target ??
+            'div, span, img, ol, ul, li, a, blockquote, button, input, embed, h1, h2, h3, h4, h5, h6, label, object, option, p, pre, span, table'),
       ignoreClass: '',
       weight:
         config.weight === 'light'
           ? 50
           : config.weight === 'heavy'
             ? 1
-            : config.weight ?? 50,
+            : (config.weight ?? 50),
       depth: config.depth ?? 1,
       drag: config.drag ?? false
     };

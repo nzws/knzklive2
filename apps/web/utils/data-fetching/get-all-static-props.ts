@@ -1,4 +1,5 @@
 import { GetStaticProps } from 'next';
+import { isValidId, isValidSlug } from '../path-params';
 
 export type PageProps<
   Props extends Record<string, unknown>,
@@ -17,6 +18,16 @@ export const getAllStaticProps = <
   return async ({ params }) => {
     if (!params) {
       console.warn('params is undefined');
+      return {
+        notFound: true
+      };
+    }
+
+    const { slug, id } = params as { slug?: string; id?: string };
+    if (
+      (slug !== undefined && !isValidSlug(slug)) ||
+      (id !== undefined && !isValidId(id))
+    ) {
       return {
         notFound: true
       };

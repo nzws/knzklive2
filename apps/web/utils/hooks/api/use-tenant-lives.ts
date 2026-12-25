@@ -3,9 +3,9 @@ import { client } from '~/utils/api/client';
 import { useAPIError } from './use-api-error';
 
 export const useTenantLives = (slug?: string, page = 1) => {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data, error } = useAspidaSWR(
-    client.v1.tenants.find._slugOrId(slug || '').lives,
+    client.v1.tenants.find._slugOrId(encodeURIComponent(slug || '')).lives,
     {
       query: {
         page

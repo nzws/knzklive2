@@ -1,3 +1,4 @@
+import type { File } from '@koa/multer';
 import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/api/v1/streams/thumbnail';
 import { images, tenants } from '../../../models';
@@ -37,6 +38,14 @@ export const postV1StreamsThumbnail: APIRoute<
     };
     return;
   }
+  const file = ctx.file as File | undefined;
+  if (!file) {
+    ctx.status = 400;
+    ctx.body = {
+      errorCode: 'invalid_request'
+    };
+    return;
+  }
   const tenant = await tenants.get(body.tenantId);
   if (!tenant || tenant.ownerId !== ctx.state.user.id) {
     ctx.status = 400;
@@ -47,7 +56,7 @@ export const postV1StreamsThumbnail: APIRoute<
   }
 
   try {
-    const { buffer, extension } = await formatImage(ctx.file.buffer);
+    const { buffer, extension } = await formatImage(file.buffer);
 
     const { key } = await thumbnailStorage.putObject(
       tenant.id,

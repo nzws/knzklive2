@@ -6,6 +6,7 @@ import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
 import type { Methods } from 'api-types/api/v1/auth/mastodon/token';
 import { UserToken } from '../../../../services/redis/user-token';
+import { ProviderToken } from '../../../../services/redis/provider-token';
 
 type Params = Methods['post']['reqBody'];
 type Response = Methods['post']['resBody'];
@@ -27,6 +28,7 @@ const schema: JSONSchemaType<Params> = {
 };
 
 const userToken = new UserToken();
+const providerToken = new ProviderToken();
 
 export const v1AuthMastodonToken: APIRoute<
   never,
@@ -78,6 +80,7 @@ export const v1AuthMastodonToken: APIRoute<
     lastSignedInAt: new Date()
   });
 
+  await providerToken.save(query.domain, mastodonToken, currentUser.id);
   const liveToken = await userToken.create(currentUser.id);
 
   ctx.body = {

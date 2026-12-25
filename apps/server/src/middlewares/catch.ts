@@ -8,7 +8,8 @@ export const middlewareCatch: Middleware = async (ctx, next) => {
     const code = e?.statusCode || e?.status || 500;
 
     if (code === 500) {
-      console.error(err);
+      // Redis のエラーにはコマンドの引数がすべて含まれる
+      console.error(err instanceof Error && 'command' in err ? err.stack : err);
 
       ctx.status = 500;
       ctx.body = {

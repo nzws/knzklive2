@@ -1,6 +1,7 @@
 import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/push/api/externals/v1/action';
 import { Middleware } from 'koa';
+import { verifyServerToken } from '../../utils/server-token';
 import { validateWithType } from '../../utils/validate';
 import { Action } from '../../services/action';
 
@@ -29,7 +30,7 @@ export const apiExternalAction: Middleware = async ctx => {
     return;
   }
 
-  if (body.serverToken !== process.env.SERVER_TOKEN) {
+  if (!verifyServerToken(body.serverToken)) {
     ctx.status = 401;
     ctx.body = {
       code: 401,

@@ -7,15 +7,20 @@ export class AutoModService {
     this.redis = new CommentAutoModCache(tenantId);
   }
 
-  public async shouldHidden(
-    acct: string | undefined,
-    displayName: string | undefined,
-    content: string
-  ): Promise<boolean> {
-    const rules = (await this.redis.get()).map(rule => ({
+  public async getRules() {
+    return (await this.redis.get()).map(rule => ({
       ...rule,
       value: rule.value.toLowerCase()
     }));
+  }
+
+  public async shouldHidden(
+    acct: string | undefined,
+    displayName: string | undefined,
+    content: string,
+    currentRules?: Awaited<ReturnType<AutoModService['getRules']>>
+  ): Promise<boolean> {
+    const rules = currentRules || (await this.getRules());
     const account = acct?.toLowerCase();
     const domain = account?.split('@')[1];
     const data = ((displayName || '') + content).toLowerCase();

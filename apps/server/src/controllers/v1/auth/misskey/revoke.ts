@@ -1,6 +1,7 @@
 import type { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/api/v1/auth/misskey/revoke';
 import { UserToken } from '../../../../services/redis/user-token';
+import { ProviderToken } from '../../../../services/redis/provider-token';
 import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
 
@@ -8,6 +9,7 @@ export type Params = Methods['post']['reqBody'];
 export type Response = Methods['post']['resBody'];
 
 const userToken = new UserToken();
+const providerToken = new ProviderToken();
 
 const schema: JSONSchemaType<Params> = {
   type: 'object',
@@ -47,6 +49,14 @@ export const v1AuthMisskeyRevoke: APIRoute<
   const query = ctx.request.body;
 
   // Misskey は API から Revoke できない？？
+
+  if (query.domain && query.misskeyToken) {
+    try {
+      await providerToken.revoke(query.domain, query.misskeyToken);
+    } catch (e) {
+      console.warn(e);
+    }
+  }
 
   if (query.liveToken) {
     try {

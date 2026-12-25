@@ -1,4 +1,5 @@
 import { readdir, stat } from 'fs/promises';
+import { describeError } from '../utils/redact';
 
 export const getDirectorySize = async (dir: string) => {
   let size = BigInt(0);
@@ -15,7 +16,7 @@ export const getDirectorySize = async (dir: string) => {
         size += data.size;
       }
     } catch (e) {
-      console.warn(e);
+      console.warn(describeError(e));
     }
   }
 

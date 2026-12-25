@@ -1,3 +1,8 @@
+import isValidDomain from 'is-valid-domain';
+import type { RequestInit } from 'undici';
+import { externalFetch } from '../../utils/external-fetch';
+import { isValidAccount } from '../../utils/account';
+
 export type ExternalUser = {
   account: string; // 全プラットフォームの中でユニークになる ID (e.g. nzws@don.nzws.me, nzws_me@twitter.com)
   displayName?: string;
@@ -13,21 +18,39 @@ export interface RelationData {
 const endpoint = process.env.SERVER_ENDPOINT || '';
 
 export abstract class AuthProvider {
+  // どのサーバーからの応答か区別できるように、サーバーごとに異なる URL にする
   protected readonly redirectUrl: string;
+  protected readonly domain: string;
 
-  constructor(type: string) {
-    this.redirectUrl = `${endpoint}/v1/auth/${type}/callback`;
+  constructor(type: string, domain: string) {
+    this.domain = domain.toLowerCase();
+    if (!isValidDomain(this.domain)) {
+      throw new Error('Invalid domain');
+    }
+
+    this.redirectUrl = `${endpoint}/v1/auth/${type}/callback/${this.domain}`;
+  }
+
+  protected async request(path: string, init: RequestInit) {
+    const url = `https://${this.domain}${path}`;
+    const response = await externalFetch(url, init);
+    console.log(`[${this.constructor.name}]`, url, response.status);
+
+    return response;
+  }
+
+  protected getAccount(username: string): string {
+    const account = `${username}@${this.domain}`.toLowerCase();
+    if (!isValidAccount(account)) {
+      throw new Error('Invalid username');
+    }
+
+    return account;
   }
 
   protected objToQueryString(obj: Record<string, string>): string {
-    return Object.entries(obj)
-      .map(([key, value]) => `${key}=${value}`)
-      .join('&');
+    return new URLSearchParams(obj).toString();
   }
-
-  abstract getAuthUrl(): Promise<string>;
-
-  abstract getToken(code: string): Promise<string>;
 
   abstract getUser(token: string): Promise<ExternalUser>;
 

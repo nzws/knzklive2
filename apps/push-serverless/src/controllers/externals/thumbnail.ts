@@ -2,7 +2,8 @@ import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/push/api/externals/v1/thumbnail';
 import { readFile } from 'fs/promises';
 import { Middleware } from 'koa';
-import { sessions } from '../../utils/sessions';
+import { sessions, waitForClosing } from '../../utils/sessions';
+import { verifyServerToken } from '../../utils/server-token';
 import { validateWithType } from '../../utils/validate';
 
 type Requests = Methods['post']['reqBody'];
@@ -29,7 +30,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
     return;
   }
 
-  if (body.serverToken !== process.env.SERVER_TOKEN) {
+  if (!verifyServerToken(body.serverToken)) {
     ctx.status = 401;
     ctx.body = {
       code: 401,
@@ -38,6 +39,8 @@ export const apiExternalThumbnail: Middleware = async ctx => {
     return;
   }
 
+  // 前の接続の後片付けで、生成した画像が消えないようにする
+  await waitForClosing(body.liveId);
   const session = sessions.get(body.liveId);
   if (!session) {
     ctx.status = 404;
@@ -59,7 +62,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
       };
       return;
     }
-  } catch (e) {
+  } catch {
     ctx.status = 500;
     ctx.body = {
       code: 500,
@@ -78,7 +81,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
     if (!res.ok) {
       throw new Error('Failed to upload thumbnail');
     }
-  } catch (e) {
+  } catch {
     ctx.status = 500;
     ctx.body = {
       code: 500,

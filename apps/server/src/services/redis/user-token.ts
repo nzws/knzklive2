@@ -12,7 +12,11 @@ export class UserToken {
     return token;
   }
 
-  async get(token: string) {
+  async get(token?: string) {
+    if (!token) {
+      return;
+    }
+
     const userId = await redis.get(this.getKey(token));
 
     if (!userId) {
@@ -28,6 +32,8 @@ export class UserToken {
   }
 
   private getKey(token: string) {
-    return `userToken:${token}`;
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+
+    return `userToken:${hash}`;
   }
 }

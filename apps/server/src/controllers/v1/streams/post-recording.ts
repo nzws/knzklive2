@@ -1,7 +1,7 @@
 import { Methods } from 'api-types/api/v1/streams/_liveId@number/recording';
 import { liveRecordings } from '../../../models';
 import { APIRoute, LiveState, UserState } from '../../../utils/types';
-import { LiveRecordingStatus } from '@prisma/client';
+import { LiveRecordingStatus } from '../../../generated/prisma/client';
 import { webhookQueue } from '../../../services/queues/webhook';
 import { videoApi } from '../../../services/video-api';
 import { baseVideoStream, serverToken } from '../../../utils/constants';

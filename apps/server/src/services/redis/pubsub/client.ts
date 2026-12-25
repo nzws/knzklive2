@@ -8,23 +8,34 @@ const subClient = new Redis(redisUrl, {
   family
 });
 
-type Callback = (message: string) => void;
 type Cb = {
-  callback: Callback;
-  event?: string;
+  event: string;
+  callback: (message: string) => void;
+  /** 接続が切れて、その間の通知を受け取れなかったとき */
+  onMissed?: () => void;
+};
+
+type Channel = {
+  callbacks: Set<Cb>;
+  subscribed: Promise<unknown>;
 };
 
 class PubSub {
-  private callbacks: Cb[] = [];
-  private subscribeEvents: string[] = [];
+  private channels = new Map<string, Channel>();
 
   constructor() {
-    subClient.on('message', (channelName: string, message) => {
-      this.callbacks.forEach(cb => {
-        if (cb.event && cb.event === channelName) {
-          cb.callback(message);
-        }
-      });
+    subClient.on('message', (channel: string, message: string) => {
+      this.channels.get(channel)?.callbacks.forEach(cb => cb.callback(message));
+    });
+
+    let isReconnect = false;
+    subClient.on('ready', () => {
+      if (isReconnect) {
+        this.channels.forEach(({ callbacks }) =>
+          callbacks.forEach(cb => cb.onMissed?.())
+        );
+      }
+      isReconnect = true;
     });
   }
 
@@ -32,22 +43,38 @@ class PubSub {
     return pubClient.publish(channel, message);
   }
 
-  subscribe(channel: string) {
-    if (!this.subscribeEvents.includes(channel)) {
-      this.subscribeEvents.push(channel);
-      return subClient.subscribe(channel);
-    }
-  }
-
   async on(data: Cb) {
-    if (data.event) {
-      await this.subscribe(data.event);
+    // 購読を待つ間に off されても残らないよう、先に登録する
+    let channel = this.channels.get(data.event);
+    if (channel) {
+      channel.callbacks.add(data);
+    } else {
+      channel = {
+        callbacks: new Set([data]),
+        subscribed: subClient.subscribe(data.event)
+      };
+      this.channels.set(data.event, channel);
     }
-    this.callbacks.push(data);
+
+    try {
+      await channel.subscribed;
+    } catch (e) {
+      // 次に購読するときにやり直せるようにする
+      if (this.channels.get(data.event) === channel) {
+        this.channels.delete(data.event);
+      }
+      throw e;
+    }
   }
 
   off(data: Cb) {
-    this.callbacks = this.callbacks.filter(cb => cb !== data);
+    const channel = this.channels.get(data.event);
+    if (!channel?.callbacks.delete(data) || channel.callbacks.size > 0) {
+      return;
+    }
+
+    this.channels.delete(data.event);
+    subClient.unsubscribe(data.event).catch(e => console.warn(e));
   }
 }
 

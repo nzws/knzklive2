@@ -47,7 +47,7 @@ export const getV1LivesComment: APIRoute<
   } else {
     const isAccessible = await lives.isAccessibleInformationByUser(
       live,
-      ctx.state.userId as number
+      ctx.state.userId
     );
 
     if (!isAccessible) {
@@ -61,13 +61,31 @@ export const getV1LivesComment: APIRoute<
 
   const items = await comments.findMany({
     where: {
-      liveId: live.id
+      liveId: live.id,
+      isDeleted: false,
+      // 非表示のコメントは配信者だけが確認できる
+      ...(ctx.state.userId !== live.userId && { isHidden: false })
     },
     orderBy: {
       createdAt: 'desc'
     },
     take: 1000
   });
+
+  // 取得している間に公開範囲が変わっていないかを確認する
+  if (typeof ctx.query.viewerToken !== 'string') {
+    const latest = await lives.get(live.id);
+    if (
+      !latest ||
+      !(await lives.isAccessibleInformationByUser(latest, ctx.state.userId))
+    ) {
+      ctx.status = 403;
+      ctx.body = {
+        errorCode: 'forbidden_live'
+      };
+      return;
+    }
+  }
 
   const result = items
     .map(comments.getPublic)

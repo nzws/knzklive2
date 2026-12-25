@@ -1,4 +1,4 @@
-import type { PrismaClient, Tenant, User } from '@prisma/client';
+import type { PrismaClient, Tenant, User } from '../generated/prisma/client';
 import { TenantConfig, TenantPublic } from 'api-types/common/types';
 import { tenants } from '.';
 import { prisma } from './_client';
@@ -58,6 +58,8 @@ export const Tenants = (prismaTenant: PrismaClient['tenant']) =>
       owner: User,
       inviteId: string
     ): Promise<Tenant> => {
+      await tenants.checkIsValidSlug(slug);
+
       return await prisma.$transaction(async tx => {
         const invite = await tx.invite.findUnique({
           where: {
@@ -73,7 +75,20 @@ export const Tenants = (prismaTenant: PrismaClient['tenant']) =>
           throw new InviteAlreadyUsedError();
         }
 
-        await tenants.checkIsValidSlug(slug);
+        // 同時に使われた場合は、先に更新できた方だけを有効にする
+        const { count } = await tx.invite.updateMany({
+          where: {
+            inviteId: invite.inviteId,
+            usedById: null
+          },
+          data: {
+            usedById: owner.id,
+            usedAt: new Date()
+          }
+        });
+        if (count !== 1) {
+          throw new InviteAlreadyUsedError();
+        }
 
         const tenant = await tx.tenant.create({
           data: {
@@ -92,9 +107,7 @@ export const Tenants = (prismaTenant: PrismaClient['tenant']) =>
             inviteId: invite.inviteId
           },
           data: {
-            usedById: owner.id,
-            tenantId: tenant.id,
-            usedAt: new Date()
+            tenantId: tenant.id
           }
         });
 

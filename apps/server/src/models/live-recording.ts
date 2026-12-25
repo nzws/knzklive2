@@ -3,7 +3,7 @@ import {
   LiveRecording,
   LiveRecordingStatus,
   PrismaClient
-} from '@prisma/client';
+} from '../generated/prisma/client';
 import { lives } from '.';
 import { VideoWatchingLogCache } from '../services/redis/video-watching-log-cache';
 

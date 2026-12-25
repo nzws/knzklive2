@@ -1,4 +1,4 @@
-name: Release - production/x64
+name: Release - production
 
 on:
   push:

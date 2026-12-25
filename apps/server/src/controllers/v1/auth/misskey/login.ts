@@ -1,6 +1,11 @@
 import type { JSONSchemaType } from 'ajv';
 import type { Methods } from 'api-types/api/v1/auth/misskey/login';
 import { AuthMisskey } from '../../../../services/auth-providers/misskey';
+import {
+  CODE_CHALLENGE_PATTERN,
+  STATE_PATTERN,
+  frontendUrl
+} from '../../../../utils/constants';
 import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
 
@@ -13,9 +18,17 @@ const schema: JSONSchemaType<Params> = {
     domain: {
       type: 'string',
       minLength: 1
+    },
+    state: {
+      type: 'string',
+      pattern: STATE_PATTERN
+    },
+    codeChallenge: {
+      type: 'string',
+      pattern: CODE_CHALLENGE_PATTERN
     }
   },
-  required: ['domain'],
+  required: ['domain', 'state', 'codeChallenge'],
   additionalProperties: false
 };
 
@@ -35,7 +48,10 @@ export const v1AuthMisskeyLogin: APIRoute<
   }
 
   const provider = new AuthMisskey(query.domain);
-  const url = await provider.getAuthUrl();
+  if (!(await provider.isSupported())) {
+    ctx.redirect(`${frontendUrl}/auth/callback?error=unsupported_server`);
+    return;
+  }
 
-  ctx.redirect(url);
+  ctx.redirect(provider.getAuthUrl(query.state, query.codeChallenge));
 };

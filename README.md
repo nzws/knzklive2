@@ -38,7 +38,7 @@ For create the development environment, Please see [docs/dev/create-development.
 
 - apps
   - [video](./apps/video/README.md) - KnzkLive Video Agent (KnzkVideo): A server that convert and provide recorded video.
-  - [push](./apps/push/README.md) - KnzkLive Push Agent: A server that manage video authentication and convert video.
+  - [push-serverless](./apps/push-serverless/README.md) - KnzkLive Push Agent: A server that manage video authentication and convert video.
   - [server](./apps/server/README.md) - KnzkLive Server: A server that provides API.
   - [web](./apps/web/README.md) - KnzkLive Web: A web client built with Next.js.
 - packages
@@ -50,13 +50,9 @@ WIP
 
 ## Build status
 
-[![Staging - x64](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml/badge.svg)](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml)
+[![Staging](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml/badge.svg)](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml)
 
-[![Production - x64](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml/badge.svg?branch=production)](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml)
-
-[![CircleCI](https://img.shields.io/circleci/build/github/nzws/knzklive2/main?label=Release%20-%20staging%2Farm64)](https://dl.circleci.com/status-badge/redirect/gh/nzws/knzklive2/tree/main)
-
-[![CircleCI](https://img.shields.io/circleci/build/github/nzws/knzklive2/production?label=Release%20-%20production%2Farm64)](https://dl.circleci.com/status-badge/redirect/gh/nzws/knzklive2/tree/production)
+[![Production](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml/badge.svg?branch=production)](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml)
 
 ## License
 
