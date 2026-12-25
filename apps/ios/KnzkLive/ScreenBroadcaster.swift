@@ -412,6 +412,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
                         "\(status) 直近1分: 取り込み \(captured) / 圧縮 \(video.encoded)"
                             + " / 見送り \(video.dropped) / 失敗 \(video.failed)"
                     )
+                    if let output = self.output { self.log.write("音 直近1分: \(output.takeAudioSummary())") }
                     captured = 0
                     video = .init()
                     lastReport = now

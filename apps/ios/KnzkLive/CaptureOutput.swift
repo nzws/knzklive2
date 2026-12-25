@@ -29,6 +29,8 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     private let rotator: FrameRotator
     private let deviceOrientation = OSAllocatedUnfairLock<UIDeviceOrientation>(initialState: .unknown)
     private var lastOrientationSummary = ""
+    private let appAudioProbe: AudioProbe
+    private let microphoneProbe: AudioProbe
     private let capturedFrames = OSAllocatedUnfairLock(initialState: 0)
     private var lastFrame: CVPixelBuffer?
     private var lastTime = CMTime.invalid
@@ -37,6 +39,8 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     init(onEvent: @escaping @Sendable (String) -> Void) {
         self.onEvent = onEvent
         rotator = FrameRotator(onEvent: onEvent)
+        appAudioProbe = AudioProbe(name: "アプリの音", onEvent: onEvent)
+        microphoneProbe = AudioProbe(name: "マイク", onEvent: onEvent)
         super.init()
         let timer = DispatchSource.makeTimerSource(queue: videoQueue)
         timer.schedule(deadline: .now() + .milliseconds(100), repeating: .milliseconds(100))
@@ -51,6 +55,11 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
             defer { count = 0 }
             return count
         }
+    }
+
+    /// 前回呼んでから届いた音の数と大きさ
+    func takeAudioSummary() -> String {
+        "\(appAudioProbe.takeSummary()) / \(microphoneProbe.takeSummary())"
     }
 
     /// 端末の持ち方。フレームに向きの情報がないときに、どちらへ倒れているかを補う
@@ -71,7 +80,13 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard sampleBuffer.isValid, sampleBuffer.dataReadiness == .ready else { return }
+        let isUsable = sampleBuffer.isValid && sampleBuffer.dataReadiness == .ready
+        switch type {
+        case .audio: appAudioProbe.receive(sampleBuffer, isUsable: isUsable)
+        case .microphone: microphoneProbe.receive(sampleBuffer, isUsable: isUsable)
+        default: break
+        }
+        guard isUsable else { return }
         switch type {
         case .screen: handleVideo(sampleBuffer)
         case .audio: appAudio.continuation.yield(sampleBuffer)
@@ -171,6 +186,73 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         ) else { return }
         lastTime = time
         video.continuation.yield(sample)
+    }
+}
+
+/// 音が iOS から届いているかを確かめるための記録。中身は残さず、数と大きさだけを見る。
+private final class AudioProbe: @unchecked Sendable {
+    private struct State {
+        var hasReceived = false
+        var received = 0
+        var discarded = 0
+        var peak: Float = 0
+    }
+
+    private let name: String
+    private let onEvent: @Sendable (String) -> Void
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    init(name: String, onEvent: @escaping @Sendable (String) -> Void) {
+        self.name = name
+        self.onEvent = onEvent
+    }
+
+    func receive(_ sampleBuffer: CMSampleBuffer, isUsable: Bool) {
+        let peak = isUsable ? Self.peak(of: sampleBuffer) : 0
+        let isFirst = state.withLock { state in
+            defer { state.hasReceived = true }
+            state.received += 1
+            if !isUsable { state.discarded += 1 }
+            state.peak = max(state.peak, peak)
+            return !state.hasReceived
+        }
+        guard isFirst else { return }
+        let format = sampleBuffer.formatDescription?.audioStreamBasicDescription.map {
+            "\(Int($0.mSampleRate)) Hz \($0.mChannelsPerFrame) ch \($0.mBitsPerChannel) bit 形式 \($0.mFormatFlags)"
+        }
+        onEvent("\(name): 最初の音が届きました (\(format ?? "形式不明") / 使える: \(isUsable))")
+    }
+
+    func takeSummary() -> String {
+        let taken = state.withLock { state in
+            defer { state = State(hasReceived: state.hasReceived) }
+            return state
+        }
+        let level = taken.peak > 0 ? "\(Int(20 * log10(taken.peak))) dB" : "無音"
+        return "\(name) \(taken.received) 個 (破棄 \(taken.discarded)、最大 \(level))"
+    }
+
+    private static func peak(of sampleBuffer: CMSampleBuffer) -> Float {
+        guard let format = sampleBuffer.formatDescription?.audioStreamBasicDescription else { return 0 }
+        let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0
+        var peak: Float = 0
+        try? sampleBuffer.withAudioBufferList { buffers, _ in
+            for buffer in buffers {
+                guard let data = buffer.mData else { continue }
+                let bytes = Int(buffer.mDataByteSize)
+                if isFloat, format.mBitsPerChannel == 32 {
+                    var value: Float = 0
+                    let count = bytes / MemoryLayout<Float>.size
+                    vDSP_maxmgv(data.assumingMemoryBound(to: Float.self), 1, &value, vDSP_Length(count))
+                    peak = max(peak, value)
+                } else if format.mBitsPerChannel == 16 {
+                    let count = bytes / MemoryLayout<Int16>.size
+                    let samples = UnsafeBufferPointer(start: data.assumingMemoryBound(to: Int16.self), count: count)
+                    for sample in samples { peak = max(peak, abs(Float(sample)) / 32768) }
+                }
+            }
+        }
+        return peak
     }
 }
 
