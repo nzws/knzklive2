@@ -72,14 +72,16 @@ export const postV1StreamsAction: APIRoute<
     const { sum } = await liveWatching.get(ctx.state.live.id);
     newLive = await lives.endLive(ctx.state.live, sum);
 
-    await pubsub.publish(
-      'update:hashtag',
-      JSON.stringify({
-        type: 'remove',
-        liveId: ctx.state.live.id,
-        hashtag: ctx.state.live.hashtag
-      })
-    );
+    if (ctx.state.live.hashtag) {
+      await pubsub.publish(
+        'update:hashtag',
+        JSON.stringify({
+          type: 'remove',
+          liveId: ctx.state.live.id,
+          hashtag: ctx.state.live.hashtag
+        })
+      );
+    }
 
     await liveWatching.stopLive(ctx.state.live.id);
   }

@@ -130,6 +130,7 @@ export const postV1Streams: APIRoute<
       ctx.state.user.id,
       body.title,
       body.privacy,
+      body.sensitive,
       body.isRecording,
       body.description,
       body.hashtag,

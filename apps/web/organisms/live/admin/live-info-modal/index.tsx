@@ -105,6 +105,7 @@ export const LiveInfoModal: FC<Props> = ({
           } = await client.v1.streams.post({
             body: {
               title,
+              description,
               privacy: privacy as LivePrivate['privacy'],
               hashtag: hashTag,
               sensitive,
