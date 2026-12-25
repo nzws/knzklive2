@@ -9,6 +9,7 @@ import {
 import {
   action,
   api,
+  CODE_VERIFIER,
   control,
   createLive,
   login,
@@ -403,7 +404,11 @@ describe('公開範囲', () => {
       config: { isRequiredFollowing: true }
     });
     const { body } = await api('POST', '/v1/auth/misskey/token', {
-      body: { domain: MISSKEY, session: crypto.randomUUID() }
+      body: {
+        domain: MISSKEY,
+        code: 'code-misaki',
+        codeVerifier: CODE_VERIFIER
+      }
     });
     await control('relations', {
       misaki: { following: true, followed_by: false }

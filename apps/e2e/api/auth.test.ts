@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MASTODON, MISSKEY, MOCK_URL, SERVER_URL } from '../support/config.ts';
 import {
   api,
+  CODE_VERIFIER,
   control,
   login,
   loginUrl,
@@ -204,38 +205,79 @@ describe('mastodon', () => {
 });
 
 describe('misskey', () => {
-  it('MiAuth へリダイレクトする', async () => {
+  const clientId = `${SERVER_URL}/v1/auth/misskey/client/${MISSKEY}`;
+  const redirectUri = `${SERVER_URL}/v1/auth/misskey/callback/${MISSKEY}`;
+
+  it('OAuth の認可画面へリダイレクトする', async () => {
     const res = await api('GET', loginUrl('misskey', MISSKEY));
     expect(res.status).toBe(302);
     const url = new URL(res.headers.get('location') || '');
-    expect(url.origin + url.pathname).toMatch(
-      new RegExp(`^https://${MISSKEY}/miauth/[0-9a-f-]{36}$`)
+    expect(url.origin + url.pathname).toBe(
+      `https://${MISSKEY}/oauth/authorize`
     );
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      name: 'KnzkLive2',
-      icon: 'https://knzk.live/static/surprized_knzk.png',
-      callback: `${SERVER_URL}/v1/auth/misskey/callback/${MISSKEY}?state=${STATE}`,
-      permission: 'read:following,read:account,write:notes'
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'read:following read:account write:notes',
+      state: STATE,
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256'
     });
   });
 
-  it('コールバックはフロントエンドへ session を渡す', async () => {
-    const res = await api(
-      'GET',
-      `/v1/auth/misskey/callback/${MISSKEY}?session=abc&state=${STATE}`
-    );
+  it('OAuth に対応していないサーバーではログインを始めない', async () => {
+    const res = await api('GET', loginUrl('misskey', 'old.example.com'));
     expect(res.headers.get('location')).toBe(
-      `${MOCK_URL}/auth/callback?code=abc&state=${STATE}&domain=${MISSKEY}`
+      `${MOCK_URL}/auth/callback?error=unsupported_server`
     );
   });
 
-  it('session をトークンに交換し、refresh / revoke できる', async () => {
+  it('client_id の URL でアプリの情報を返す', async () => {
+    const res = await fetch(clientId);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain(`<link rel="redirect_uri" href="${redirectUri}">`);
+    expect(html).toContain(
+      `<a class="u-url p-name" href="${clientId}">KnzkLive2</a>`
+    );
+
+    const invalid = encodeURIComponent('"><b>.example.com');
+    expect(
+      await api('GET', `/v1/auth/misskey/client/${invalid}`)
+    ).toMatchObject({ status: 404, body: { errorCode: 'not_found' } });
+  });
+
+  it('コールバックはフロントエンドへ code を渡す', async () => {
+    const path = `/v1/auth/misskey/callback/${MISSKEY}?state=${STATE}&iss=https://${MISSKEY}`;
+    const res = await api('GET', `${path}&code=abc`);
+    expect(res.headers.get('location')).toBe(
+      `${MOCK_URL}/auth/callback?code=abc&state=${STATE}&domain=${MISSKEY}`
+    );
+    const denied = await api('GET', `${path}&error=access_denied`);
+    expect(denied.headers.get('location')).toBe(
+      `${MOCK_URL}/auth/callback?error=access_denied`
+    );
+  });
+
+  it('code をトークンに交換し、refresh / revoke できる', async () => {
     const res = await api('POST', '/v1/auth/misskey/token', {
-      body: { domain: MISSKEY, session: crypto.randomUUID() }
+      body: {
+        domain: MISSKEY,
+        code: 'code-misaki',
+        codeVerifier: CODE_VERIFIER
+      }
     });
     expect(res.body).toEqual({
       misskeyToken: 'token-misaki',
       liveToken: expect.any(String)
+    });
+    expect((await recorded(`/host/${MISSKEY}/oauth/token`))[0].body).toEqual({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code: 'code-misaki',
+      code_verifier: CODE_VERIFIER
     });
     const me = await api('GET', '/v1/users/me', { token: res.body.liveToken });
     expect(me.body).toMatchObject({
@@ -257,9 +299,9 @@ describe('misskey', () => {
     ).toBe(401);
   });
 
-  it('UUID でない session は外部に問い合わせず拒否する', async () => {
+  it('code_verifier の形式が正しくなければ外部に問い合わせない', async () => {
     const res = await api('POST', '/v1/auth/misskey/token', {
-      body: { domain: MISSKEY, session: '../../evil' }
+      body: { domain: MISSKEY, code: 'code-misaki', codeVerifier: 'short' }
     });
     expect(res.status).toBe(400);
     expect(await recorded('/host/')).toEqual([]);
@@ -275,7 +317,12 @@ describe('リクエストの検証', () => {
     ['GET', `/v1/auth/mastodon/callback/${MASTODON}`],
     ['GET', `/v1/auth/mastodon/callback/${MASTODON}?code=abc`],
     ['GET', '/v1/auth/misskey/login'],
+    ['GET', `/v1/auth/misskey/login?domain=${MISSKEY}&state=${STATE}`],
     ['GET', `/v1/auth/misskey/callback/${MISSKEY}`],
+    [
+      'GET',
+      `/v1/auth/misskey/callback/${MISSKEY}?code=abc&state=${STATE}&iss=https://other.example.com`
+    ],
     ['POST', '/v1/auth/mastodon/token'],
     ['POST', '/v1/auth/mastodon/refresh'],
     ['POST', '/v1/auth/misskey/token'],

@@ -52,10 +52,6 @@ export abstract class AuthProvider {
     return new URLSearchParams(obj).toString();
   }
 
-  abstract getAuthUrl(state: string): Promise<string>;
-
-  abstract getToken(code: string): Promise<string>;
-
   abstract getUser(token: string): Promise<ExternalUser>;
 
   abstract getInternalUserIdFromAcct(

@@ -6,6 +6,7 @@ import { useLocalStorage } from 'react-use';
 import { UserPrivate } from 'api-types/common/types';
 import { NewWindow } from '../../utils/new-window';
 import { client } from '../api/client';
+import { createCodeVerifier, getCodeChallenge } from '../pkce';
 import { useAPIError } from '../hooks/api/use-api-error';
 
 export enum SignInType {
@@ -15,7 +16,12 @@ export enum SignInType {
 
 type SignInResponse = { code: string; state: string; domain: string };
 
-type PendingSignIn = { type: SignInType; domain: string; state: string };
+type PendingSignIn = {
+  type: SignInType;
+  domain: string;
+  state: string;
+  codeVerifier: string;
+};
 
 export type Returns = {
   token?: string;
@@ -80,19 +86,32 @@ export const useAuthInProvider = (): Returns => {
       }
 
       const state = crypto.randomUUID();
-      const query = { domain, state };
-      const isMastodon = type === SignInType.Mastodon;
-      const url = isMastodon
-        ? client.v1.auth.mastodon.login.$path({ query })
-        : client.v1.auth.misskey.login.$path({ query });
+      const codeVerifier = createCodeVerifier();
 
       // 新しいウィンドウに引き継がれ、応答が戻ってきたときに確認する
       sessionStorage.setItem(
         PENDING_SS,
-        JSON.stringify({ type, domain, state } satisfies PendingSignIn)
+        JSON.stringify({
+          type,
+          domain,
+          state,
+          codeVerifier
+        } satisfies PendingSignIn)
       );
       try {
-        const signInWindow = new NewWindow('sign-in-window', url);
+        // ポップアップブロックを避けるため、クリックされたらすぐに開く
+        const signInWindow = new NewWindow('sign-in-window');
+        signInWindow.navigate(
+          type === SignInType.Mastodon
+            ? client.v1.auth.mastodon.login.$path({ query: { domain, state } })
+            : client.v1.auth.misskey.login.$path({
+                query: {
+                  domain,
+                  state,
+                  codeChallenge: await getCodeChallenge(codeVerifier)
+                }
+              })
+        );
         await signInWindow.waitForClose();
       } finally {
         sessionStorage.removeItem(PENDING_SS);
@@ -141,7 +160,8 @@ export const useAuthInProvider = (): Returns => {
       } else {
         const data = await client.v1.auth.misskey.token.$post({
           body: {
-            session: code,
+            code,
+            codeVerifier: pending.codeVerifier,
             domain
           }
         });

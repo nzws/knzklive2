@@ -3,6 +3,7 @@ export type Methods = {
     query: {
       domain: string;
       state: string;
+      codeChallenge: string;
     };
 
     resBody: undefined;

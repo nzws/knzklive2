@@ -7,6 +7,7 @@
   "navbar.logout": "ログアウト",
   "auth.toast.login": "ログインしました",
   "auth.toast.logout": "ログアウトしました",
+  "auth.unsupported-server": "このサーバーではログインできません。Misskey 2023.9.0 以降のサーバーが必要です。",
   "auth.toast.invalid-domain": "無効なドメインです。ドメインは「example.com」のように、スラッシュなどは含めずに指定してください。",
   "toast.api-error.title": "エラーが発生しました",
   "api-error.unauthorized": "認証に失敗しました: 再ログインしています...",

@@ -109,6 +109,8 @@ export const redis = (...args: string[]) =>
 
 /** ログインを始めたブラウザーが発行する値の代わり */
 export const STATE = 'e2e-state-0123456789';
+export const CODE_VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+const CODE_CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
 let counter = 0;
 // 半角英数字のみ（slug にも使うため）
@@ -116,7 +118,9 @@ export const uniqueName = (prefix = 'user') =>
   `${prefix}${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 export const loginUrl = (type: 'mastodon' | 'misskey', domain: string) =>
-  `/v1/auth/${type}/login?domain=${domain}&state=${STATE}`;
+  `/v1/auth/${type}/login?domain=${domain}&state=${STATE}${
+    type === 'misskey' ? `&codeChallenge=${CODE_CHALLENGE}` : ''
+  }`;
 
 export type TestUser = { id: number; name: string; token: string };
 

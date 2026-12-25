@@ -3,6 +3,9 @@ export const GITHUB_URL = 'https://github.com/nzws/knzklive2';
 export const USERNAME_REGEX = /^[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?$/;
 // ログインを始めたブラウザーが発行する値
 export const STATE_PATTERN = '^[0-9a-zA-Z_-]{16,128}$';
+// PKCE (RFC 7636)
+export const CODE_CHALLENGE_PATTERN = '^[0-9a-zA-Z_-]{43}$';
+export const CODE_VERIFIER_PATTERN = '^[0-9a-zA-Z._~-]{43,128}$';
 
 export const REDIS_CONNECTION = {
   host: process.env.REDIS_HOST || 'localhost',
