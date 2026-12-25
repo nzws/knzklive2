@@ -55,9 +55,12 @@ struct ThumbnailButton: View {
         } else if let url {
             AsyncImage(url: url) { fitted($0) } placeholder: { ProgressView() }
         } else {
-            VStack(spacing: 8) {
-                Image(systemName: "photo.badge.plus").font(.largeTitle)
-                Text("画像を選ぶ").font(.subheadline)
+            ViewThatFits {
+                VStack(spacing: 8) {
+                    Image(systemName: "photo.badge.plus").font(.largeTitle)
+                    Text("画像を選ぶ").font(.subheadline)
+                }
+                Image(systemName: "photo.badge.plus").font(.title2)
             }
             .foregroundStyle(Theme.secondary)
         }

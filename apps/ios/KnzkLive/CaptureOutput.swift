@@ -89,8 +89,10 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         guard isUsable else { return }
         switch type {
         case .screen: handleVideo(sampleBuffer)
-        case .audio: appAudio.continuation.yield(sampleBuffer)
-        case .microphone: microphone.continuation.yield(sampleBuffer)
+        case .audio:
+            if case .dropped = appAudio.continuation.yield(sampleBuffer) { appAudioProbe.didOverflow() }
+        case .microphone:
+            if case .dropped = microphone.continuation.yield(sampleBuffer) { microphoneProbe.didOverflow() }
         @unknown default: break
         }
     }
@@ -195,8 +197,13 @@ private final class AudioProbe: @unchecked Sendable {
         var hasReceived = false
         var received = 0
         var discarded = 0
+        var overflowed = 0
         var peak: Float = 0
+        var lastArrival = CMTime.invalid
     }
+
+    /// 音がこの秒数より長く届かなかったら記録する。ふだんは約 0.02 秒ごとに届く
+    private static let longGap = 0.3
 
     private let name: String
     private let onEvent: @Sendable (String) -> Void
@@ -209,6 +216,14 @@ private final class AudioProbe: @unchecked Sendable {
 
     func receive(_ sampleBuffer: CMSampleBuffer, isUsable: Bool) {
         let peak = isUsable ? Self.peak(of: sampleBuffer) : 0
+        let now = CMClock.hostTimeClock.time
+        let gap = state.withLock { state in
+            defer { state.lastArrival = now }
+            return state.lastArrival.isValid ? (now - state.lastArrival).seconds : 0
+        }
+        if gap > Self.longGap {
+            onEvent("⚠️ \(name): \(String(format: "%.1f", gap)) 秒間、iOS から音が届きませんでした")
+        }
         let isFirst = state.withLock { state in
             defer { state.hasReceived = true }
             state.received += 1
@@ -223,13 +238,16 @@ private final class AudioProbe: @unchecked Sendable {
         onEvent("\(name): 最初の音が届きました (\(format ?? "形式不明") / 使える: \(isUsable))")
     }
 
+    /// 混ぜる処理が追いつかず、古い音を捨てた
+    func didOverflow() { state.withLock { $0.overflowed += 1 } }
+
     func takeSummary() -> String {
         let taken = state.withLock { state in
-            defer { state = State(hasReceived: state.hasReceived) }
+            defer { state = State(hasReceived: state.hasReceived, lastArrival: state.lastArrival) }
             return state
         }
         let level = taken.peak > 0 ? "\(Int(20 * log10(taken.peak))) dB" : "無音"
-        return "\(name) \(taken.received) 個 (破棄 \(taken.discarded)、最大 \(level))"
+        return "\(name) \(taken.received) 個 (破棄 \(taken.discarded)、あふれ \(taken.overflowed)、最大 \(level))"
     }
 
     private static func peak(of sampleBuffer: CMSampleBuffer) -> Float {

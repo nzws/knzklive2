@@ -56,6 +56,8 @@ struct SignInView: View {
                 .transition(Self.reveal(delay: 0.4))
             }
         }
+        // これより大きいと、小さい iPhone で下の番号とボタンが重なる
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .frame(maxWidth: 360)
         .padding(.horizontal, 32)
         .frame(maxWidth: .infinity)

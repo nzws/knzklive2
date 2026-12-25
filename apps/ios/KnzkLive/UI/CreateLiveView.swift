@@ -40,12 +40,17 @@ struct CreateLiveView: View {
 
                     VStack(spacing: 0) {
                         row {
-                            LabeledContent("公開範囲") {
-                                Picker("公開範囲", selection: $privacy) {
-                                    Text("だれでも").tag(LivePrivacy.everyone)
-                                    Text("ログインした人").tag(LivePrivacy.signedIn)
+                            // 横に収まらない文字の大きさでは、縦に並べる
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    Text("公開範囲").fixedSize()
+                                    Spacer()
+                                    privacyPicker.fixedSize()
                                 }
-                                .fixedSize()
+                                VStack(alignment: .leading) {
+                                    Text("公開範囲")
+                                    privacyPicker
+                                }
                             }
                         }
                         if privacy == .signedIn {
@@ -110,6 +115,14 @@ struct CreateLiveView: View {
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert($errorMessage)
         .sensoryFeedback(.error, trigger: isTitleMissing) { _, isMissing in isMissing }
+    }
+
+    private var privacyPicker: some View {
+        Picker("公開範囲", selection: $privacy) {
+            Text("だれでも").tag(LivePrivacy.everyone)
+            Text("ログインした人").tag(LivePrivacy.signedIn)
+        }
+        .labelsHidden()
     }
 
     private var titleField: some View {

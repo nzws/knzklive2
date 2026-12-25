@@ -256,7 +256,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             sampleRate: 48_000,
             channels: 2,
             mainTrack: isMicrophoneEnabled ? 1 : 0,
-            tracks: [0: .default, 1: .init(isMuted: isMicrophoneMuted)]
+            // 声とアプリの音が同時に大きくなっても割れにくいように、少し下げて足す
+            tracks: [0: .init(volume: 0.8), 1: .init(volume: 0.8, isMuted: isMicrophoneMuted)]
         )
     }
 
