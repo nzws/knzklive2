@@ -21,6 +21,14 @@ export const lives = new Map<
   }
 >();
 
+/** 配信ごとの、進行中の後片付け */
+const closing = new Map<number, Promise<unknown>>();
+
+/** 前の接続の後片付けがすべて終わるまで待つ */
+export const waitForClosing = async (liveId: number) => {
+  await closing.get(liveId);
+};
+
 export const isServerIdling = () => {
   console.log('sessions', sessions.size, 'lives', lives.size);
   return sessions.size === 0 && lives.size === 0;
@@ -39,8 +47,9 @@ export const rejectSession = async (liveId: number) => {
     clearInterval(session.heartbeatInterval);
   }
 
-  await Promise.all([
+  const current = Promise.all([
     // 出力先は次の配信でも使うので、消し終わるまで待つ
+    closing.get(liveId),
     session.encoder
       .cleanup()
       .catch(e => console.warn('cleanup error', liveId, describeError(e))),
@@ -48,6 +57,11 @@ export const rejectSession = async (liveId: number) => {
       console.warn('kickoff client failed', e)
     )
   ]);
+  closing.set(liveId, current);
+  await current;
+  if (closing.get(liveId) === current) {
+    closing.delete(liveId);
+  }
 
   return session;
 };

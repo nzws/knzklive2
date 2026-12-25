@@ -18,6 +18,8 @@ export class Encoder {
   private rtmp: string;
   private dir: string;
   private isClosed = false;
+  /** 出力先を準備している処理 */
+  private preparing = new Set<Promise<string>>();
   private streams: {
     type: string;
     stream: Ffmpeg;
@@ -35,6 +37,7 @@ export class Encoder {
 
   async cleanup(removeDir = true) {
     this.isClosed = true;
+    await Promise.allSettled(this.preparing);
     await Promise.all(this.streams.map(s => s.onRequestClose()));
 
     if (removeDir) {
@@ -47,6 +50,16 @@ export class Encoder {
   }
 
   private async cleanupDirectory(name: string) {
+    const task = this.prepareDirectory(name);
+    this.preparing.add(task);
+    try {
+      return await task;
+    } finally {
+      this.preparing.delete(task);
+    }
+  }
+
+  private async prepareDirectory(name: string) {
     const path = `${this.dir}/${name}`;
 
     try {

@@ -1,4 +1,9 @@
-import { lives, rejectSession, sessions } from '../utils/sessions';
+import {
+  lives,
+  rejectSession,
+  sessions,
+  waitForClosing
+} from '../utils/sessions';
 import { Encoder } from './encoder';
 import { generateToken } from '../utils/token';
 import { client, serverToken } from '../utils/api';
@@ -22,7 +27,9 @@ export class Action {
     clientId: string,
     streamId: string
   ) {
-    const rejected = sessions.has(liveId) ? rejectSession(liveId) : undefined;
+    if (sessions.has(liveId)) {
+      void rejectSession(liveId);
+    }
 
     const internalToken = generateToken();
     const encoder = new Encoder(liveId, watchToken, internalToken);
@@ -56,7 +63,7 @@ export class Action {
     // 同時に始まった配信どうしで上書きしないよう、待つ前に登録する
     const session = { clientId, encoder, internalToken, heartbeatInterval };
     sessions.set(liveId, session);
-    await rejected;
+    await waitForClosing(liveId);
     if (sessions.get(liveId) !== session) {
       return false;
     }

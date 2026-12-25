@@ -19,7 +19,9 @@ const dsn = process.env.SENTRY_DSN;
 if (dsn) {
   Sentry.init({
     dsn,
-    integrations: [
+    integrations: defaults => [
+      // 上の unhandledRejection で処理する
+      ...defaults.filter(({ name }) => name !== 'OnUnhandledRejection'),
       Sentry.captureConsoleIntegration({
         levels: ['error', 'warn']
       })

@@ -20,7 +20,8 @@ const IDLE_TIMEOUT = 60 * 1000;
 
 export class Streaming {
   /** ブラウザーから配信中の接続 */
-  private pushing = new Map<number, WebSocket>();
+  private pushing = new Map<number, { socket: WebSocket; order: number }>();
+  private lastOrder = 0;
 
   constructor(server: Server) {
     const ws = new WebSocketServer({
@@ -94,6 +95,7 @@ export class Streaming {
     watchToken: string,
     token: string
   ) {
+    const order = ++this.lastOrder;
     if (!(await checkToken(liveId, watchToken, token))) {
       return this.closeConnection(socket, 'invalid_token');
     }
@@ -103,8 +105,12 @@ export class Streaming {
     }
 
     // つなぎ直した場合は、前の接続を閉じて置き換える
-    this.pushing.get(liveId)?.close();
-    this.pushing.set(liveId, socket);
+    const current = this.pushing.get(liveId);
+    if (current && current.order > order) {
+      return this.closeConnection(socket);
+    }
+    current?.socket.close();
+    this.pushing.set(liveId, { socket, order });
 
     const encoder = new Encoder(liveId, watchToken, token);
     const stream = new Readable({
@@ -128,7 +134,7 @@ export class Streaming {
     socket.on('close', () => {
       console.log('websocket closed', liveId);
       clearTimeout(idle);
-      if (this.pushing.get(liveId) === socket) {
+      if (this.pushing.get(liveId)?.socket === socket) {
         this.pushing.delete(liveId);
       }
       stream.destroy();

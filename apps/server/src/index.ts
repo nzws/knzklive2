@@ -11,7 +11,9 @@ const dsn = process.env.SENTRY_DSN;
 if (dsn) {
   Sentry.init({
     dsn,
-    integrations: [
+    integrations: defaults => [
+      // コマンドの引数や Webhook の URL は送らない
+      ...defaults.filter(({ name }) => !['Redis', 'NodeFetch'].includes(name)),
       Sentry.captureConsoleIntegration({
         levels: ['error', 'warn']
       })

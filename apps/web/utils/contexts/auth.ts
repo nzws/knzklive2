@@ -256,6 +256,13 @@ export const useAuthInProvider = (): Returns => {
           throw new Error('failed to get');
         }
 
+        // 待つ間にログアウトしたか、別のアカウントでログインし直した
+        if (localStorage.getItem(MASTODON_LS) !== mastodonToken) {
+          setRequiredRefresh(false);
+          handleForceUpdateToken();
+          return;
+        }
+
         setToken(data.liveToken);
         setRequiredRefresh(false);
         handleForceUpdateToken();
@@ -274,6 +281,13 @@ export const useAuthInProvider = (): Returns => {
         });
         if (!data) {
           throw new Error('failed to get');
+        }
+
+        // 待つ間にログアウトしたか、別のアカウントでログインし直した
+        if (localStorage.getItem(MISSKEY_LS) !== misskeyToken) {
+          setRequiredRefresh(false);
+          handleForceUpdateToken();
+          return;
         }
 
         setToken(data.liveToken);

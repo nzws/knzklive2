@@ -1,6 +1,7 @@
 import ffmpegStatic from 'ffmpeg-static';
 import { mkdir, rm } from 'fs/promises';
 import { Ffmpeg } from './ffmpeg';
+import { describeError } from '../utils/redact';
 
 if (!ffmpegStatic) {
   throw new Error('ffmpeg-static path not found');
@@ -82,8 +83,10 @@ export class Encoder {
       stream.on('error', err => {
         console.warn('Error HQ', this.liveId, err);
         this.streams = this.streams.filter(s => s.stream !== stream);
-        void this.cleanupDirectory('hq');
-        reject(err);
+        // 次の生成でも同じ場所を使うので、片付けが終わってから失敗を伝える
+        void this.cleanupDirectory('hq')
+          .catch(e => console.warn(describeError(e)))
+          .then(() => reject(err));
       });
 
       stream.on('end', () => {

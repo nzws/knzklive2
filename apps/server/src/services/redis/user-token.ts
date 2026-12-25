@@ -28,6 +28,8 @@ export class UserToken {
   }
 
   private getKey(token: string) {
-    return `userToken:${token}`;
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+
+    return `userToken:${hash}`;
   }
 }

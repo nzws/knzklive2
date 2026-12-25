@@ -13,12 +13,17 @@ export const usePushViaBrowser = (liveId?: number) => {
   const [audioStream, setAudioStream] = useState<MediaStream>();
   const [websocketError, setWebsocketError] = useState<unknown>();
   const requestConnectingRef = useRef(false);
+  // 接続や切断のたびに増やし、古い処理の結果を無視する
+  const generationRef = useRef(0);
   useAPIError(websocketError);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
 
   const disconnect = useCallback(() => {
+    generationRef.current++;
     requestConnectingRef.current = false;
+    setIsConnectingWs(false);
+    setIsConnectedWs(false);
     try {
       if (webSocketRef.current) {
         webSocketRef.current.close();
@@ -31,6 +36,8 @@ export const usePushViaBrowser = (liveId?: number) => {
       clearTimeout(timeoutRef.current);
     }
   }, []);
+
+  useEffect(() => disconnect, [disconnect]);
 
   const getPushUrl = useCallback(async () => {
     if (!liveId || !token) {
@@ -51,9 +58,14 @@ export const usePushViaBrowser = (liveId?: number) => {
     if (!liveId) {
       return;
     }
+    const generation = generationRef.current;
+    const isCurrent = () => generationRef.current === generation;
 
     try {
       const url = await getPushUrl();
+      if (!isCurrent()) {
+        return;
+      }
       const ws = new WebSocket(url);
       webSocketRef.current = ws;
       requestConnectingRef.current = true;
@@ -61,11 +73,14 @@ export const usePushViaBrowser = (liveId?: number) => {
 
       ws.onopen = () => {
         console.log('open');
+        if (!isCurrent()) {
+          return;
+        }
         setIsConnectingWs(false);
       };
 
       ws.onmessage = e => {
-        if (!e.data) {
+        if (!e.data || !isCurrent()) {
           return;
         }
 
@@ -86,6 +101,9 @@ export const usePushViaBrowser = (liveId?: number) => {
 
       ws.onclose = () => {
         console.log('close');
+        if (!isCurrent()) {
+          return;
+        }
         setIsConnectingWs(false);
         setIsConnectedWs(false);
         webSocketRef.current = undefined;
@@ -95,7 +113,9 @@ export const usePushViaBrowser = (liveId?: number) => {
       };
     } catch (e) {
       console.warn(e);
-      setError(e);
+      if (isCurrent()) {
+        setError(e);
+      }
     }
   }, [liveId, disconnect, getPushUrl]);
 
@@ -117,6 +137,7 @@ export const usePushViaBrowser = (liveId?: number) => {
 
     let recorder: MediaRecorder | undefined;
     let audioStream: MediaStream;
+    let isDisposed = false;
 
     void (async () => {
       try {
@@ -127,6 +148,11 @@ export const usePushViaBrowser = (liveId?: number) => {
             autoGainControl: false
           }
         });
+        // 許可を待つ間に切断された
+        if (isDisposed) {
+          media.getTracks().forEach(track => track.stop());
+          return;
+        }
 
         audioStream = new MediaStream();
         const audioTracks = media.getAudioTracks();
@@ -150,12 +176,16 @@ export const usePushViaBrowser = (liveId?: number) => {
         recorder.start(1000 / 30);
       } catch (e) {
         console.error(e);
+        if (isDisposed) {
+          return;
+        }
         setError(e);
         setIsVoiceMuted(true);
       }
     })();
 
     return () => {
+      isDisposed = true;
       try {
         audioStream?.getTracks().forEach(track => track.stop());
         setAudioStream(undefined);

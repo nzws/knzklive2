@@ -22,7 +22,11 @@ const dsn = process.env.SENTRY_DSN;
 if (dsn) {
   Sentry.init({
     dsn,
-    integrations: [
+    integrations: defaults => [
+      // 上の unhandledRejection で処理する
+      ...defaults.filter(
+        ({ name }) => !['OnUnhandledRejection', 'NodeFetch'].includes(name)
+      ),
       // SRS への接続先には視聴用のトークンが含まれる
       Sentry.nativeNodeFetchIntegration({
         ignoreOutgoingRequests: url => url.startsWith('http://localhost')
