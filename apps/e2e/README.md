@@ -11,7 +11,7 @@ Mastodon / Misskey、S3、SRS、GitHub などの外部サービスはローカ�
 
 ## 準備
 
-- PostgreSQL と Redis、openssl が必要です。既定の接続先は `support/config.ts` にあり、環境変数で変更できます。
+- PostgreSQL と Redis、openssl、redis-cli が必要です。既定の接続先は `support/config.ts` にあり、環境変数で変更できます。
 - **接続先のデータベース `knzklive_e2e` と Redis の DB 9 は、実行のたびに空にされます。**
 
 ```bash

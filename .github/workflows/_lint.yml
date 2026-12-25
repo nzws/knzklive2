@@ -48,6 +48,8 @@ jobs:
       - run: yarn turbo:lint
       - run: yarn turbo:test
 
+      # E2E テストが redis-cli を使う
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-tools
       - run: yarn workspace e2e test:api
       - run: yarn workspace e2e playwright install --with-deps chromium
       - run: yarn workspace e2e test:browser
