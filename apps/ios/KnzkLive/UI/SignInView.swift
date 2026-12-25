@@ -17,11 +17,11 @@ struct SignInView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
-            Logo()
+            Logo().frame(height: 176)
             Text("KnzkLive: Streamers")
                 .font(.headline)
                 .foregroundStyle(Color(hex: 0x5A6880))
-                .padding(.top, 8)
+                .padding(.top, 28)
             VStack(spacing: 12) {
                 ForEach(Provider.allCases) { button($0) }
             }

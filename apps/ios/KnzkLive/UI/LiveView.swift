@@ -185,29 +185,31 @@ private struct MuteButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button { session.isMuted.toggle() } label: {
-            Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
-                .font(.system(size: 30, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(isMuted ? .white : Theme.backgroundDeep)
-                .frame(width: 84, height: 84)
-                .background(isMuted ? Theme.live : Theme.accent, in: .circle)
-                .background { if !isMuted, session.source == .microphone { ring } }
-        }
-        .disabled(!session.hasMicrophone)
-        .buttonStyle(PressableStyle())
-        .sensoryFeedback(.impact, trigger: session.isMuted)
-        .accessibilityLabel(isMuted ? "ミュートを解除" : "ミュート")
-        .overlay(alignment: .bottom) {
-            if isMuted {
-                Text(session.hasMicrophone ? "ミュート中" : "マイクはオフ")
-                    .font(.caption.bold())
-                    .foregroundStyle(Theme.live)
-                    .fixedSize()
-                    .offset(y: 20)
+        VStack(spacing: 6) {
+            Button { session.isMuted.toggle() } label: {
+                Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
+                    .font(.system(size: 30, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .foregroundStyle(isMuted ? .white : Theme.backgroundDeep)
+                    .frame(width: 84, height: 84)
+                    .background(isMuted ? Theme.live : Theme.accent, in: .circle)
+                    .background { if !isMuted, session.source == .microphone { ring } }
             }
+            .buttonStyle(PressableStyle())
+            .disabled(!session.hasMicrophone)
+            .accessibilityLabel(isMuted ? "ミュートを解除" : "ミュート")
+            Text(caption)
+                .font(.caption2.bold())
+                .foregroundStyle(isMuted ? Theme.live : Theme.secondary)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
         }
-        .padding(.bottom, 12)
+        .sensoryFeedback(.impact, trigger: session.isMuted)
+    }
+
+    private var caption: String {
+        guard session.hasMicrophone else { return "マイクはオフ" }
+        return session.isMuted ? "ミュート中" : "マイク"
     }
 
     private var isMuted: Bool { session.isMuted || !session.hasMicrophone }

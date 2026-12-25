@@ -78,6 +78,7 @@ struct ThumbnailButton: View {
                 .foregroundStyle(.white)
                 .padding(10)
                 .background(.black.opacity(0.55), in: .circle)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(10)
         }
     }

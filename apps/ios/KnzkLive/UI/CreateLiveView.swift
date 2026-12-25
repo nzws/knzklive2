@@ -24,7 +24,7 @@ struct CreateLiveView: View {
 
     private static let defaultAnnouncement = "KnzkLive で配信中！ {url} {hashtag}"
     private static let maximumTitleLength = 100
-    private static let titleID = "title"
+    private static let formID = "form"
 
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -32,7 +32,7 @@ struct CreateLiveView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    titleField.id(Self.titleID)
+                    titleField
 
                     section("サムネイル画像") {
                         ThumbnailButton(image: thumbnail, url: nil) { thumbnail = $0 }
@@ -45,6 +45,7 @@ struct CreateLiveView: View {
                                     Text("だれでも").tag(LivePrivacy.everyone)
                                     Text("ログインした人").tag(LivePrivacy.signedIn)
                                 }
+                                .fixedSize()
                             }
                         }
                         if privacy == .signedIn {
@@ -81,6 +82,7 @@ struct CreateLiveView: View {
                     .foregroundStyle(.white)
                 }
                 .padding(20)
+                .id(Self.formID)
                 .animation(Theme.spring, value: privacy)
                 .animation(Theme.spring, value: announces)
             }
@@ -91,7 +93,7 @@ struct CreateLiveView: View {
                     guard trimmedTitle.isEmpty else { return create() }
                     withAnimation(Theme.spring) {
                         isTitleMissing = true
-                        scroll.scrollTo(Self.titleID, anchor: .top)
+                        scroll.scrollTo(Self.formID, anchor: .top)
                     }
                     isTitleFocused = true
                 } label: {

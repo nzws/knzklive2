@@ -228,11 +228,11 @@ final class MicBroadcaster {
             }
         } catch {
             await mixer.removeOutput(rtmp)
-            try? await session.close()
+            await closeWithoutWaiting(session)
             throw error
         }
         await mixer.removeOutput(rtmp)
-        try? await session.close()
+        await closeWithoutWaiting(session)
     }
 
     // MARK: 記録

@@ -393,11 +393,11 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             await sending.value
         } catch {
             await mixer.removeOutput(rtmp)
-            try? await session.close()
+            await closeWithoutWaiting(session)
             throw error
         }
         await mixer.removeOutput(rtmp)
-        try? await session.close()
+        await closeWithoutWaiting(session)
     }
 
     /// 圧縮は VideoEncoder が行う。ここの値は配信サーバーへ伝える情報にだけ使われる。

@@ -104,6 +104,7 @@ private struct CommentRow: View {
                     Text(user?.name.prefix(1) ?? "").font(.caption.bold()).foregroundStyle(Theme.secondary)
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: 32, height: 32)
             .clipShape(.circle)
             .accessibilityHidden(true)
@@ -153,7 +154,10 @@ struct CommentField: View {
                 .onChange(of: text) { text = String(text.prefix(Self.maximumLength)) }
                 .padding(.leading, session.live.hashtag == nil ? 16 : 0)
             Button(action: send) {
-                Image(systemName: "arrow.up.circle.fill").font(.title).frame(width: 44, height: 44)
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.title)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 44, height: 44)
             }
             .disabled(trimmed.isEmpty || isSending)
             .accessibilityLabel("送信")
