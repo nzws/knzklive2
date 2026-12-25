@@ -8,8 +8,8 @@ export const usePushViaBrowser = (liveId?: number) => {
   const [isConnectingWs, setIsConnectingWs] = useState(false);
   const [isConnectedWs, setIsConnectedWs] = useState(false);
   const [isVoiceMuted, setIsVoiceMuted] = useState(false);
-  const webSocketRef = useRef<WebSocket>();
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const webSocketRef = useRef<WebSocket | undefined>(undefined);
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const [audioStream, setAudioStream] = useState<MediaStream>();
   const [websocketError, setWebsocketError] = useState<unknown>();
   const requestConnectingRef = useRef(false);

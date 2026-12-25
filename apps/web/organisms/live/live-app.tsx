@@ -145,6 +145,7 @@ export const LiveApp: FC<Props> = ({ live, streamer }) => {
               {isStreamer && !live.endedAt && (
                 <Admin
                   liveId={live.id}
+                  liveFallback={live}
                   tenantSlug={live.tenant.slug}
                   idInTenant={live.idInTenant}
                 />

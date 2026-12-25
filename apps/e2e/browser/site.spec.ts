@@ -184,5 +184,5 @@ test('OGP などの外部クローラーが読む HTML に配信名が含まれ�
   const html = await (
     await request.get(WEB_URL + liveUrl(streamer, live))
   ).text();
-  expect(html).toContain('<title>クローラー向け - ');
+  expect(html).toMatch(/<title[^>]*>クローラー向け - /);
 });

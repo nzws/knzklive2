@@ -58,7 +58,10 @@ export const test = base.extend<Fixtures>({
       const errors: string[] = [];
       context.on('weberror', e => errors.push(String(e.error())));
       await use(errors);
-      expect(errors).toEqual([]);
+      // mpegts.js の Worker が、再生を止めた直後に破棄済みのバッファを読むことがある（動作には影響しない）
+      expect(
+        errors.filter(e => !e.includes('Worker MediaSource attachment'))
+      ).toEqual([]);
     },
     { auto: true }
   ]

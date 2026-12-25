@@ -6,7 +6,7 @@ import { getAPIError, useAPIError } from './use-api-error';
 
 export const useStreamUrl = (liveId?: number) => {
   const { token } = useAuth();
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const [url, setUrl] = useState<LiveUrls | undefined>();
   const [error, setError] = useState<unknown>();
   useAPIError(error);

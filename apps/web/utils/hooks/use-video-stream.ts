@@ -37,11 +37,11 @@ const isLivePlayType = (type: string): type is LivePlayType =>
 
 export const useVideoStream = <T extends 'live' | 'video'>(
   entityType: T,
-  videoTagRef: RefObject<HTMLVideoElement>,
+  videoTagRef: RefObject<HTMLVideoElement | null>,
   url?: UrlType<T>
 ) => {
-  const mpegtsPlayerRef = useRef<Mpegts.Player>();
-  const hlsPlayerRef = useRef<Hls>();
+  const mpegtsPlayerRef = useRef<Mpegts.Player | undefined>(undefined);
+  const hlsPlayerRef = useRef<Hls | undefined>(undefined);
   const [playType, setPlayType] = useLocalStorage<PlayType<T>>(
     `knzklive-${entityType}-play-type`
   );
@@ -80,7 +80,6 @@ export const useVideoStream = <T extends 'live' | 'video'>(
           autoCleanupSourceBuffer: true,
           liveBufferLatencyChasing: true,
           liveBufferLatencyMinRemain: 0.2,
-          // @ts-expect-error: type error
           enableWorkerForMSE: true,
           liveBufferLatencyChasingOnPaused: true,
           liveSync: true
@@ -92,7 +91,6 @@ export const useVideoStream = <T extends 'live' | 'video'>(
             ...flvConfig,
             enableStashBuffer: false,
             liveBufferLatencyMaxLatency: 3,
-            // @ts-expect-error: type error
             liveSyncTargetLatency: 0.5
           };
         }

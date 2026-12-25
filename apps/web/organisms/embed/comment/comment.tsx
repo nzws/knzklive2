@@ -1,4 +1,5 @@
-import { Flex, keyframes, Skeleton, Text, VStack } from '@chakra-ui/react';
+import { Flex, Skeleton, Text, VStack } from '@chakra-ui/react';
+import { keyframes } from '@emotion/react';
 import { FC } from 'react';
 import { CommentPublic } from 'api-types/common/types';
 import { useUser } from '~/utils/hooks/api/use-user';

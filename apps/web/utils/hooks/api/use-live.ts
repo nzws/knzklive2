@@ -21,7 +21,7 @@ export const useLive = (liveId?: number, fallbackData?: LivePublic) => {
   useAPIError(error);
 
   useEffect(() => {
-    setIsLiveEnded(!!data?.endedAt ?? false);
+    setIsLiveEnded(!!data?.endedAt);
   }, [data?.endedAt]);
 
   return [data, mutate] as const;

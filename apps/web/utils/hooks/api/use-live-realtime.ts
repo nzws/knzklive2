@@ -65,8 +65,8 @@ export const commentReducer = (
 export const useLiveRealtime = (liveId?: number, viewerToken?: string) => {
   const { token } = useAuth();
   const tokenRef = useRef(token);
-  const socketRef = useRef<WebSocket>();
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const socketRef = useRef<WebSocket | undefined>(undefined);
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const lastCommentIdRef = useRef<number>(0);
   const needConnectingRef = useRef(true);
   const [comments, setComment] = useReducer(commentReducer, []);

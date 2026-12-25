@@ -30,7 +30,7 @@ export const VideoPlayer: FC<Props> = ({
   const { headers } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const eventLastSentRef = useRef<'playing' | 'paused' | 'ended' | undefined>();
+  const eventLastSentRef = useRef<'playing' | 'paused' | 'ended' | undefined>(undefined);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
   const { show, events } = usePlayerTouch();

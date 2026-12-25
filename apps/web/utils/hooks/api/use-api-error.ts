@@ -25,7 +25,7 @@ export const getAPIError = async (
 
 export const useAPIError = (error?: unknown): [APIError | undefined] => {
   const intl = useIntl();
-  const lastMessageRef = useRef<string>();
+  const lastMessageRef = useRef<string | undefined>(undefined);
   const toast = useToast();
   const [apiError, setApiError] = useState<APIError>();
 

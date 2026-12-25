@@ -3,7 +3,7 @@ import Head from 'next/head';
 import { ChakraProvider } from '@chakra-ui/react';
 import { useMemo } from 'react';
 import { IntlProvider } from 'react-intl';
-import NextNProgress from 'nextjs-progressbar';
+import { ProgressProvider } from '@bprogress/next/pages';
 import { APIProvider } from '../organisms/providers/api';
 import {
   Props as LocaleProps,
@@ -17,7 +17,7 @@ type InitialPageProps = {
   pathProps?: LocalePathProps;
 };
 
-const App = ({ Component, pageProps }: AppProps): JSX.Element => {
+const App = ({ Component, pageProps }: AppProps) => {
   const { props, pathProps } = pageProps as InitialPageProps;
   const theme = useMemo(() => generateTheme(), []);
 
@@ -28,16 +28,17 @@ const App = ({ Component, pageProps }: AppProps): JSX.Element => {
     >
       <ChakraProvider theme={theme}>
         <APIProvider>
-          <NextNProgress
+          <ProgressProvider
             options={{ showSpinner: false }}
             color="#fff"
-            height={3}
-          />
-          <Head>
-            <title>KnzkLive</title>
-          </Head>
+            height="3px"
+          >
+            <Head>
+              <title>KnzkLive</title>
+            </Head>
 
-          <Component {...pageProps} />
+            <Component {...pageProps} />
+          </ProgressProvider>
         </APIProvider>
       </ChakraProvider>
     </IntlProvider>

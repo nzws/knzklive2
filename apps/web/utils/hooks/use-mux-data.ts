@@ -9,7 +9,7 @@ const muxEnv = process.env.NEXT_PUBLIC_MUX_DATA_ENV;
 let muxInterface: typeof Mux | undefined;
 
 export function useMuxData(
-  element: React.RefObject<HTMLMediaElement>,
+  element: React.RefObject<HTMLMediaElement | null>,
   liveId: number | undefined,
   liveTitle: string | undefined,
   userId: number | undefined,

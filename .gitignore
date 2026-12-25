@@ -162,3 +162,6 @@ apps/e2e/playwright-report
 
 # Prisma
 apps/server/src/generated
+
+# Next.js
+next-env.d.ts

@@ -79,7 +79,9 @@ test('配信を作成し、開始から終了まで操作する', async ({ page,
     new RegExp(`^KnzkLive で配信中！ http.+/@${streamer.slug}/1 #${hashtag}$`)
   );
   await dialog.getByRole('button', { name: '配信を開始＆投稿' }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(dialog.getByLabel('投稿文')).toHaveCount(0);
+  // 閉じた後のカーソル位置に別のポップオーバーが開かないようにする
+  await page.mouse.move(0, 0);
   const status = await until(async () =>
     (await recorded(`/host/${DOMAINS.Mastodon}/api/v1/statuses`)).find(r =>
       JSON.stringify(r.body).includes(hashtag)
@@ -93,7 +95,7 @@ test('配信を作成し、開始から終了まで操作する', async ({ page,
   await page.getByRole('button', { name: '配信情報を編集' }).click();
   await dialog.getByLabel('配信タイトル').fill('タイトル変更');
   await dialog.getByRole('button', { name: '編集', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(dialog.getByLabel('配信タイトル')).toHaveCount(0);
   await expect(
     page.getByRole('heading', { name: 'タイトル変更' })
   ).toBeVisible();

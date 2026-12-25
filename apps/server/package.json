@@ -19,6 +19,7 @@
     "@aws-sdk/s3-request-presigner": "3.1197.0",
     "@bull-board/api": "9.15.1",
     "@bull-board/koa": "9.15.1",
+    "@bull-board/ui": "9.15.1",
     "@koa/bodyparser": "6.1.0",
     "@koa/cors": "5.0.0",
     "@koa/multer": "4.0.0",

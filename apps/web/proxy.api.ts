@@ -24,7 +24,7 @@ const getLocale = (req: NextRequest) => {
   return lang.toLowerCase().split('-')[0] || defaultLocale;
 };
 
-export const middleware = (req: NextRequest) => {
+export const proxy = (req: NextRequest) => {
   if (
     req.nextUrl.pathname.startsWith('/_next') ||
     req.nextUrl.pathname.startsWith('/api/') ||
