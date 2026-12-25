@@ -1,4 +1,4 @@
-import { Image, Live, Tenant, User } from '@prisma/client';
+import { Image, Live, Tenant, User } from '../generated/prisma/client';
 import { APIError } from 'api-types/common/types';
 import type { DefaultContext, DefaultState, Middleware } from 'koa';
 

@@ -1,4 +1,4 @@
-import type { Invite, PrismaClient, User } from '@prisma/client';
+import type { Invite, PrismaClient, User } from '../generated/prisma/client';
 import crypto from 'crypto';
 import { InvitePublic } from 'api-types/common/types';
 import { invites, tenants } from '.';

@@ -1,4 +1,4 @@
-import type { PrismaClient, Tenant, User } from '@prisma/client';
+import type { PrismaClient, Tenant, User } from '../generated/prisma/client';
 import { TenantConfig, TenantPublic } from 'api-types/common/types';
 import { tenants } from '.';
 import { prisma } from './_client';

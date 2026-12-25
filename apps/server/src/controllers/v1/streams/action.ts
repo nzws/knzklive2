@@ -7,7 +7,7 @@ import { APIRoute, LiveState, UserState } from '../../../utils/types';
 import { validateWithType } from '../../../utils/validate';
 import { getLiveUpdateKey } from '../../../services/redis/pubsub/keys';
 import { LiveUpdateUpdate } from 'api-types/streaming/live-update';
-import { Image, Live, Tenant } from '@prisma/client';
+import { Image, Live, Tenant } from '../../../generated/prisma/client';
 
 type Request = Methods['post']['reqBody'];
 type Response = Methods['post']['resBody'];

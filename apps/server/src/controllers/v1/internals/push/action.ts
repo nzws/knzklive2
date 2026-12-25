@@ -1,4 +1,9 @@
-import { Image, Live, LiveRecordingStatus, Tenant } from '@prisma/client';
+import {
+  Image,
+  Live,
+  LiveRecordingStatus,
+  Tenant
+} from '../../../../generated/prisma/client';
 import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/api/v1/internals/push/action';
 import { LiveUpdateUpdate } from 'api-types/streaming/live-update';

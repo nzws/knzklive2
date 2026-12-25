@@ -1,3 +1,4 @@
+import './env';
 import * as Sentry from '@sentry/node';
 
 const dsn = process.env.SENTRY_DSN;
@@ -10,7 +11,17 @@ if (dsn) {
         levels: ['error', 'warn']
       })
     ],
-    tracesSampleRate: 1.0
+    tracesSampleRate: 1.0,
+    // v11 からは既定で本文や Cookie まで送られるので、トークンなどが混ざるものは送らない
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false
+    }
   });
 }
 

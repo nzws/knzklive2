@@ -46,10 +46,31 @@ worker.on('error', err => {
   console.error('worker error', err);
 });
 
+// BullMQ 5 以前の繰り返しジョブは「名前:id:endDate:tz:pattern」というキーで Redis に残っていて、
+// BullMQ 6 はこれを見つけるとエラーにするので、残っていれば予約済みのジョブごと消す
+const removeLegacyRepeatableJobs = async () => {
+  const isLegacy = (key?: string) => !!key?.includes(':');
+
+  const repeatKey = cronQueue.toKey('repeat');
+  const keys = await queueRedis.zrange(repeatKey, 0, -1);
+  const legacyKeys = keys.filter(isLegacy);
+  if (legacyKeys.length === 0) {
+    return;
+  }
+
+  await queueRedis.zrem(repeatKey, ...legacyKeys);
+
+  const jobs = await cronQueue.getDelayed();
+  await Promise.all(
+    jobs.filter(job => isLegacy(job.repeatJobKey)).map(job => job.remove())
+  );
+};
+
 export const initializeCronQueue = async () => {
-  await cronQueue.add('daily_video_watching_log', undefined, {
-    repeat: {
-      pattern: '10 0 * * *'
-    }
-  });
+  await removeLegacyRepeatableJobs();
+  await cronQueue.upsertJobScheduler(
+    'daily_video_watching_log',
+    { pattern: '10 0 * * *' },
+    { name: 'daily_video_watching_log' }
+  );
 };

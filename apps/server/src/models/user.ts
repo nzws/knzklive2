@@ -1,4 +1,4 @@
-import type { PrismaClient, User } from '@prisma/client';
+import type { PrismaClient, User } from '../generated/prisma/client';
 import { UserConfig, UserPrivate, UserPublic } from 'api-types/common/types';
 import isValidDomain from 'is-valid-domain';
 import { users } from '.';

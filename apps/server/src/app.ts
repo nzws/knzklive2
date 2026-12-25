@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/node';
 import Koa from 'koa';
-import bodyParser from 'koa-bodyparser';
+import { bodyParser } from '@koa/bodyparser';
 import logger from 'koa-logger';
 import cors from '@koa/cors';
 import { router } from './router';

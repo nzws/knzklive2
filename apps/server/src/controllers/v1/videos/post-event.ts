@@ -3,7 +3,7 @@ import { Methods } from 'api-types/api/v1/videos/_liveId@number/event';
 import { liveRecordings } from '../../../models';
 import { APIRoute, LiveState, UserState } from '../../../utils/types';
 import { validateWithType } from '../../../utils/validate';
-import { LiveRecordingStatus } from '@prisma/client';
+import { LiveRecordingStatus } from '../../../generated/prisma/client';
 import { VideoWatchingLogCache } from '../../../services/redis/video-watching-log-cache';
 import { getIP } from '../../../utils/ip';
 

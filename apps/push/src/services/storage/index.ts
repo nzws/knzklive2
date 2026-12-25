@@ -23,7 +23,11 @@ class StorageClient {
         secretAccessKey: secret
       },
       endpoint,
-      region
+      // 空だと起動時にエラーになるので、ストレージ未設定の開発環境でも動くようにする
+      region: region || 'auto',
+      // S3 互換ストレージや署名付き URL では、SDK が自動で付けるチェックサムが通らないことがある
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED'
     });
   }
 

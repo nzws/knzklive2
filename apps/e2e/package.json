@@ -11,13 +11,13 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@types/node": "24.10.1",
+    "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
-    "@types/ws": "8.5.10",
+    "@types/ws": "8.18.2",
     "pg": "8.23.1",
-    "typescript": "5.4.5",
+    "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2",
-    "ws": "8.17.0"
+    "ws": "8.23.4"
   }
 }

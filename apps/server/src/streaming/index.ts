@@ -1,6 +1,5 @@
 import { Server } from 'http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { pathToRegexp } from 'path-to-regexp';
 import { comments, lives } from '../models';
 import { pubsub } from '../services/redis/pubsub/client';
 import { getLiveUpdateKey } from '../services/redis/pubsub/keys';
@@ -10,7 +9,7 @@ import { LiveUpdateCommentCreated } from 'api-types/streaming/live-update';
 
 const userToken = new UserToken();
 
-const liveUpdateRegexp = pathToRegexp('/websocket/v1/live/:liveId');
+const liveUpdateRegexp = /^\/websocket\/v1\/live\/(\d+)\/?$/;
 
 export class Streaming {
   constructor(server: Server) {

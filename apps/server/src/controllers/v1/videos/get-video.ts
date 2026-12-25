@@ -3,7 +3,7 @@ import { liveRecordings, lives } from '../../../models';
 import { jwtEdge } from '../../../services/jwt';
 import { baseVideoPlay } from '../../../utils/constants';
 import { APIRoute, LiveState } from '../../../utils/types';
-import { LiveRecordingStatus } from '@prisma/client';
+import { LiveRecordingStatus } from '../../../generated/prisma/client';
 import { liveStreamProgresses } from '../../../models';
 import { VideoWatchingLogCache } from '../../../services/redis/video-watching-log-cache';
 

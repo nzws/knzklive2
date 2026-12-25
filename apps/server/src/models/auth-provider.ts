@@ -1,4 +1,4 @@
-import { AuthProviderType, PrismaClient } from '@prisma/client';
+import { AuthProviderType, PrismaClient } from '../generated/prisma/client';
 
 export const AuthProviders = (
   prismaAuthProvider: PrismaClient['authProvider']

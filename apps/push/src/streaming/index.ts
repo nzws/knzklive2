@@ -1,13 +1,11 @@
 import { Server } from 'http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { pathToRegexp } from 'path-to-regexp';
 import { Encoder } from '../services/encoder';
 import { Readable } from 'stream';
 import { checkToken } from '../utils/api';
 
-const streamPushRegexp = pathToRegexp(
-  '/api/externals/websocket/v1/stream-push/:liveId'
-);
+const streamPushRegexp =
+  /^\/api\/externals\/websocket\/v1\/stream-push\/(\d+)\/?$/;
 
 export class Streaming {
   constructor(server: Server) {

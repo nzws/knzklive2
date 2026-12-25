@@ -159,3 +159,6 @@ dockerdata/
 apps/e2e/.tmp
 apps/e2e/test-results
 apps/e2e/playwright-report
+
+# Prisma
+apps/server/src/generated

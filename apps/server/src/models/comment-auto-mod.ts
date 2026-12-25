@@ -2,7 +2,7 @@ import type {
   CommentAutoMod,
   CommentAutoModType,
   PrismaClient
-} from '@prisma/client';
+} from '../generated/prisma/client';
 import { CommentAutoModPrivate } from 'api-types/common/types';
 import { CommentAutoModCache } from '../services/redis/comment-auto-mod';
 

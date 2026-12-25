@@ -1,4 +1,5 @@
 import Router from '@koa/router';
+import type { Middleware } from 'koa';
 import Multer from '@koa/multer';
 import { getV1TenantsOnce } from './controllers/v1/tenants/get-once';
 import { getV1UsersMe } from './controllers/v1/users/me';
@@ -62,8 +63,17 @@ const multer = Multer({
   }
 });
 
+// パスごとに params や state の型が異なるので、登録時はハンドラーの型を問わない（中身は APIRoute で検査される）
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Handler = Middleware<any, any, any>;
+type TypedRouter = Record<
+  'get' | 'post' | 'patch' | 'delete',
+  (path: string, ...handlers: Handler[]) => unknown
+>;
+
 export const router = (): Router => {
-  const route = new Router();
+  const router = new Router();
+  const route: TypedRouter = router;
 
   route.get('/', ctx => {
     ctx.redirect('https://youtu.be/8C7s7BiRxdA');
@@ -226,5 +236,5 @@ export const router = (): Router => {
     postV1InternalsVideoSignal
   );
 
-  return route;
+  return router;
 };

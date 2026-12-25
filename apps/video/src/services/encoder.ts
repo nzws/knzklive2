@@ -1,12 +1,13 @@
-import ffmpeg from 'fluent-ffmpeg';
-import ffmpegPath from 'ffmpeg-static';
+import ffmpegStatic from 'ffmpeg-static';
 import { mkdir, rm } from 'fs/promises';
+import { Ffmpeg } from './ffmpeg';
 
-if (!ffmpegPath) {
+if (!ffmpegStatic) {
   throw new Error('ffmpeg-static path not found');
 }
+const ffmpegPath: string = ffmpegStatic;
 
-ffmpeg.setFfmpegPath(ffmpegPath);
+const ffmpeg = (args: string[]) => new Ffmpeg(ffmpegPath, args);
 
 export const getDirectory = (liveId: number, watchToken: string) =>
   `/home/node/static/${liveId}_${watchToken}`;
@@ -15,7 +16,7 @@ export class Encoder {
   private dir: string;
   private streams: {
     type: string;
-    stream: ffmpeg.FfmpegCommand;
+    stream: Ffmpeg;
   }[] = [];
 
   constructor(
@@ -51,10 +52,18 @@ export class Encoder {
     }
     const dir = await this.cleanupDirectory('hq');
 
-    const stream = ffmpeg(this.videoPath)
-      .format('hls')
-      .outputOptions(['-hls_time 5', '-hls_list_size 0'])
-      .output(`${dir}/index.m3u8`);
+    const stream = ffmpeg([
+      '-i',
+      this.videoPath,
+      '-y',
+      '-f',
+      'hls',
+      '-hls_time',
+      '5',
+      '-hls_list_size',
+      '0',
+      `${dir}/index.m3u8`
+    ]);
 
     this.streams.push({
       type: 'hq',
@@ -62,21 +71,13 @@ export class Encoder {
     });
 
     return new Promise<void>((resolve, reject) => {
-      stream.on('start', (cmd: string) => {
+      stream.on('start', cmd => {
         console.log('Start HQ', this.liveId, cmd);
       });
 
-      stream.on(
-        'progress',
-        (progress: { frames: number; percent?: string }) => {
-          console.log(
-            'Progress HQ',
-            this.liveId,
-            progress.frames,
-            progress.percent
-          );
-        }
-      );
+      stream.on('progress', status => {
+        console.log('Progress HQ', this.liveId, status);
+      });
 
       stream.on('error', err => {
         console.warn('Error HQ', this.liveId, err);

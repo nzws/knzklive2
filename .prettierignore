@@ -160,3 +160,4 @@ dockerdata/
 packages/api-types/dist
 
 apps/web/public/static/vendor/
+apps/server/src/generated

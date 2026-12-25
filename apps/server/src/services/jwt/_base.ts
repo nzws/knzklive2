@@ -1,13 +1,12 @@
 import * as jose from 'jose';
-import type { KeyLike } from 'jose';
 import { logDebug } from '../../utils/logger';
 
 export const ISSUER = 'github.com/nzws/knzklive2';
 export const alg = 'PS256';
 
 export class JWT {
-  private publicKey?: KeyLike;
-  private privateKey?: KeyLike;
+  private publicKey?: CryptoKey;
+  private privateKey?: CryptoKey;
 
   constructor(
     private readonly subject: string,
@@ -15,7 +14,7 @@ export class JWT {
     private publicKeyStr?: string
   ) {}
 
-  async getKey(): Promise<{ publicKey: KeyLike; privateKey: KeyLike }> {
+  async getKey(): Promise<{ publicKey: CryptoKey; privateKey: CryptoKey }> {
     if (!this.publicKey || !this.privateKey) {
       if (this.publicKeyStr && this.privateKeyStr) {
         const privateKey = (await jose.importJWK(
@@ -23,19 +22,21 @@ export class JWT {
             Buffer.from(this.privateKeyStr, 'base64').toString()
           ) as jose.JWK,
           alg
-        )) as KeyLike;
+        )) as CryptoKey;
         const publicKey = (await jose.importJWK(
           JSON.parse(
             Buffer.from(this.publicKeyStr, 'base64').toString()
           ) as jose.JWK,
           alg
-        )) as KeyLike;
+        )) as CryptoKey;
         this.privateKey = privateKey;
         this.publicKey = publicKey;
 
         return { publicKey, privateKey };
       } else {
-        const { publicKey, privateKey } = await jose.generateKeyPair(alg);
+        const { publicKey, privateKey } = await jose.generateKeyPair(alg, {
+          extractable: true
+        });
         this.privateKey = privateKey;
         this.publicKey = publicKey;
 

@@ -1,16 +1,16 @@
-import ffmpeg from 'fluent-ffmpeg';
 import { mkdir, rm } from 'fs/promises';
 import { Readable } from 'stream';
+import { Ffmpeg } from './ffmpeg';
 
 const ffmpegPath = process.env.FFMPEG_PATH;
-const ffprobePath = process.env.FFPROBE_PATH;
 
-if (!ffmpegPath || !ffprobePath) {
-  throw new Error('ffmpeg or ffprobe path not found');
+if (!ffmpegPath) {
+  throw new Error('ffmpeg path not found');
 }
+const ffmpeg = (args: string[], input?: Readable) =>
+  new Ffmpeg(ffmpegPath, args, input);
 
-ffmpeg.setFfmpegPath(ffmpegPath);
-ffmpeg.setFfprobePath(ffprobePath);
+const LIVE_INPUT = ['-re', '-preset', 'ultrafast', '-tune', 'zerolatency'];
 
 export class Encoder {
   private rtmp: string;
@@ -18,7 +18,7 @@ export class Encoder {
   private persistentDir: string;
   private streams: {
     type: string;
-    stream: ffmpeg.FfmpegCommand;
+    stream: Ffmpeg;
     onRequestClose: () => Promise<void>;
   }[] = [];
 
@@ -65,22 +65,31 @@ export class Encoder {
     const idx = Math.round(Date.now() / 1000);
     const path = await this.cleanupDirectory('high');
 
-    const stream = ffmpeg(this.rtmp)
-      .audioCodec('copy')
-      .videoCodec('copy')
-      .autopad()
-      .format('hls')
-      .outputOptions([
-        '-g 30',
-        '-hls_time 1',
-        '-hls_list_size 10',
-        '-hls_flags delete_segments+omit_endlist',
-        `-hls_segment_filename ${path}/${idx}-%d.ts`
-      ])
-      .output(`${path}/stream.m3u8`)
-      .inputOptions(['-re', '-preset', 'ultrafast', '-tune', 'zerolatency']);
+    const stream = ffmpeg([
+      ...LIVE_INPUT,
+      '-i',
+      this.rtmp,
+      '-y',
+      '-acodec',
+      'copy',
+      '-vcodec',
+      'copy',
+      '-f',
+      'hls',
+      '-g',
+      '30',
+      '-hls_time',
+      '1',
+      '-hls_list_size',
+      '10',
+      '-hls_flags',
+      'delete_segments+omit_endlist',
+      '-hls_segment_filename',
+      `${path}/${idx}-%d.ts`,
+      `${path}/stream.m3u8`
+    ]);
 
-    stream.on('start', (cmd: string) => {
+    stream.on('start', cmd => {
       console.log('Start HQ-HLS', this.liveId, cmd);
     });
 
@@ -115,27 +124,37 @@ export class Encoder {
     const idx = Math.round(Date.now() / 1000);
     const path = await this.cleanupDirectory('low');
 
-    const stream = ffmpeg(this.rtmp)
-      .audioCodec('aac')
-      .audioBitrate('128k')
-      // .audioChannels(2)
-      .videoCodec('libx264')
-      .videoBitrate('800k')
-      .size('640x360')
-      .autopad()
-      .format('hls')
-      .outputOptions([
-        '-g 30',
-        '-hls_time 2',
-        '-hls_list_size 10',
-        '-hls_flags delete_segments+omit_endlist',
-        `-hls_segment_filename ${path}/${idx}-%d.ts`,
-        '-filter:v fps=30'
-      ])
-      .output(`${path}/stream.m3u8`)
-      .inputOptions(['-re', '-preset', 'ultrafast', '-tune', 'zerolatency']);
+    const stream = ffmpeg([
+      ...LIVE_INPUT,
+      '-i',
+      this.rtmp,
+      '-y',
+      '-acodec',
+      'aac',
+      '-b:a',
+      '128k',
+      '-vcodec',
+      'libx264',
+      '-b:v',
+      '800k',
+      '-f',
+      'hls',
+      '-g',
+      '30',
+      '-hls_time',
+      '2',
+      '-hls_list_size',
+      '10',
+      '-hls_flags',
+      'delete_segments+omit_endlist',
+      '-hls_segment_filename',
+      `${path}/${idx}-%d.ts`,
+      '-filter:v',
+      'fps=30',
+      `${path}/stream.m3u8`
+    ]);
 
-    stream.on('start', (cmd: string) => {
+    stream.on('start', cmd => {
       console.log('Start LQ-HLS', this.liveId, cmd);
     });
 
@@ -170,21 +189,30 @@ export class Encoder {
     const idx = Math.round(Date.now() / 1000);
     const path = await this.cleanupDirectory('audio');
 
-    const stream = ffmpeg(this.rtmp)
-      .audioCodec('copy')
-      .noVideo()
-      .format('hls')
-      .outputOptions([
-        '-g 30',
-        '-hls_time 1',
-        '-hls_list_size 10',
-        '-hls_flags delete_segments+omit_endlist',
-        `-hls_segment_filename ${path}/${idx}-%d.ts`
-      ])
-      .output(`${path}/stream.m3u8`)
-      .inputOptions(['-re', '-preset', 'ultrafast', '-tune', 'zerolatency']);
+    const stream = ffmpeg([
+      ...LIVE_INPUT,
+      '-i',
+      this.rtmp,
+      '-y',
+      '-acodec',
+      'copy',
+      '-vn',
+      '-f',
+      'hls',
+      '-g',
+      '30',
+      '-hls_time',
+      '1',
+      '-hls_list_size',
+      '10',
+      '-hls_flags',
+      'delete_segments+omit_endlist',
+      '-hls_segment_filename',
+      `${path}/${idx}-%d.ts`,
+      `${path}/stream.m3u8`
+    ]);
 
-    stream.on('start', (cmd: string) => {
+    stream.on('start', cmd => {
       console.log('Start Audio', this.liveId, cmd);
     });
 
@@ -212,18 +240,31 @@ export class Encoder {
   }
 
   publishToRtmp(pipe: Readable) {
-    const stream = ffmpeg(pipe)
-      .audioCodec('aac')
-      .audioBitrate('128k')
-      // .audioChannels(2)
-      .videoCodec('libx264')
-      .videoBitrate('1000k')
-      .format('flv')
-      .inputOptions(['-re'])
-      .outputOptions(['-preset', 'ultrafast', '-tune', 'zerolatency'])
-      .output(this.rtmp);
+    const stream = ffmpeg(
+      [
+        '-re',
+        '-i',
+        'pipe:0',
+        '-acodec',
+        'aac',
+        '-b:a',
+        '128k',
+        '-vcodec',
+        'libx264',
+        '-b:v',
+        '1000k',
+        '-f',
+        'flv',
+        '-preset',
+        'ultrafast',
+        '-tune',
+        'zerolatency',
+        this.rtmp
+      ],
+      pipe
+    );
 
-    stream.on('start', (cmd: string) => {
+    stream.on('start', cmd => {
       console.log('Start RTMP', this.liveId, cmd);
     });
 
@@ -256,24 +297,31 @@ export class Encoder {
     return new Promise<string>((resolve, reject) => {
       const file = `${Math.round(Date.now() / 1000)}.png`;
 
-      const stream = ffmpeg(this.rtmp)
-        .noAudio()
-        // https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/issues/352#issuecomment-136297117
-        .outputOptions([
-          '-f image2',
-          '-vframes 1',
-          '-vcodec png',
-          '-f rawvideo',
-          '-s 1920x1080',
-          '-ss 00:00:01'
-        ])
-        .output(`${path}/${file}`);
+      const stream = ffmpeg([
+        '-i',
+        this.rtmp,
+        '-y',
+        '-an',
+        '-f',
+        'image2',
+        '-vframes',
+        '1',
+        '-vcodec',
+        'png',
+        '-f',
+        'rawvideo',
+        '-s',
+        '1920x1080',
+        '-ss',
+        '00:00:01',
+        `${path}/${file}`
+      ]);
 
-      stream.on('start', (cmd: string) => {
+      stream.on('start', cmd => {
         console.log('Start Thumbnail', this.liveId, cmd);
       });
 
-      stream.on('error', (err: Error) => {
+      stream.on('error', err => {
         console.warn('Error Thumbnail', this.liveId, err);
 
         if (err.message.includes('does not contain any stream')) {

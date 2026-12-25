@@ -1,6 +1,6 @@
 import Router from '@koa/router';
 import Koa from 'koa';
-import bodyParser from 'koa-bodyparser';
+import { bodyParser } from '@koa/bodyparser';
 import logger from 'koa-logger';
 import { middlewareAuthorizeServer } from './middleware/server-token';
 import { apiExternalRecordingPublish } from './controllers/externals/recording/publish';
@@ -18,7 +18,17 @@ if (dsn) {
         levels: ['error', 'warn']
       })
     ],
-    tracesSampleRate: 1.0
+    tracesSampleRate: 1.0,
+    // v11 からは既定で本文や Cookie まで送られるので、トークンなどが混ざるものは送らない
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false
+    }
   });
 }
 

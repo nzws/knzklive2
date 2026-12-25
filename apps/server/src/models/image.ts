@@ -1,4 +1,4 @@
-import type { Image, Live, PrismaClient } from '@prisma/client';
+import type { Image, Live, PrismaClient } from '../generated/prisma/client';
 import { ImagePublic } from 'api-types/common/types';
 import { lives } from '.';
 import { StaticStorageClient } from '../services/storage/_client';

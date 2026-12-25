@@ -1,4 +1,9 @@
-import type { Comment, Live, PrismaClient, User } from '@prisma/client';
+import type {
+  Comment,
+  Live,
+  PrismaClient,
+  User
+} from '../generated/prisma/client';
 import { CommentPublic } from 'api-types/common/types';
 import {
   LiveUpdateCommentCreated,

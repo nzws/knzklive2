@@ -1,4 +1,4 @@
-import { AuthProviderType } from '@prisma/client';
+import { AuthProviderType } from '../../generated/prisma/client';
 import isValidDomain from 'is-valid-domain';
 import { authProviders } from '../../models';
 import { GITHUB_URL } from '../../utils/constants';

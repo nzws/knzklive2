@@ -1,5 +1,11 @@
 import crypto from 'crypto';
-import { Image, Live, LivePrivacy, PrismaClient, Tenant } from '@prisma/client';
+import {
+  Image,
+  Live,
+  LivePrivacy,
+  PrismaClient,
+  Tenant
+} from '../generated/prisma/client';
 import { images, liveStreamProgresses, lives, tenants } from '.';
 import {
   LiveConfig,
