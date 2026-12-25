@@ -6,6 +6,7 @@ struct LiveView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsMenu = false
     @FocusState private var isTyping: Bool
 
@@ -33,6 +34,8 @@ struct LiveView: View {
                         guard let jpeg = image.thumbnailJPEG() else { return }
                         Task { await session.setThumbnail(jpeg) }
                     }
+                    // 文字を大きくしている人にも、コメントが見える広さを残す
+                    .frame(maxHeight: typeSize.isAccessibilitySize ? 100 : nil)
                     .transition(.opacity)
                 }
                 banner
@@ -65,7 +68,9 @@ struct LiveView: View {
                     .accessibilityLabel("視聴者 \(viewers.current) 人")
             }
         }
-        .frame(height: 32)
+        .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(minHeight: 32)
     }
 
     @ViewBuilder
@@ -86,7 +91,7 @@ struct LiveView: View {
     }
 
     private var controls: some View {
-        HStack {
+        HStack(alignment: .top) {
             screenButton
             Spacer()
             MuteButton(session: session)
@@ -236,6 +241,9 @@ private struct ControlLabel: View {
             Text(title).font(.caption2.weight(.medium)).foregroundStyle(Theme.secondary).lineLimit(1)
         }
         .frame(width: 84)
+        // 中央の大きいボタンと、円の中心を揃える
+        .padding(.top, 14)
         .contentShape(.rect)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }

@@ -20,6 +20,8 @@ final class LiveSession: Identifiable {
     /// 画面とマイクを切り替えても引き継ぐ
     var isMuted = false {
         didSet {
+            guard isMuted != oldValue else { return }
+            log.write(isMuted ? "ミュートしました" : "ミュートを解除しました")
             mic.isMuted = isMuted
             #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
             screen.isMicrophoneMuted = isMuted
@@ -65,8 +67,23 @@ final class LiveSession: Identifiable {
         mic.onChange = { [weak self] in self?.connectionChanged($0, from: .microphone) }
         tasks = [
             Task { [weak self] in await self?.receiveEvents() },
-            Task { [weak self] in await self?.pollViewers() }
+            Task { [weak self] in await self?.pollViewers() },
+            logWhen(UIApplication.didEnterBackgroundNotification, "裏に回りました"),
+            logWhen(UIApplication.willEnterForegroundNotification, "表に戻りました"),
+            // ロックから数秒遅れて届く。パスコードがない端末では届かない
+            logWhen(UIApplication.protectedDataWillBecomeUnavailableNotification, "画面がロックされました"),
+            logWhen(UIApplication.protectedDataDidBecomeAvailableNotification, "画面のロックが解除されました")
         ]
+    }
+
+    /// 音や映像が止まったときに、何をしていたかをあとから確かめるための記録
+    private func logWhen(_ name: Notification.Name, _ message: String) -> Task<Void, Never> {
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) {
+                guard let self else { return }
+                if self.connection != .stopped { self.log.write(message) }
+            }
+        }
     }
 
     // MARK: 配信

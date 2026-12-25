@@ -51,9 +51,9 @@ struct ThumbnailButton: View {
     @ViewBuilder
     private var picture: some View {
         if let image {
-            Image(uiImage: image).resizable().scaledToFit()
+            fitted(Image(uiImage: image))
         } else if let url {
-            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
+            AsyncImage(url: url) { fitted($0) } placeholder: { ProgressView() }
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "photo.badge.plus").font(.largeTitle)
@@ -61,6 +61,13 @@ struct ThumbnailButton: View {
             }
             .foregroundStyle(Theme.secondary)
         }
+    }
+
+    /// 16:9 でない画像も切り取らずに見せ、余白は同じ画像をぼかして埋める
+    private func fitted(_ image: Image) -> some View {
+        image.resizable().scaledToFit()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { image.resizable().scaledToFill().blur(radius: 24).opacity(0.6) }
     }
 
     @ViewBuilder

@@ -23,7 +23,13 @@ struct LiveMenu: View {
                 }
                 Section {
                     if let url = URL(string: session.live.publicUrl) {
-                        ShareLink(item: url) { Label("リンクを共有", systemImage: "square.and.arrow.up") }
+                        ShareLink(item: url) {
+                            Label {
+                                Text("リンクを共有").foregroundStyle(.white)
+                            } icon: {
+                                Image(systemName: "square.and.arrow.up")
+                            }
+                        }
                     }
                     NavigationLink { EditLiveView(session: session) } label: {
                         Label("配信情報を編集", systemImage: "pencil")
@@ -34,7 +40,11 @@ struct LiveMenu: View {
                 }
                 Section {
                     Button(role: .destructive) { confirmsEnd = true } label: {
-                        if isEnding { ProgressView() } else { Label("配信を終了", systemImage: "stop.circle.fill") }
+                        if isEnding {
+                            ProgressView()
+                        } else {
+                            Label("配信を終了", systemImage: "stop.circle.fill").foregroundStyle(Theme.live)
+                        }
                     }
                     .disabled(isEnding)
                     .confirmationDialog("配信を終了しますか？", isPresented: $confirmsEnd, titleVisibility: .visible) {

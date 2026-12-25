@@ -63,13 +63,9 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     init(log: BroadcastLog) {
         self.log = log
         super.init()
-        let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(didEnterBackground),
-                           name: UIApplication.didEnterBackgroundNotification, object: nil)
-        center.addObserver(self, selector: #selector(willEnterForeground),
-                           name: UIApplication.willEnterForegroundNotification, object: nil)
-        center.addObserver(self, selector: #selector(didRotate),
-                           name: UIDevice.orientationDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(didRotate), name: UIDevice.orientationDidChangeNotification, object: nil
+        )
     }
 
     // MARK: 開始と停止
@@ -468,16 +464,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         }
     }
 
-    @objc private func didEnterBackground() {
-        if state != .idle { log.write("裏に回りました") }
-    }
-
     @objc private func didRotate() {
         output?.setDeviceOrientation(UIDevice.current.orientation)
-    }
-
-    @objc private func willEnterForeground() {
-        if state != .idle { log.write("表に戻りました") }
     }
 }
 

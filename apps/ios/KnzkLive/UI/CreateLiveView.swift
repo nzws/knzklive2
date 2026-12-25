@@ -42,9 +42,11 @@ struct CreateLiveView: View {
 
                         VStack(spacing: 0) {
                             row {
-                                Picker("公開範囲", selection: $privacy) {
-                                    Text("だれでも").tag(LivePrivacy.everyone)
-                                    Text("ログインした人").tag(LivePrivacy.signedIn)
+                                LabeledContent("公開範囲") {
+                                    Picker("公開範囲", selection: $privacy) {
+                                        Text("だれでも").tag(LivePrivacy.everyone)
+                                        Text("ログインした人").tag(LivePrivacy.signedIn)
+                                    }
                                 }
                             }
                             if privacy == .signedIn {
@@ -100,7 +102,7 @@ struct CreateLiveView: View {
                     .buttonStyle(PrimaryStyle())
                     .disabled(isCreating)
                     .padding(20)
-                    .background(.ultraThinMaterial)
+                    .background(Theme.backgroundDeep)
                 }
             }
             .background(Theme.backdrop)

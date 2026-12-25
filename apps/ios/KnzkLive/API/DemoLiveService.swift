@@ -29,7 +29,7 @@ final class DemoLiveService: LiveService {
     func user(_ id: Int) async throws -> User {
         let names = ["配信者", "のん", "とても長い表示名を設定しているせいで一行に収まらない人", "K"]
         return User(
-            id: id, account: "user\(id)@example.com", displayName: names[id % names.count],
+            id: id, account: "user\(id)@example.com", displayName: names[(id - 1) % names.count],
             avatarUrl: nil, url: "https://example.com/@user\(id)"
         )
     }
