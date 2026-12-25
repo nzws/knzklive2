@@ -29,7 +29,7 @@ enum FediversePost {
         request.httpBody = try JSON.encoder.encode(body)
         do {
             _ = try await HTTP.data(request, token: token)
-        } catch let error as HTTP.StatusError {
+        } catch let error as HTTP.StatusError where !(account.provider == .mycroblog && error.status == 401) {
             throw ServiceError(message: "\(account.domain) へ投稿できませんでした (\(error.status))")
         }
     }

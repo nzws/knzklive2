@@ -5,7 +5,7 @@ struct SignInView: View {
     @Environment(AccountStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @AppStorage("server") private var server = ""
+    @AppStorage("server") private var server = SignInView.previousServer
     /// はじめはロゴだけを中央に出し、そのあとボタンを出す
     @State private var isRevealed = false
     @State private var isAsking = false
@@ -99,6 +99,13 @@ struct SignInView: View {
 
     private static func reveal(delay: Double) -> AnyTransition {
         .opacity.combined(with: .offset(y: 12)).animation(.spring(duration: 0.5, bounce: 0).delay(delay))
+    }
+
+    /// 種類ごとにドメインを覚えていたときの値
+    private static var previousServer: String {
+        ["mastodonServer", "misskeyServer"]
+            .compactMap { UserDefaults.standard.string(forKey: $0) }
+            .first { !$0.isEmpty } ?? ""
     }
 
     private var signInButton: some View {

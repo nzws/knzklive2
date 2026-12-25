@@ -53,10 +53,10 @@ struct HTTPLiveServiceTests {
 
     private let events = Events()
 
-    private func makeService() -> HTTPLiveService {
+    private func makeService(_ provider: Provider = .mastodon) -> HTTPLiveService {
         let events = events
         return HTTPLiveService(
-            account: Account(provider: .mastodon, domain: "example.com", providerToken: "provider", liveToken: "old"),
+            account: Account(provider: provider, domain: "example.com", providerToken: "provider", liveToken: "old"),
             onUpdate: { events.updated.append($0.liveToken) },
             onExpired: { events.expiredCount += 1 }
         )
@@ -113,6 +113,14 @@ struct HTTPLiveServiceTests {
         let account = Account(provider: .mycroblog, domain: "example.com", providerToken: "a", liveToken: "b")
         try await FediversePost.send("hello", visibility: .everyone, account: account)
         #expect(StubServer.calls == [.init(path: "/v1/auth/mycroblog/statuses", authorization: nil)])
+    }
+
+    @Test func mycroblogの連携が切れていたらログインを終える() async {
+        StubServer.start { $0.path.hasSuffix("/refresh") ? (403, "{}") : (401, "{}") }
+        await #expect(throws: ServiceError.self) {
+            try await makeService(.mycroblog).post("hello", visibility: .everyone)
+        }
+        #expect(events.expiredCount == 1)
     }
 
     @Test func ログアウトしたあとは送らない() async {

@@ -42,6 +42,8 @@ final class AccountStore {
         switch value("error") {
         case nil: break
         case "access_denied": throw CancellationError()
+        case "server_not_found":
+            throw ServiceError(message: AuthAPI.serverMessage("server_not_found"))
         case "unsupported_server":
             throw ServiceError(message: "このサーバーではログインできません。")
         default: throw ServiceError(message: "ログインできませんでした。")

@@ -116,7 +116,14 @@ final class HTTPLiveService: LiveService {
     }
 
     func post(_ text: String, visibility: PostVisibility) async throws {
-        try await FediversePost.send(text, visibility: visibility, account: account)
+        do {
+            try await FediversePost.send(text, visibility: visibility, account: account)
+        } catch let error as HTTP.StatusError where error.status == 401 {
+            // 連携が切れていれば、更新を断られてログインが終わる
+            _ = try await refresh()
+            guard !isInvalidated else { throw CancellationError() }
+            try await FediversePost.send(text, visibility: visibility, account: account)
+        }
     }
 
     // MARK: 通信

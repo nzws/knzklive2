@@ -49,7 +49,7 @@ enum AuthAPI {
         }
     }
 
-    private static func serverMessage(_ code: String?) -> String {
+    static func serverMessage(_ code: String?) -> String {
         switch code {
         case "invalid_request", "invalid_domain":
             "ドメインを確認してください。「example.com」のように入力します。"
