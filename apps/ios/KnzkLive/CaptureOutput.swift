@@ -1,9 +1,11 @@
 #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
+import Accelerate
 import CoreMedia
 import Foundation
 import ImageIO
 import os
 import ScreenCaptureKit
+import UIKit
 import VideoToolbox
 
 /// ScreenCaptureKit から届く映像と音声を、順番を保ったまま配信側へ渡す。
@@ -23,13 +25,18 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     /// これより短い間隔で届いたフレームは送らない。届く時刻の揺れで落としすぎないよう少し短くする
     private static let minimumInterval = 0.75 / Double(BroadcastSettings.frameRate)
 
-    private let rotator = FrameRotator()
+    private let onEvent: @Sendable (String) -> Void
+    private let rotator: FrameRotator
+    private let deviceOrientation = OSAllocatedUnfairLock<UIDeviceOrientation>(initialState: .unknown)
+    private var lastOrientationSummary = ""
     private let capturedFrames = OSAllocatedUnfairLock(initialState: 0)
     private var lastFrame: CVPixelBuffer?
     private var lastTime = CMTime.invalid
     private var repeatTimer: DispatchSourceTimer?
 
-    override init() {
+    init(onEvent: @escaping @Sendable (String) -> Void) {
+        self.onEvent = onEvent
+        rotator = FrameRotator(onEvent: onEvent)
         super.init()
         let timer = DispatchSource.makeTimerSource(queue: videoQueue)
         timer.schedule(deadline: .now() + .milliseconds(100), repeating: .milliseconds(100))
@@ -44,6 +51,12 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
             defer { count = 0 }
             return count
         }
+    }
+
+    /// 端末の持ち方。フレームに向きの情報がないときに、どちらへ倒れているかを補う
+    func setDeviceOrientation(_ orientation: UIDeviceOrientation) {
+        guard orientation.isPortrait || orientation.isLandscape else { return }
+        deviceOrientation.withLock { $0 = orientation }
     }
 
     func finish() {
@@ -74,8 +87,7 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
               let status = info[.status] as? Int, status == SCFrameStatus.complete.rawValue,
               let pixelBuffer = sampleBuffer.imageBuffer else { return }
 
-        let orientation = (info[.videoOrientation] as? UInt32)
-            .flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
+        let orientation = frameOrientation(of: sampleBuffer, info: info, pixelBuffer: pixelBuffer)
         guard let frame = rotator.upright(pixelBuffer, orientation: orientation) else { return }
 
         capturedFrames.withLock { $0 += 1 }
@@ -84,6 +96,56 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         // ここで見送ったフレームも、次が届かなければ repeatFrameIfIdle が送る
         guard !lastTime.isValid || (time - lastTime).seconds >= Self.minimumInterval else { return }
         send(frame, at: time)
+    }
+
+    /// 正しい向きにするのに必要な回転を調べる。
+    ///
+    /// フレームに付いた向きの情報を使う。情報がないか「上」のままなのに、画面が横長で
+    /// フレームが縦長なら、端末の持ち方から倒れている向きを決める。
+    private func frameOrientation(
+        of sampleBuffer: CMSampleBuffer,
+        info: [SCStreamFrameInfo: Any],
+        pixelBuffer: CVPixelBuffer
+    ) -> CGImagePropertyOrientation {
+        let attached = info[.videoOrientation]
+            ?? CMGetAttachment(
+                sampleBuffer,
+                key: SCStreamFrameInfo.videoOrientation.rawValue as CFString,
+                attachmentModeOut: nil
+            )
+        let reported = (attached as? NSNumber)
+            .flatMap { CGImagePropertyOrientation(rawValue: $0.uint32Value) }
+        let screen = rect(info[.screenRect])
+        let content = rect(info[.contentRect])
+        let width = CVPixelBufferGetWidth(pixelBuffer)
+        let height = CVPixelBufferGetHeight(pixelBuffer)
+        let device = deviceOrientation.withLock { $0 }
+
+        var orientation = reported ?? .up
+        if orientation == .up, height > width, let screen, screen.width > screen.height {
+            // 端末の上側が左にあると、画面の上側はフレームの右を向く
+            orientation = device == .landscapeRight ? .right : .left
+        }
+
+        let attachedText = attached.map { "\($0) \(type(of: $0))" } ?? "なし"
+        let summary = "向き: 情報 \(attachedText) / フレーム \(width)x\(height)"
+            + " / 画面 \(describe(screen)) / 内容 \(describe(content))"
+            + " / 端末 \(device.rawValue) → \(orientation.rawValue)"
+        if summary != lastOrientationSummary {
+            lastOrientationSummary = summary
+            onEvent(summary)
+        }
+        return orientation
+    }
+
+    private func rect(_ value: Any?) -> CGRect? {
+        guard let value else { return nil }
+        if let rect = value as? CGRect { return rect }
+        return (value as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+    }
+
+    private func describe(_ rect: CGRect?) -> String {
+        rect.map { "\(Int($0.width))x\(Int($0.height))" } ?? "なし"
     }
 
     private func repeatFrameIfIdle() {
@@ -114,10 +176,16 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
 
 /// 端末を横にしたとき、縦のまま届くフレームを見た目どおりの向きに直す。
 private final class FrameRotator {
+    private let onEvent: @Sendable (String) -> Void
     private var session: VTPixelRotationSession?
+    private var isUsingCPU = false
     private var pool: CVPixelBufferPool?
     private var poolSize = CGSize.zero
     private var poolFormat: OSType = 0
+
+    init(onEvent: @escaping @Sendable (String) -> Void) {
+        self.onEvent = onEvent
+    }
 
     func upright(_ source: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> CVPixelBuffer? {
         let rotation: CFString
@@ -134,11 +202,65 @@ private final class FrameRotator {
             ? CGSize(width: width, height: height)
             : CGSize(width: height, height: width)
 
-        guard let session = makeSession(),
-              let destination = makeBuffer(size: size, format: CVPixelBufferGetPixelFormatType(source)) else { return nil }
-        VTSessionSetProperty(session, key: kVTPixelRotationPropertyKey_Rotation, value: rotation)
-        guard VTPixelRotationSessionRotateImage(session, source, destination) == noErr else { return nil }
-        return destination
+        guard let destination = makeBuffer(size: size, format: CVPixelBufferGetPixelFormatType(source)) else {
+            return nil
+        }
+        // 裏に回ると前のセッションは使えなくなるので、失敗したら 1 度だけ作り直す
+        for _ in 0..<2 {
+            if let session = makeSession(),
+               VTSessionSetProperty(session, key: kVTPixelRotationPropertyKey_Rotation, value: rotation) == noErr,
+               VTPixelRotationSessionRotateImage(session, source, destination) == noErr {
+                isUsingCPU = false
+                return destination
+            }
+            if let session { VTPixelRotationSessionInvalidate(session) }
+            session = nil
+        }
+        let succeeded = rotateOnCPU(source, to: destination, rotation: rotation)
+        if !isUsingCPU {
+            isUsingCPU = true
+            onEvent(succeeded ? "⚠️ 映像の回転を CPU で行います" : "⚠️ 映像を回転できません")
+        }
+        return succeeded ? destination : source
+    }
+
+    private func rotateOnCPU(_ source: CVPixelBuffer, to destination: CVPixelBuffer, rotation: CFString) -> Bool {
+        let formats = [
+            kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+            kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        ]
+        guard formats.contains(CVPixelBufferGetPixelFormatType(source)) else { return false }
+        let turns: UInt8
+        switch rotation {
+        case kVTRotation_CW90: turns = UInt8(kRotate90DegreesClockwise)
+        case kVTRotation_CCW90: turns = UInt8(kRotate90DegreesCounterClockwise)
+        default: turns = UInt8(kRotate180DegreesClockwise)
+        }
+
+        guard CVPixelBufferLockBaseAddress(source, .readOnly) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(source, .readOnly) }
+        guard CVPixelBufferLockBaseAddress(destination, []) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(destination, []) }
+        var input = planeBuffer(source, 0)
+        var output = planeBuffer(destination, 0)
+        guard vImageRotate90_Planar8(&input, &output, turns, 0, vImage_Flags(kvImageNoFlags)) == kvImageNoError
+        else { return false }
+        input = planeBuffer(source, 1)
+        output = planeBuffer(destination, 1)
+        // 色の面は 2 バイトで 1 画素なので、16 ビットの画素として回す
+        guard vImageRotate90_Planar16U(&input, &output, turns, 0, vImage_Flags(kvImageNoFlags)) == kvImageNoError
+        else { return false }
+        CVBufferPropagateAttachments(source, destination)
+        return true
+    }
+
+    private func planeBuffer(_ buffer: CVPixelBuffer, _ plane: Int) -> vImage_Buffer {
+        vImage_Buffer(
+            data: CVPixelBufferGetBaseAddressOfPlane(buffer, plane),
+            height: vImagePixelCount(CVPixelBufferGetHeightOfPlane(buffer, plane)),
+            width: vImagePixelCount(CVPixelBufferGetWidthOfPlane(buffer, plane)),
+            rowBytes: CVPixelBufferGetBytesPerRowOfPlane(buffer, plane)
+        )
     }
 
     private func makeSession() -> VTPixelRotationSession? {

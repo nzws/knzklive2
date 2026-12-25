@@ -44,6 +44,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
                            name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(willEnterForeground),
                            name: UIApplication.willEnterForegroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(didRotate),
+                           name: UIDevice.orientationDidChangeNotification, object: nil)
     }
 
     // MARK: 開始と停止
@@ -102,12 +104,17 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             ))
             await mixer.setMonitoringEnabled(false)
 
-            let output = CaptureOutput()
             let log = self.log
+            let onEvent: @Sendable (String) -> Void = { message in
+                Task { @MainActor in log.write(message) }
+            }
+            let output = CaptureOutput(onEvent: onEvent)
+            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+            output.setDeviceOrientation(UIDevice.current.orientation)
             let encoder = VideoEncoder(
                 size: settings.orientation.size,
                 bitRate: settings.videoBitRate,
-                onEvent: { message in Task { @MainActor in log.write(message) } }
+                onEvent: onEvent
             )
             let stream = SCStream(filter: filter, configuration: makeCaptureConfiguration(), delegate: self)
             try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.videoQueue)
@@ -185,6 +192,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         await publishing?.value
         publishing = nil
 
+        if output != nil { UIDevice.current.endGeneratingDeviceOrientationNotifications() }
         output?.finish()
         output = nil
         for consumer in consumers {
@@ -404,6 +412,10 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
 
     @objc private func didEnterBackground() {
         if state != .idle { log.write("裏に回りました") }
+    }
+
+    @objc private func didRotate() {
+        output?.setDeviceOrientation(UIDevice.current.orientation)
     }
 
     @objc private func willEnterForeground() {
