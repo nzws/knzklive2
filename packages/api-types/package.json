@@ -9,13 +9,10 @@
     "build": "rm -rf ./dist && aspida && tsc --project tsconfig.build.json",
     "build-dev": "aspida"
   },
-  "prettier": "@knzk/prettier-config",
   "devDependencies": {
-    "@knzk/prettier-config": "1.0.0",
     "@tsconfig/node26": "26.0.2",
     "@types/node": "26.6.12",
     "aspida": "1.14.0",
-    "prettier": "3.3.1",
     "typescript": "7.1.2"
   }
 }

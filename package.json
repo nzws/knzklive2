@@ -12,8 +12,8 @@
     ]
   },
   "scripts": {
-    "lint": "prettier --check --cache .",
-    "format": "prettier --write --cache .",
+    "lint": "oxfmt --check && oxlint --type-aware",
+    "format": "oxfmt",
     "dev-all": "docker compose up -d redis && yarn dev:migrate && yarn workspaces foreach --worktree --verbose --parallel -j unlimited --interlaced run dev",
     "dev": "docker compose up --build",
     "dev:migrate": "yarn workspace server prisma migrate dev",
@@ -23,9 +23,9 @@
     "turbo:lint": "turbo run lint"
   },
   "devDependencies": {
-    "@knzk/prettier-config": "1.0.0",
-    "prettier": "3.3.1",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "turbo": "2.11.17"
-  },
-  "prettier": "@knzk/prettier-config"
+  }
 }

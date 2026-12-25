@@ -59,7 +59,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
       };
       return;
     }
-  } catch (e) {
+  } catch {
     ctx.status = 500;
     ctx.body = {
       code: 500,
@@ -78,7 +78,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
     if (!res.ok) {
       throw new Error('Failed to upload thumbnail');
     }
-  } catch (e) {
+  } catch {
     ctx.status = 500;
     ctx.body = {
       code: 500,

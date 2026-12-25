@@ -6,8 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "format": "prisma format",
-    "lint": "tsc --noEmit",
-    "dev": "NODE_ENV=development tsx watch src",
+    "lint": "prisma generate && tsc --noEmit",
+    "dev": "prisma generate && NODE_ENV=development tsx watch src",
     "build": "prisma generate && tsc --project tsconfig.build.json",
     "start": "node dist",
     "cli": "node dist/cli",

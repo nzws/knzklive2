@@ -72,8 +72,8 @@ export const Comments = (client: PrismaClient['comment']) =>
         getLiveUpdateKey(live.id),
         JSON.stringify({
           type: 'comment:created',
-          data: [result]
-        } as LiveUpdateCommentCreated)
+          data: result ? [result] : []
+        } satisfies LiveUpdateCommentCreated)
       );
 
       return result;
@@ -116,8 +116,8 @@ export const Comments = (client: PrismaClient['comment']) =>
         getLiveUpdateKey(liveId),
         JSON.stringify({
           type: 'comment:created',
-          data: [result]
-        } as LiveUpdateCommentCreated)
+          data: result ? [result] : []
+        } satisfies LiveUpdateCommentCreated)
       );
 
       return result;
@@ -139,7 +139,7 @@ export const Comments = (client: PrismaClient['comment']) =>
           data: {
             id: updated.id
           }
-        } as LiveUpdateCommentDeleted)
+        } satisfies LiveUpdateCommentDeleted)
       );
     },
     markAsHidden: async (commentId: number) => {
@@ -159,7 +159,7 @@ export const Comments = (client: PrismaClient['comment']) =>
           data: {
             id: updated.id
           }
-        } as LiveUpdateCommentHidden)
+        } satisfies LiveUpdateCommentHidden)
       );
     },
     markAsDeleteBySourceId: async (sourceId: string) => {
@@ -181,7 +181,7 @@ export const Comments = (client: PrismaClient['comment']) =>
       console.log(accountIds);
       const accounts = (
         await Promise.all(accountIds.map(id => users.get(id)))
-      ).filter(item => item !== undefined) as User[];
+      ).filter(item => item !== undefined);
 
       const autoModResults = await Promise.all(
         items.map(item => {

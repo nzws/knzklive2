@@ -38,7 +38,7 @@ export class Encoder {
     if (removeDir) {
       try {
         await rm(this.dir, { recursive: true });
-      } catch (e) {
+      } catch {
         //
       }
     }
@@ -49,7 +49,7 @@ export class Encoder {
 
     try {
       await rm(path, { recursive: true });
-    } catch (e) {
+    } catch {
       //
     }
     await mkdir(path, { recursive: true });

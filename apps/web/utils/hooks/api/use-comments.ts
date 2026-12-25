@@ -5,7 +5,7 @@ import { useAPIError } from './use-api-error';
 
 export const useComments = (liveId: number) => {
   const { headers } = useAuth();
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data, error, mutate } = useAspidaSWR(
     client.v1.lives._liveId(liveId).comments,
     {

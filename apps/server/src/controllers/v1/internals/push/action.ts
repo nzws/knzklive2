@@ -211,7 +211,7 @@ export const postV1InternalsPushAction: APIRoute<
       JSON.stringify({
         type: 'live:update',
         data: lives.getPublic(newLive)
-      } as LiveUpdateUpdate)
+      } satisfies LiveUpdateUpdate)
     );
   }
 

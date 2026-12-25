@@ -1,3 +1,4 @@
+import type { File } from '@koa/multer';
 import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/api/v1/streams/thumbnail';
 import { images, tenants } from '../../../models';
@@ -47,7 +48,7 @@ export const postV1StreamsThumbnail: APIRoute<
   }
 
   try {
-    const { buffer, extension } = await formatImage(ctx.file.buffer);
+    const { buffer, extension } = await formatImage((ctx.file as File).buffer);
 
     const { key } = await thumbnailStorage.putObject(
       tenant.id,

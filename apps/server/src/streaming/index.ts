@@ -79,8 +79,10 @@ export class Streaming {
     socket.send(
       JSON.stringify({
         type: 'comment:created',
-        data: recentComments.map(comments.getPublic).filter(Boolean)
-      } as LiveUpdateCommentCreated)
+        data: recentComments
+          .map(comments.getPublic)
+          .filter(item => item !== undefined)
+      } satisfies LiveUpdateCommentCreated)
     );
 
     const handle = {
@@ -91,7 +93,7 @@ export class Streaming {
     };
 
     socket.on('message', message => {
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string
+      // oxlint-disable-next-line typescript/no-base-to-string
       if (message.toString() === 'ping') {
         socket.send('pong');
       }

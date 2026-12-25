@@ -172,7 +172,7 @@ export const LivePlayer: FC<Props> = ({
 
   useEffect(() => {
     if (canPlay) {
-      void autoSeek();
+      autoSeek();
     }
   }, [canPlay, autoSeek]);
 

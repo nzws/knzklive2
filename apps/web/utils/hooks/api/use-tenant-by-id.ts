@@ -5,7 +5,7 @@ import { useAPIError } from './use-api-error';
 
 export const useTenantById = (id?: number) => {
   const { token } = useAuth();
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data, error } = useAspidaSWR(client.v1.tenants._tenantId(id || 0), {
     headers: {
       Authorization: `Bearer ${token || ''}`

@@ -10,14 +10,17 @@ import {
 } from './config.ts';
 import type { RecordedRequest } from './mock-server.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 
 export const request = async (
   base: string,
   method: string,
   path: string,
-  options: { token?: string; body?: unknown; headers?: HeadersInit } = {}
+  options: {
+    token?: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+  } = {}
 ): Promise<{ status: number; body: Json; headers: Headers }> => {
   const isForm = options.body instanceof FormData;
   const res = await fetch(base + path, {
@@ -93,7 +96,7 @@ export const sql = async (query: string, values: unknown[] = []) => {
   const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();
   try {
-    return (await client.query(query, values)).rows as Json[];
+    return (await client.query(query, values)).rows;
   } finally {
     await client.end();
   }

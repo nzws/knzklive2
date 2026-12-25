@@ -38,7 +38,7 @@ export class Encoder {
 
     try {
       await rm(path, { recursive: true });
-    } catch (e) {
+    } catch {
       //
     }
     await mkdir(path, { recursive: true });

@@ -6,7 +6,8 @@ const userToken = new UserToken();
 export const middlewareGetUserId: Middleware = async (ctx, next) => {
   const header = ctx.headers.authorization;
   if (!header || typeof header !== 'string') {
-    return next();
+    await next();
+    return;
   }
 
   const [type, token] = header.split(' ');

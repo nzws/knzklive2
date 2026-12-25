@@ -127,7 +127,7 @@ export const LiveInfoModal: FC<Props> = ({
           });
 
           onClose();
-          onSubmitted && onSubmitted(live, preferMoveTo);
+          onSubmitted?.(live, preferMoveTo);
         } else {
           if (!live?.id) {
             throw new Error('live id is not found');
@@ -152,7 +152,7 @@ export const LiveInfoModal: FC<Props> = ({
           });
 
           onClose();
-          onSubmitted && onSubmitted();
+          onSubmitted?.();
         }
       } catch (e) {
         console.warn(e);

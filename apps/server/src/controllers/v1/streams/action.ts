@@ -92,7 +92,7 @@ export const postV1StreamsAction: APIRoute<
       JSON.stringify({
         type: 'live:update',
         data: lives.getPublic(newLive)
-      } as LiveUpdateUpdate)
+      } satisfies LiveUpdateUpdate)
     );
   }
 

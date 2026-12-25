@@ -47,7 +47,7 @@ export const getV1LivesComment: APIRoute<
   } else {
     const isAccessible = await lives.isAccessibleInformationByUser(
       live,
-      ctx.state.userId as number
+      ctx.state.userId
     );
 
     if (!isAccessible) {

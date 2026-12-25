@@ -59,7 +59,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
       };
       return;
     }
-  } catch (e) {
+  } catch {
     ctx.status = 500;
     ctx.body = {
       code: 500,
@@ -74,7 +74,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
       method: 'PUT',
       body: buffer
     });
-  } catch (e) {
+  } catch {
     ctx.status = 500;
     ctx.body = {
       code: 500,

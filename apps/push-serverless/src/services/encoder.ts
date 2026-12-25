@@ -15,7 +15,6 @@ const LIVE_INPUT = ['-re', '-preset', 'ultrafast', '-tune', 'zerolatency'];
 export class Encoder {
   private rtmp: string;
   private dir: string;
-  private persistentDir: string;
   private streams: {
     type: string;
     stream: Ffmpeg;
@@ -29,7 +28,6 @@ export class Encoder {
   ) {
     this.rtmp = `rtmp://localhost:1935/live/${liveId}_${watchToken}?token=${pushToken}`;
     this.dir = `/tmp/knzklive/static/live/${liveId}_${watchToken}`;
-    this.persistentDir = `/tmp/knzklive/record/${liveId}_${watchToken}`;
   }
 
   async cleanup(removeDir = true) {
@@ -38,7 +36,7 @@ export class Encoder {
     if (removeDir) {
       try {
         await rm(this.dir, { recursive: true });
-      } catch (e) {
+      } catch {
         //
       }
     }
@@ -49,7 +47,7 @@ export class Encoder {
 
     try {
       await rm(path, { recursive: true });
-    } catch (e) {
+    } catch {
       //
     }
     await mkdir(path, { recursive: true });

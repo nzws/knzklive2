@@ -23,7 +23,7 @@ export class JWTCommentViewer extends JWT {
       const payload = await this.verify(token);
 
       return (payload as Payload).liveId === liveId;
-    } catch (e) {
+    } catch {
       return false;
     }
   }

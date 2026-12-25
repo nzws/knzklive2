@@ -270,7 +270,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
         setPlayType(LivePlayType.FlvWs as PlayType<T>);
       }
     } else {
-      const video = url as VideoUrls;
+      const video = url;
       if (playType === VideoPlayType.HlsHq) {
         // todo: lq でフォールバック？
         if (video.hlsHq) {

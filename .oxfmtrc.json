@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "singleQuote": true,
+  "arrowParens": "avoid",
+  "trailingComma": "none",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "apps/web/public/static/vendor",
+    "apps/server/src/generated",
+    "packages/api-types/**/$api.ts",
+    ".yarn",
+    "infra",
+    "yarn.lock"
+  ]
+}

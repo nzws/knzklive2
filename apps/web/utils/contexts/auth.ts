@@ -51,7 +51,7 @@ export const useAuthInProvider = (): Returns => {
     raw: true
   });
   const [requiredRefresh, setRequiredRefresh] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { data: user, error } = useAspidaSWR(client.v1.users.me, {
     headers: {
       Authorization: `Bearer ${token || ''}`

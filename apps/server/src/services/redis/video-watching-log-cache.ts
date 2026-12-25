@@ -62,7 +62,7 @@ export class VideoWatchingLogCache {
         status,
         seek,
         createdAt: Date.now()
-      } as VideoWatchingLog)
+      })
     );
     // 毎日データベースに集計する
     await redis.expire(key, 60 * 60 * 24 * 2);
