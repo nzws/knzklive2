@@ -28,6 +28,39 @@ let backend: Record<string, { status: number; body: unknown }> = {};
 const files = new Map<string, Buffer>();
 const sockets = new Set<WebSocket>();
 
+/**
+ * 配信中のように、FLV を実際の時間に合わせて送る。
+ * 一度に送ると、プレイヤーが末尾まで飛んですぐに再生し終えてしまう
+ */
+const sendFlv = (send: (data: Buffer) => void) => {
+  const file = readFileSync(`${TMP}/media/stream.flv`);
+  const startedAt = Date.now();
+  // ファイルヘッダー（9バイト）と、最初の PreviousTagSize（4バイト）
+  let offset = 13;
+  send(file.subarray(0, offset));
+
+  const timer = setInterval(() => {
+    const begin = offset;
+    while (offset < file.length) {
+      const timestamp =
+        file.readUIntBE(offset + 4, 3) + file.readUInt8(offset + 7) * 2 ** 24;
+      if (timestamp > Date.now() - startedAt) {
+        break;
+      }
+      // タグヘッダー（11バイト）、本体、PreviousTagSize（4バイト）
+      offset += 11 + file.readUIntBE(offset + 1, 3) + 4;
+    }
+    if (offset > begin) {
+      send(file.subarray(begin, offset));
+    }
+    if (offset >= file.length) {
+      clearInterval(timer);
+    }
+  }, 30);
+
+  return () => clearInterval(timer);
+};
+
 const reset = () => {
   requests = [];
   relations = {};
@@ -264,7 +297,11 @@ const listener: http.RequestListener = (req, res) => {
         'Content-Type': 'video/x-flv',
         'Access-Control-Allow-Origin': '*'
       });
-      return res.write(readFileSync(`${TMP}/media/stream.flv`));
+      res.on(
+        'close',
+        sendFlv(data => res.write(data))
+      );
+      return;
     }
 
     if (/^\/(s3|files|host\/[^/]+\/files)\//.test(url.pathname)) {
@@ -314,10 +351,10 @@ new WebSocketServer({ server: tls }).on('connection', (socket, req) => {
 new WebSocketServer({ server: plain }).on('connection', (socket, req) => {
   const url = new URL(req.url || '/', 'http://localhost');
   if (url.pathname.includes('/stream-watch/')) {
-    const file = readFileSync(`${TMP}/media/stream.flv`);
-    for (let i = 0; i < file.length; i += 64 * 1024) {
-      socket.send(file.subarray(i, i + 64 * 1024));
-    }
+    socket.on(
+      'close',
+      sendFlv(data => socket.send(data))
+    );
   } else {
     socket.on('message', data => {
       pushedBytes += (data as Buffer).length;
