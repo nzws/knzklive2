@@ -153,9 +153,12 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     private func notifyEnded(_ message: String) {
         guard UIApplication.shared.applicationState != .active else { return }
         let content = UNMutableNotificationContent()
-        content.title = "配信を終了しました"
+        content.title = "⚠️ 配信が止まりました"
         content.body = message
         content.sound = .default
+        // 集中モード中でもすぐに出し、ロック画面に残す
+        content.interruptionLevel = .timeSensitive
+        content.relevanceScore = 1
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: "broadcast-ended", content: content, trigger: nil)
         )
