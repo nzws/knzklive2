@@ -41,9 +41,8 @@ final class OutageAlert {
         notify("配信が戻りました", "つなぎ直しました。", sound: nil)
     }
 
-    /// 配信をやめた。途切れの知らせを残さない
+    /// 配信をやめた。途切れの知らせも、戻った知らせも残さない
     func stopped() {
-        guard waiting != nil || hasAlerted else { return }
         cancel()
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.notificationID])
     }
