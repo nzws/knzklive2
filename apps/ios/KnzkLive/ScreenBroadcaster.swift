@@ -32,6 +32,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     var onPicked: (() async -> Void)?
     var isMicrophoneMuted = false {
         didSet {
+            microphoneLevel.isMuted = isMicrophoneMuted
             guard let mixer, isMicrophoneMuted != oldValue else { return }
             let settings = makeAudioSettings()
             Task { await mixer.setAudioMixerSettings(settings) }
@@ -46,6 +47,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         }
     }
 
+    private let microphoneLevel = MicrophoneLevel()
     private var settings: BroadcastSettings?
     private var publishURL: URL?
     private var mixer: MediaMixer?
@@ -278,15 +280,16 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         encoder: VideoEncoder,
         mixer: MediaMixer
     ) -> [Task<Void, Never>] {
-        [
+        let level = microphoneLevel
+        return [
             Task.detached(priority: .userInitiated) {
                 for await sample in output.video.stream { encoder.encode(sample) }
             },
             Task.detached(priority: .userInitiated) {
-                await Self.mix(output.appAudio.stream, into: mixer, track: 0)
+                await Self.mix(output.appAudio.stream, into: mixer, track: 0, isMuted: { false })
             },
             Task.detached(priority: .userInitiated) {
-                await Self.mix(output.microphone.stream, into: mixer, track: 1)
+                await Self.mix(output.microphone.stream, into: mixer, track: 1, isMuted: { level.isMuted })
             }
         ]
     }
@@ -294,10 +297,17 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     private nonisolated static func mix(
         _ samples: AsyncStream<CMSampleBuffer>,
         into mixer: MediaMixer,
-        track: UInt8
+        track: UInt8,
+        isMuted: @Sendable () -> Bool
     ) async {
         let interleaver = AudioInterleaver()
         for await sample in samples {
+            // ミキサーの消音は形式が変わると外れることがあるので、渡す前にも声を消す
+            if isMuted(), let data = sample.dataBuffer {
+                CMBlockBufferFillDataBytes(
+                    with: 0, blockBuffer: data, offsetIntoDestination: 0, dataLength: CMBlockBufferGetDataLength(data)
+                )
+            }
             if let audio = interleaver.convert(sample) {
                 await mixer.append(audio.buffer, when: audio.time, track: track)
             } else {
