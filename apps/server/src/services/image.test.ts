@@ -26,6 +26,19 @@ test.each([
   expect(result.metadata.width).toBe(width);
 });
 
+test('カメラの向きの情報どおりに回してから保存する', async () => {
+  const photo = await sharp(await create(400, 200, 1))
+    .jpeg()
+    .withMetadata({ orientation: 6 })
+    .toBuffer();
+  const output = await sharp((await formatImage(photo)).buffer).metadata();
+  expect([output.width, output.height, output.orientation]).toEqual([
+    200,
+    400,
+    undefined
+  ]);
+});
+
 test('画像以外は失敗する', async () => {
   await expect(formatImage(Buffer.from('not an image'))).rejects.toThrow();
 });

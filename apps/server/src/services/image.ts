@@ -19,6 +19,8 @@ export const formatImage = async (buffer: Buffer) => {
 
   const extension = stats.isOpaque ? 'jpeg' : 'png';
   const newBuffer = await image
+    // 向きの情報は保存時に消えるので、先に画像そのものを回しておく
+    .autoOrient()
     .resize({
       width: 1920,
       height: 1080,
