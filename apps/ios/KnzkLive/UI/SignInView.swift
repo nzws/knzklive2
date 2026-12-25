@@ -23,9 +23,14 @@ struct SignInView: View {
             // 増えた分だけロゴが上へ動き、全体が中央に揃う
             if isRevealed {
                 Text("KnzkLive: Streamers")
-                    .font(.headline)
+                    .font(.subheadline.weight(.medium))
+                    .tracking(5)
+                    // 最後の文字の後ろにも間隔が付くので、その分だけ右へ寄せて中央に揃える
+                    .padding(.leading, 5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(Color(hex: 0x5A6880))
-                    .padding(.top, 28)
+                    .padding(.top, 32)
                     .transition(Self.reveal(delay: 0.2))
                 VStack(spacing: 12) {
                     ForEach(Provider.allCases) { button($0) }
