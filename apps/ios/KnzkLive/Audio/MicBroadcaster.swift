@@ -183,11 +183,17 @@ final class MicBroadcaster {
 
     private func publishLoop(target: @MainActor () async throws -> URL, mixer: MediaMixer) async {
         var failures = 0
+        var lastURL: URL?
         while !Task.isCancelled {
             connection = .connecting
+            // 送信先を取り直すのも回線が要るので、先に確かめる
+            if let lastURL { await waitUntilReachable(lastURL) }
+            guard !Task.isCancelled else { return }
             let startedAt = Date()
             do {
-                try await publishOnce(url: try await target(), mixer: mixer)
+                let url = try await target()
+                lastURL = url
+                try await publishOnce(url: url, mixer: mixer)
                 if !Task.isCancelled { log.write("サーバーとの接続が切れました") }
             } catch {
                 let reason = (error as? RTMPConnection.Error).map(String.init(describing:)) ?? error.localizedDescription

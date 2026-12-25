@@ -329,6 +329,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         var failures = 0
         while !Task.isCancelled {
             state = .connecting
+            if failures > 0 { await waitUntilReachable(url) }
+            guard !Task.isCancelled, state != .stopping else { return }
             do {
                 let startedAt = Date()
                 try await publishOnce(url: url, settings: settings, encoder: encoder, mixer: mixer)
