@@ -226,6 +226,11 @@ describe('push-serverless', () => {
     expect(
       (await recorded('/api/v1/clients/multi')).map(r => r.path).sort()
     ).toEqual(clients.map(client => `/api/v1/clients/${client}`));
+
+    // 終了の通知は最後に1度だけ届く
+    await waitForSignal(liveId, 'stream:stop');
+    const actions = (await signals(liveId)).map(s => s.action);
+    expect(actions.indexOf('stream:stop')).toBe(actions.length - 1);
   });
 
   it('server に拒否されたトークンでは配信できない', async () => {

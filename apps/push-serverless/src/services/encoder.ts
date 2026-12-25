@@ -17,6 +17,7 @@ const THUMBNAIL_TIMEOUT = 20 * 1000;
 export class Encoder {
   private rtmp: string;
   private dir: string;
+  private isClosed = false;
   private streams: {
     type: string;
     stream: Ffmpeg;
@@ -33,6 +34,7 @@ export class Encoder {
   }
 
   async cleanup(removeDir = true) {
+    this.isClosed = true;
     await Promise.all(this.streams.map(s => s.onRequestClose()));
 
     if (removeDir) {
@@ -64,6 +66,9 @@ export class Encoder {
 
     const idx = Math.round(Date.now() / 1000);
     const path = await this.cleanupDirectory('high');
+    if (this.isClosed) {
+      return;
+    }
 
     const stream = ffmpeg([
       ...LIVE_INPUT,
@@ -106,11 +111,7 @@ export class Encoder {
     this.streams.push({
       type: 'high',
       stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
-      }
+      onRequestClose: () => stream.stop()
     });
 
     return stream;
@@ -123,6 +124,9 @@ export class Encoder {
 
     const idx = Math.round(Date.now() / 1000);
     const path = await this.cleanupDirectory('low');
+    if (this.isClosed) {
+      return;
+    }
 
     const stream = ffmpeg([
       ...LIVE_INPUT,
@@ -171,11 +175,7 @@ export class Encoder {
     this.streams.push({
       type: 'low',
       stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
-      }
+      onRequestClose: () => stream.stop()
     });
 
     return stream;
@@ -188,6 +188,9 @@ export class Encoder {
 
     const idx = Math.round(Date.now() / 1000);
     const path = await this.cleanupDirectory('audio');
+    if (this.isClosed) {
+      return;
+    }
 
     const stream = ffmpeg([
       ...LIVE_INPUT,
@@ -229,11 +232,7 @@ export class Encoder {
     this.streams.push({
       type: 'audio',
       stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
-      }
+      onRequestClose: () => stream.stop()
     });
 
     return stream;
@@ -281,11 +280,7 @@ export class Encoder {
     this.streams.push({
       type: 'rtmp',
       stream,
-      onRequestClose() {
-        stream.kill('SIGKILL');
-
-        return Promise.resolve();
-      }
+      onRequestClose: () => stream.stop()
     });
 
     return stream;

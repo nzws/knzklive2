@@ -4,7 +4,7 @@ import WebSocket from 'ws';
 import { Encoder } from '../services/encoder';
 import { Readable } from 'stream';
 import { checkToken } from '../utils/api';
-import { redact } from '../utils/redact';
+import { describeError, withoutQuery } from '../utils/redact';
 
 const streamPushRegexp =
   /^\/api\/externals\/websocket\/v1\/stream-push\/(\d+)\/?$/;
@@ -34,13 +34,13 @@ export class Streaming {
 
       void (async () => {
         try {
-          console.log('websocket connected', redact(req.url || ''));
+          console.log('websocket connected', withoutQuery(req.url || ''));
 
           if (req.url) {
             await this.handleConnection(socket, req.url);
           }
         } catch (e) {
-          console.warn(e);
+          console.warn(describeError(e));
           socket.close();
         }
       })();
@@ -48,7 +48,7 @@ export class Streaming {
   }
 
   private async handleConnection(socket: WebSocket, Url: string) {
-    const url = new URL(Url, process.env.SERVER_ENDPOINT);
+    const url = new URL(Url, 'http://localhost');
     const watchToken = url.searchParams.get('watchToken') || undefined;
     const token = url.searchParams.get('token') || undefined;
 

@@ -58,7 +58,7 @@ export class Streaming {
   }
 
   private async handleConnection(socket: WebSocket, Url: string) {
-    const url = new URL(Url, process.env.SERVER_ENDPOINT);
+    const url = new URL(Url, 'http://localhost');
 
     const live = liveUpdateRegexp.exec(url.pathname);
     if (live) {

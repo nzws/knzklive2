@@ -1,6 +1,7 @@
 import { ChildProcess, spawn } from 'child_process';
 import { EventEmitter } from 'events';
 import { Readable } from 'stream';
+import { redact } from '../utils/redact';
 
 type Events = {
   start: [command: string];
@@ -14,6 +15,9 @@ export class Ffmpeg extends EventEmitter<Events> {
   private process?: ChildProcess;
   /** エラーの原因を伝えるための、出力の末尾 */
   private lastLines: string[] = [];
+  /** 改行がまだ届いていない行 */
+  private pendingLine = '';
+  private readonly closed: Promise<void>;
 
   constructor(
     private readonly path: string,
@@ -21,6 +25,10 @@ export class Ffmpeg extends EventEmitter<Events> {
     private readonly input?: Readable
   ) {
     super();
+    this.closed = new Promise(resolve => {
+      this.once('end', () => resolve());
+      this.once('error', () => resolve());
+    });
   }
 
   run() {
@@ -43,10 +51,14 @@ export class Ffmpeg extends EventEmitter<Events> {
     };
 
     child.on('spawn', () =>
-      this.emit('start', [this.path, ...this.args].join(' '))
+      this.emit('start', redact([this.path, ...this.args].join(' ')))
     );
-    child.on('error', settle);
+    // 元のエラーには引数がすべて含まれる
+    child.on('error', (e: NodeJS.ErrnoException) =>
+      settle(new Error(`failed to start ffmpeg: ${e.code}`))
+    );
     child.on('close', (code, signal) => {
+      this.handleOutput('\n');
       if (signal) {
         settle(new Error(`ffmpeg was killed with signal ${signal}`));
       } else if (code) {
@@ -72,17 +84,26 @@ export class Ffmpeg extends EventEmitter<Events> {
     this.process?.kill(signal);
   }
 
+  /** 強制終了し、プロセスが終わるまで待つ */
+  async stop() {
+    this.kill('SIGKILL');
+    await this.closed;
+  }
+
   /** 出力ファイルを正しく閉じてから終了させる */
   quit() {
     this.process?.stdin?.write('q');
   }
 
   private handleOutput(chunk: string) {
-    for (const line of chunk.split(/[\r\n]+/).map(l => l.trim())) {
+    const lines = (this.pendingLine + chunk).split(/[\r\n]+/);
+    this.pendingLine = lines.pop() || '';
+
+    for (const line of lines.map(l => l.trim())) {
       if (line.startsWith('frame=')) {
         this.emit('progress', line);
       } else if (line) {
-        this.lastLines = [...this.lastLines, line].slice(-10);
+        this.lastLines = [...this.lastLines, redact(line)].slice(-10);
       }
     }
   }

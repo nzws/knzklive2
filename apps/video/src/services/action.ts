@@ -4,6 +4,7 @@ import { download } from './downloader';
 import { Encoder, getDirectory } from './encoder';
 import { sessions } from '../utils/sessions';
 import { getDirectorySize, getQuotaFreeSize } from './file-io';
+import { describeError } from '../utils/redact';
 
 export class Action {
   static async publishRecording(
@@ -13,13 +14,16 @@ export class Action {
     originalBytes: string
   ) {
     try {
-      void client.v1.internals.video.signal.$post({
-        body: {
-          liveId,
-          action: 'record:processing',
-          serverToken
-        }
-      });
+      // 完了の通知より後に届かないように待つ
+      await client.v1.internals.video.signal
+        .$post({
+          body: {
+            liveId,
+            action: 'record:processing',
+            serverToken
+          }
+        })
+        .catch(e => console.warn(describeError(e)));
 
       await mkdir(`/home/node/recordings`, { recursive: true });
       const path = `/home/node/recordings/${liveId}_${watchToken}.mp4`;
@@ -67,7 +71,7 @@ export class Action {
       try {
         await rm(path);
       } catch (e) {
-        console.warn(e);
+        console.warn(describeError(e));
       }
 
       const currentCacheSize = await getDirectorySize(
@@ -85,7 +89,7 @@ export class Action {
 
       void Action.checkQuota();
     } catch (e) {
-      console.warn(e);
+      console.warn(describeError(e));
 
       void client.v1.internals.video.signal.$post({
         body: {
@@ -116,7 +120,10 @@ export class Action {
             exceededSize: free.toString()
           }
         });
-      console.log('checkQuota: outdatedLives', outdatedLives);
+      console.log(
+        'checkQuota: outdatedLives',
+        outdatedLives.map(live => live.liveId)
+      );
 
       if (outdatedLives.length === 0) {
         console.warn('checkQuota: no outdated lives, but quota exceeded');
@@ -127,7 +134,7 @@ export class Action {
         void Action.unpublishRecording(live.liveId, live.watchToken);
       }
     } catch (e) {
-      console.warn('checkQuota failed', e);
+      console.warn('checkQuota failed', describeError(e));
     }
   }
 
@@ -149,7 +156,7 @@ export class Action {
         }
       });
     } catch (e) {
-      console.warn(e);
+      console.warn(describeError(e));
 
       void client.v1.internals.video.signal.$post({
         body: {

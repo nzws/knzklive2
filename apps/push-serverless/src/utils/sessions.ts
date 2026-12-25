@@ -1,5 +1,6 @@
 import { Encoder } from '../services/encoder';
 import { kickoffClient } from '../services/srs-api';
+import { describeError } from './redact';
 
 export const sessions = new Map<
   number,
@@ -34,21 +35,19 @@ export const rejectSession = async (liveId: number) => {
   // 待っている間に始まった配信を消さないよう、先に取り除く
   sessions.delete(liveId);
 
-  try {
-    void session.encoder.cleanup();
-  } catch (e) {
-    console.warn('cleanup error', liveId, e);
-  }
-
   if (session.heartbeatInterval) {
     clearInterval(session.heartbeatInterval);
   }
 
-  try {
-    await kickoffClient(session.clientId);
-  } catch (e) {
-    console.warn('kickoff client failed', e);
-  }
+  await Promise.all([
+    // 出力先は次の配信でも使うので、消し終わるまで待つ
+    session.encoder
+      .cleanup()
+      .catch(e => console.warn('cleanup error', liveId, describeError(e))),
+    kickoffClient(session.clientId).catch(e =>
+      console.warn('kickoff client failed', e)
+    )
+  ]);
 
   return session;
 };

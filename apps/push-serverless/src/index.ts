@@ -10,10 +10,11 @@ import { apiInternalOnUnPublish } from './controllers/internal/on_unpublish';
 import { Streaming } from './streaming';
 import * as Sentry from '@sentry/node';
 import { isServerIdling } from './utils/sessions';
+import { describeError, withoutQuery } from './utils/redact';
 
 // 完了を待たない処理（通知の送信など）の失敗はログに残して続行する
 process.on('unhandledRejection', e => {
-  console.error('unhandled rejection', e);
+  console.error('unhandled rejection', describeError(e));
 });
 
 const dsn = process.env.SENTRY_DSN;
@@ -22,6 +23,10 @@ if (dsn) {
   Sentry.init({
     dsn,
     integrations: [
+      // SRS への接続先には視聴用のトークンが含まれる
+      Sentry.nativeNodeFetchIntegration({
+        ignoreOutgoingRequests: url => url.startsWith('http://localhost')
+      }),
       Sentry.captureConsoleIntegration({
         levels: ['error', 'warn']
       })
@@ -31,6 +36,7 @@ if (dsn) {
     dataCollection: {
       userInfo: false,
       cookies: false,
+      httpHeaders: false,
       httpBodies: [],
       urlQueryParams: false,
       databaseQueryData: false,
@@ -42,7 +48,11 @@ if (dsn) {
 
 const app = new Koa();
 app.use(bodyParser());
-app.use(logger());
+app.use(
+  logger((_, [format, method, url, ...rest]) =>
+    console.log(format, method, withoutQuery(url), ...rest)
+  )
+);
 
 Sentry.setupKoaErrorHandler(app);
 

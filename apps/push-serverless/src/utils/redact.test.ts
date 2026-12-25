@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { redact } from './redact';
+import { describeError, redact, withoutQuery } from './redact';
 
 const token = '0123456789abcdef0123456789abcdef';
 
@@ -19,4 +19,18 @@ test.each([
   ['frame= 100 fps=30', 'frame= 100 fps=30']
 ])('%s', (input, expected) => {
   expect(redact(input)).toBe(expected);
+});
+
+test('エラーに含まれるパスからも取り除く', () => {
+  const error = Object.assign(new Error('ENOENT'), {
+    path: `/home/node/static/12_${token}`
+  });
+  expect(describeError(error)).toContain('/home/node/static/12_***');
+  expect(describeError(error)).not.toContain(token);
+});
+
+test('クエリを取り除く', () => {
+  expect(withoutQuery(`/stream-watch/12?%74oken=${token}`)).toBe(
+    '/stream-watch/12'
+  );
 });

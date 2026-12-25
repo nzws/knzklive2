@@ -1,6 +1,6 @@
 import { Middleware } from 'koa';
 import { SRSPublishCallback } from '../../types';
-import { checkToken, client, serverToken } from '../../utils/api';
+import { checkToken } from '../../utils/api';
 import { Action } from '../../services/action';
 
 export const apiInternalOnPublish: Middleware = async ctx => {
@@ -28,7 +28,11 @@ export const apiInternalOnPublish: Middleware = async ctx => {
     return;
   }
 
-  if (!(await checkToken(liveId, watchToken, token))) {
+  const endedCount = Action.getEndedCount(liveId);
+  if (
+    !(await checkToken(liveId, watchToken, token)) ||
+    Action.getEndedCount(liveId) !== endedCount
+  ) {
     ctx.status = 401;
     ctx.body = {
       code: 401,
@@ -37,15 +41,20 @@ export const apiInternalOnPublish: Middleware = async ctx => {
     return;
   }
 
-  await Action.startStream(liveId, watchToken, body.client_id, body.stream_id);
-
-  void client.v1.internals.push.action.$post({
-    body: {
-      liveId,
-      action: 'stream:start',
-      serverToken
-    }
-  });
+  const isStarted = await Action.startStream(
+    liveId,
+    watchToken,
+    body.client_id,
+    body.stream_id
+  );
+  if (!isStarted) {
+    ctx.status = 409;
+    ctx.body = {
+      code: 409,
+      message: 'Stream was replaced or ended'
+    };
+    return;
+  }
 
   ctx.status = 200;
   ctx.body = {

@@ -1,6 +1,5 @@
 import { Middleware } from 'koa';
 import { SRSUnPublishCallback } from '../../types';
-import { client, serverToken } from '../../utils/api';
 import { Action } from '../../services/action';
 
 export const apiInternalOnUnPublish: Middleware = async ctx => {
@@ -25,15 +24,7 @@ export const apiInternalOnUnPublish: Middleware = async ctx => {
     return;
   }
 
-  if (await Action.stopStream(liveId, body.client_id)) {
-    void client.v1.internals.push.action.$post({
-      body: {
-        liveId,
-        action: 'stream:stop',
-        serverToken
-      }
-    });
-  }
+  await Action.stopStream(liveId, body.client_id);
 
   ctx.status = 200;
   ctx.body = {

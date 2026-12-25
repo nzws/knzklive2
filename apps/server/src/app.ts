@@ -16,7 +16,12 @@ export const app = async (): Promise<void> => {
 
   app.use(middlewareCatch);
   app.use(bodyParser());
-  app.use(logger());
+  app.use(
+    logger((_, [format, method, url, ...rest]) =>
+      // クエリには認可コードなどが含まれる
+      console.log(format, method, url.split('?')[0], ...rest)
+    )
+  );
   app.use(cors());
   app.use(middlewareGetUserId);
 
