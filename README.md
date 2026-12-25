@@ -50,13 +50,9 @@ WIP
 
 ## Build status
 
-[![Staging - x64](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml/badge.svg)](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml)
+[![Staging](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml/badge.svg)](https://github.com/nzws/knzklive2/actions/workflows/release-stg.yml)
 
-[![Production - x64](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml/badge.svg?branch=production)](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml)
-
-[![CircleCI](https://img.shields.io/circleci/build/github/nzws/knzklive2/main?label=Release%20-%20staging%2Farm64)](https://dl.circleci.com/status-badge/redirect/gh/nzws/knzklive2/tree/main)
-
-[![CircleCI](https://img.shields.io/circleci/build/github/nzws/knzklive2/production?label=Release%20-%20production%2Farm64)](https://dl.circleci.com/status-badge/redirect/gh/nzws/knzklive2/tree/production)
+[![Production](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml/badge.svg?branch=production)](https://github.com/nzws/knzklive2/actions/workflows/release-prod.yml)
 
 ## License
 

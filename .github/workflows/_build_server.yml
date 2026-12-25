@@ -30,7 +30,16 @@ on:
 
 jobs:
   build-server:
-    runs-on: ubuntu-latest
+    name: build-server (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -45,7 +54,7 @@ jobs:
           context: .
           file: ./apps/server/Dockerfile
           push: true
-          platforms: linux/amd64
-          tags: ghcr.io/nzws/knzklive2-server:${{ inputs.tag }}-amd64
-          cache-from: type=registry,ref=ghcr.io/nzws/knzklive2-server:${{ inputs.tag }}-amd64
+          platforms: linux/${{ matrix.arch }}
+          tags: ghcr.io/nzws/knzklive2-server:${{ inputs.tag }}-${{ matrix.arch }}
+          cache-from: type=registry,ref=ghcr.io/nzws/knzklive2-server:${{ inputs.tag }}-${{ matrix.arch }}
           cache-to: type=inline
