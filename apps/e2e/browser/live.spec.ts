@@ -193,10 +193,11 @@ test('未ログインでは閲覧のみできる', async ({ page }) => {
 test('オートモデレーションで非表示にする', async ({ page, context }) => {
   const streamer = await loginAsStreamer();
   const live = await startedLive(streamer);
+  await pushAction(live.id, 'stream:start');
   const viewer = await login();
-  const comment = (content: string) =>
+  const comment = (content: string, { token } = viewer) =>
     api('POST', `/v1/lives/${live.id}/comments`, {
-      token: viewer.token,
+      token,
       body: { content }
     });
   await signInAs(context, streamer);
@@ -209,10 +210,23 @@ test('オートモデレーションで非表示にする', async ({ page, conte
     activeTab(page).getByRole('cell', { name: '禁止ワード' })
   ).toBeVisible();
 
+  // 映像に重ねて流れるコメント
+  const danmaku = page.locator('.box2d');
+  // 描画の準備ができるまでに届いたものは流れない
+  await expect(async () => {
+    await comment('最初のコメント', streamer);
+    await expect(danmaku.first()).toHaveText('最初のコメント', {
+      timeout: 1000
+    });
+  }).toPass();
+
   await comment('これは禁止ワードです');
   await expect(page.getByText('モデレーションにより非表示')).toHaveCount(1);
   await comment('普通のコメント');
-  await expect(page.getByText('普通のコメント')).toBeVisible();
+  await expect(page.getByText('普通のコメント').last()).toBeVisible();
+  await expect(danmaku.filter({ hasText: '普通のコメント' })).toHaveCount(1);
+  // 時間がたつと消えるので、待たずに確かめる
+  expect(await danmaku.allTextContents()).not.toContain('これは禁止ワードです');
 
   await openCommentMenu(page, '普通のコメント');
   await page
