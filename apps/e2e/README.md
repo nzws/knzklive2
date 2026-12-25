@@ -11,7 +11,8 @@ Mastodon / Misskey、S3、SRS、GitHub などの外部サービスはローカ�
 
 ## 準備
 
-- PostgreSQL と Redis、openssl が必要です。既定の接続先は `support/config.ts` にあり、環境変数で変更できます。
+- PostgreSQL と Redis、openssl、redis-cli が必要です。既定の接続先は `support/config.ts` にあり、環境変数で変更できます。
+- video は本番のコンテナと同じ `/home/node` に書き込みます。`sudo install -d -o "$USER" /home/node` などで、書き込めるようにしておいてください。
 - **接続先のデータベース `knzklive_e2e` と Redis の DB 9 は、実行のたびに空にされます。**
 
 ```bash

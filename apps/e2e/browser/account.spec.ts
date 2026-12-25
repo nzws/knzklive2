@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test';
-import { WEB_URL } from '../support/config.ts';
+import type { BrowserContext, Page } from '@playwright/test';
+import { SERVER_URL, WEB_URL } from '../support/config.ts';
 import {
   api,
   login,
@@ -26,20 +26,35 @@ const openLogin = async (page: Page, type: keyof typeof DOMAINS) => {
   return dialog.getByRole('button', { name: 'ログイン' });
 };
 
-test('Mastodon でログインし、ログアウトする', async ({ page, context }) => {
-  const name = uniqueName();
-  await context.route(
-    `https://${DOMAINS.Mastodon}/oauth/authorize**`,
-    route => {
-      const { searchParams } = new URL(route.request().url());
-      const redirect = searchParams.get('redirect_uri');
-      const state = searchParams.get('state');
-      return route.fulfill({
+/**
+ * 認可画面の代わりに、`answer` が返す URL へ移動させる。
+ * リダイレクト先への通信は route で受け取れないので、サーバーの応答を書き換える
+ */
+const answerAuthorize = (
+  context: BrowserContext,
+  type: keyof typeof DOMAINS,
+  answer: (url: URL) => string
+) =>
+  context.route(
+    `${SERVER_URL}/v1/auth/${type.toLowerCase()}/login**`,
+    async route => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      const url = new URL(response.headers().location || '');
+      expect(url.host).toBe(DOMAINS[type]);
+      await route.fulfill({
         status: 302,
-        headers: { Location: `${redirect}?code=code-${name}&state=${state}` }
+        headers: { Location: answer(url) }
       });
     }
   );
+
+test('Mastodon でログインし、ログアウトする', async ({ page, context }) => {
+  const name = uniqueName();
+  await answerAuthorize(context, 'Mastodon', ({ pathname, searchParams }) => {
+    expect(pathname).toBe('/oauth/authorize');
+    const redirect = searchParams.get('redirect_uri');
+    return `${redirect}?code=code-${name}&state=${searchParams.get('state')}`;
+  });
 
   await (await openLogin(page, 'Mastodon')).click();
   await expect(page.getByText('ログインしました')).toBeVisible();
@@ -63,15 +78,10 @@ test('Mastodon でログインし、ログアウトする', async ({ page, conte
 });
 
 test('Misskey でログインする', async ({ page, context }) => {
-  await context.route(`https://${DOMAINS.Misskey}/miauth/**`, route => {
-    const url = new URL(route.request().url());
-    const session = url.pathname.split('/').pop();
-    return route.fulfill({
-      status: 302,
-      headers: {
-        Location: `${url.searchParams.get('callback')}&session=${session}`
-      }
-    });
+  await answerAuthorize(context, 'Misskey', ({ pathname, searchParams }) => {
+    expect(pathname).toMatch(/^\/miauth\/[0-9a-f-]{36}$/);
+    const session = pathname.split('/').pop();
+    return `${searchParams.get('callback')}&session=${session}`;
   });
 
   await (await openLogin(page, 'Misskey')).click();
@@ -85,17 +95,11 @@ test('始めたログインと一致しない応答は受け付けない', async
   context
 }) => {
   // 認可画面の代わり。ログインの応答はテストから直接送る
-  let authorizeUrl = '';
-  await context.route(
-    `https://${DOMAINS.Mastodon}/oauth/authorize**`,
-    route => {
-      authorizeUrl = route.request().url();
-      return route.fulfill({
-        status: 302,
-        headers: { Location: `${WEB_URL}/about` }
-      });
-    }
-  );
+  let state = '';
+  await answerAuthorize(context, 'Mastodon', ({ searchParams }) => {
+    state = searchParams.get('state') || '';
+    return `${WEB_URL}/about`;
+  });
   const popupPromise = page.waitForEvent('popup');
   await (await openLogin(page, 'Mastodon')).click();
   const popup = await popupPromise;
@@ -103,8 +107,7 @@ test('始めたログインと一致しない応答は受け付けない', async
   const opener = await popup.evaluate(() => window.opener as unknown);
   expect(opener).toBeNull();
 
-  const { searchParams } = new URL(authorizeUrl);
-  const state = searchParams.get('state') || '';
+  expect(state).not.toBe('');
   for (const query of [
     `state=${state}&domain=${DOMAINS.Misskey}`,
     `state=${'x'.repeat(36)}&domain=${DOMAINS.Mastodon}`
