@@ -42,9 +42,10 @@ jobs:
           cache: yarn
 
       - run: yarn install --immutable
+      # lint は Prisma などの生成コードの型も見るので、先にビルドする
+      - run: yarn turbo:build
       - run: yarn lint
       - run: yarn turbo:lint
-      - run: yarn turbo:build
       - run: yarn turbo:test
 
       - run: yarn workspace e2e test:api
