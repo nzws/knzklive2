@@ -200,6 +200,7 @@ struct CreateLiveView: View {
 
     private func create() {
         isCreating = true
+        Task { await PushServer.wakeLastUsed() }
         Task {
             defer { isCreating = false }
             do {

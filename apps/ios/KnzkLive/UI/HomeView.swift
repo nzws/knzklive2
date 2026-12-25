@@ -82,7 +82,8 @@ struct HomeView: View {
                     if let url = URL(string: me.url) {
                         Link(destination: url) {
                             Text(me.name)
-                            Text(me.account)
+                            // 表示名がない人は、名前の代わりにアカウントが出ている
+                            if me.name != me.account { Text(me.account) }
                         }
                     }
                 }

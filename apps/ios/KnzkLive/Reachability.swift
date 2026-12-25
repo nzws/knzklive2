@@ -47,3 +47,36 @@ private nonisolated func canConnect(to endpoint: NWEndpoint, within limit: Durat
     // 取り消されたときは nil で抜ける
     return await results.first { _ in true } ?? false
 }
+
+/// 配信サーバーは、配信がないと自動で止まり、アクセスがあると起きる。
+/// 起きる途中でつなぐと最初の接続が失敗するので、始める前に起こして、準備ができるまで待つ。
+nonisolated enum PushServer {
+    private static let hostKey = "pushHost"
+
+    /// 前回と同じサーバーを使うことが多いので、送信先が決まる前から起こしておく
+    static func wakeLastUsed() async {
+        guard let host = UserDefaults.standard.string(forKey: hostKey) else { return }
+        await wake(host, limit: .seconds(10))
+    }
+
+    /// 起きなくても、limit を過ぎたら先へ進む。つなぎ直しは呼び出し側で行う
+    static func waitUntilAwake(_ url: URL, limit: Duration = .seconds(10)) async {
+        // rtmp は手元のサーバーで、止まることがない
+        guard url.scheme == "rtmps", let host = url.host() else { return }
+        UserDefaults.standard.set(host, forKey: hostKey)
+        await wake(host, limit: limit)
+    }
+
+    private static func wake(_ host: String, limit: Duration) async {
+        guard let url = URL(string: "https://\(host)/api/externals/") else { return }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        request.httpMethod = "GET"
+        let deadline = ContinuousClock.now + limit
+        while !Task.isCancelled, ContinuousClock.now < deadline {
+            // 配信を受け付ける処理が動いていれば 404、まだなら 502 などが返る
+            if let (_, response) = try? await URLSession.shared.data(for: request),
+               let status = (response as? HTTPURLResponse)?.statusCode, status < 500 { return }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
+}

@@ -192,6 +192,10 @@ final class MicBroadcaster {
             let startedAt = Date()
             do {
                 let url = try await target()
+                if lastURL == nil {
+                    await PushServer.waitUntilAwake(url)
+                    try Task.checkCancellation()
+                }
                 lastURL = url
                 try await publishOnce(url: url, mixer: mixer)
                 if !Task.isCancelled { log.write("サーバーとの接続が切れました") }
