@@ -83,10 +83,15 @@ describe('push-serverless', () => {
     );
   });
 
-  const publish = (id: number, watchToken: string, token: string) =>
+  const publish = (
+    id: number,
+    watchToken: string,
+    token: string,
+    clientId = 'client1'
+  ) =>
     call('/api/v1/on_publish', {
       action: 'on_publish',
-      client_id: 'client1',
+      client_id: clientId,
       stream: `${id}_${watchToken}`,
       stream_id: 'stream1',
       param: `?token=${token}`
@@ -202,6 +207,25 @@ describe('push-serverless', () => {
     expect(await recorded('/api/v1/clients/client1')).toMatchObject([
       { method: 'DELETE' }
     ]);
+  });
+
+  it('つなぎ直しが重なっても、終了時にすべての接続を閉じる', async () => {
+    const { liveId, watchToken, token } = await issueToken();
+    const clients = ['multi1', 'multi2', 'multi3', 'multi4'];
+
+    await publish(liveId, watchToken, token, clients[0]);
+    await Promise.all(
+      clients.slice(1).map(client => publish(liveId, watchToken, token, client))
+    );
+    await call('/api/externals/v1/action', {
+      liveId,
+      action: 'end',
+      serverToken: SERVER_TOKEN
+    });
+
+    expect(
+      (await recorded('/api/v1/clients/multi')).map(r => r.path).sort()
+    ).toEqual(clients.map(client => `/api/v1/clients/${client}`));
   });
 
   it('server に拒否されたトークンでは配信できない', async () => {

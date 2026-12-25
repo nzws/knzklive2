@@ -31,6 +31,8 @@ export const rejectSession = async (liveId: number) => {
     console.warn('session not found', liveId);
     return;
   }
+  // 待っている間に始まった配信を消さないよう、先に取り除く
+  sessions.delete(liveId);
 
   try {
     void session.encoder.cleanup();

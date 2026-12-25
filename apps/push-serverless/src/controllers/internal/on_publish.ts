@@ -15,11 +15,11 @@ export const apiInternalOnPublish: Middleware = async ctx => {
     return;
   }
 
-  const [LiveId, watchToken] = body.stream.split('_');
+  const [LiveId, watchToken, ...rest] = body.stream.split('_');
   const liveId = parseInt(LiveId, 10);
   // todo: 仮
   const token = body.param.replace('?token=', '');
-  if (!liveId || !token) {
+  if (!liveId || !token || rest.length) {
     ctx.status = 400;
     ctx.body = {
       code: 400,

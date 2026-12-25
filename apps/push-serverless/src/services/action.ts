@@ -11,11 +11,7 @@ export class Action {
     clientId: string,
     streamId: string
   ) {
-    const currentSession = sessions.get(liveId);
-    if (currentSession) {
-      await rejectSession(liveId);
-      sessions.delete(liveId);
-    }
+    const rejected = sessions.has(liveId) ? rejectSession(liveId) : undefined;
 
     const internalToken = generateToken();
     const encoder = new Encoder(liveId, watchToken, internalToken);
@@ -43,14 +39,16 @@ export class Action {
       1000 * 15
     );
 
-    sessions.set(liveId, {
-      clientId,
-      encoder,
-      internalToken,
-      heartbeatInterval
-    });
+    // 同時に始まった配信どうしで上書きしないよう、待つ前に登録する
+    const session = { clientId, encoder, internalToken, heartbeatInterval };
+    sessions.set(liveId, session);
+    await rejected;
 
     setTimeout(() => {
+      if (sessions.get(liveId) !== session) {
+        return;
+      }
+
       void encoder.encodeToHighQualityHls();
       void encoder.encodeToLowQualityHls();
       void encoder.encodeToAudio();
@@ -68,7 +66,6 @@ export class Action {
     }
 
     await rejectSession(liveId);
-    sessions.delete(liveId);
     return true;
   }
 
@@ -80,12 +77,7 @@ export class Action {
   }
 
   static async endLive(liveId: number) {
-    const session = await rejectSession(liveId);
-    if (!session) {
-      lives.delete(liveId);
-      return;
-    }
     lives.delete(liveId);
-    sessions.delete(liveId);
+    await rejectSession(liveId);
   }
 }
