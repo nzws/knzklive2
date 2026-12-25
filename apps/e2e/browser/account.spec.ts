@@ -1,0 +1,144 @@
+import type { Page } from '@playwright/test';
+import {
+  api,
+  login,
+  loginAsStreamer,
+  recorded,
+  sql,
+  uniqueName,
+  until
+} from '../support/helpers.ts';
+import {
+  DOMAINS,
+  expect,
+  openUserMenu,
+  signInAs,
+  test
+} from '../support/browser.ts';
+
+const openLogin = async (page: Page, type: keyof typeof DOMAINS) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'ログイン' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: type }).click();
+  await dialog.getByRole('textbox').fill(DOMAINS[type]);
+  return dialog.getByRole('button', { name: 'ログイン' });
+};
+
+test('Mastodon でログインし、ログアウトする', async ({ page, context }) => {
+  const name = uniqueName();
+  await context.route(
+    `https://${DOMAINS.Mastodon}/oauth/authorize**`,
+    route => {
+      const redirect = new URL(route.request().url()).searchParams.get(
+        'redirect_uri'
+      );
+      return route.fulfill({
+        status: 302,
+        headers: { Location: `${redirect}?code=code-${name}` }
+      });
+    }
+  );
+
+  await (await openLogin(page, 'Mastodon')).click();
+  await expect(page.getByText('ログインしました')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // 再読み込みしてもログイン状態が続く
+  await page.reload();
+  await openUserMenu(page, { id: 0, name, token: '' });
+  await expect(page.getByText(`👋 ${name} display 👋`)).toBeVisible();
+  await page.getByRole('menuitem', { name: 'ログアウト' }).click();
+  await expect(page.getByText('ログアウトしました')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ログイン' })).toBeVisible();
+  await until(async () =>
+    (await recorded(`/host/${DOMAINS.Mastodon}/oauth/revoke`)).some(r =>
+      JSON.stringify(r.body).includes(`token-${name}`)
+    )
+  );
+  expect(
+    await page.evaluate(() => localStorage.getItem('knzklive-token'))
+  ).toBeNull();
+});
+
+test('Misskey でログインする', async ({ page, context }) => {
+  await context.route(`https://${DOMAINS.Misskey}/miauth/**`, route => {
+    const url = new URL(route.request().url());
+    const session = url.pathname.split('/').pop();
+    return route.fulfill({
+      status: 302,
+      headers: {
+        Location: `${url.searchParams.get('callback')}?session=${session}`
+      }
+    });
+  });
+
+  await (await openLogin(page, 'Misskey')).click();
+  await expect(page.getByText('ログインしました')).toBeVisible();
+  await openUserMenu(page, { id: 0, name: 'misaki', token: '' });
+  await expect(page.getByText('👋 misaki display 👋')).toBeVisible();
+});
+
+test('不正なドメインではログインを始めない', async ({ page }) => {
+  const submit = await openLogin(page, 'Mastodon');
+  const input = page.getByRole('dialog').getByRole('textbox');
+  await input.fill('https://example.com/');
+  await submit.click();
+  await expect(page.getByText(/無効なドメインです/)).toBeVisible();
+
+  await input.fill('');
+  await submit.click();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('招待コードでテナントを作り、設定を変更する', async ({
+  page,
+  context
+}) => {
+  const user = await login();
+  await signInAs(context, user);
+  const invite = uniqueName('invite');
+  await sql(
+    `INSERT INTO "Invite" ("inviteId", "updatedAt") VALUES ($1, now())`,
+    [invite]
+  );
+
+  await page.goto('/');
+  await openUserMenu(page, user);
+  await page.getByRole('menuitem', { name: '個人アカウント設定' }).click();
+  await page.waitForURL('/account/settings');
+  const submit = page.getByRole('button', { name: 'テナントを作成' });
+  await page.getByLabel('招待コード').first().fill('wrong');
+  await submit.click();
+  await expect(page.getByText('エラーが発生しました')).toBeVisible();
+
+  await page.getByLabel('招待コード').first().fill(invite);
+  await submit.click();
+  await page.waitForURL(`/@${user.name}/settings`);
+  await expect(page.getByText('KnzkLive の配信者になりました🎉')).toBeVisible();
+
+  const name = page.getByLabel('チャンネル表示名');
+  await expect(page.getByLabel('チャンネルID')).toHaveValue(user.name);
+  await name.fill('テストチャンネル');
+  await page.getByLabel('Webhook URL').fill('https://hook.example.com/test');
+  await page.getByText('トップページや他のページで配信を表示する').click();
+  await page.getByRole('button', { name: '保存' }).click();
+  await until(async () => {
+    const { body } = await api('GET', `/v1/tenants/find/${user.name}`);
+    return body.displayName === 'テストチャンネル';
+  });
+
+  await page.reload();
+  await expect(name).toHaveValue('テストチャンネル');
+  await expect(page.getByLabel('Webhook URL')).toHaveValue(
+    'https://hook.example.com/test'
+  );
+  await expect(page.getByRole('checkbox')).not.toBeChecked();
+});
+
+test('配信者は招待コードを発行できる', async ({ page, context }) => {
+  await signInAs(context, await loginAsStreamer());
+  await page.goto('/account/settings');
+  await page.getByRole('button', { name: '招待コードを作成' }).click();
+  await expect(page.locator('tbody code')).toHaveText(/^\S{8,}$/);
+});

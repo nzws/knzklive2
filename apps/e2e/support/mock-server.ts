@@ -23,6 +23,7 @@ let requests: RecordedRequest[] = [];
 let relations: Record<string, Relation> = {};
 let streamingMessages: unknown[] = [];
 let srsStream: unknown;
+let pushedBytes = 0;
 let backend: Record<string, { status: number; body: unknown }> = {};
 const files = new Map<string, Buffer>();
 const sockets = new Set<WebSocket>();
@@ -148,6 +149,8 @@ const handleControl = (req: RecordedRequest): [number, unknown] => {
     case '/__control/backend':
       backend = { ...backend, ...body };
       return [200, {}];
+    case '/__control/pushed-bytes':
+      return [200, pushedBytes];
     case '/__control/streaming/messages':
       return [200, streamingMessages];
     case '/__control/streaming/send':
@@ -205,6 +208,32 @@ const listener: http.RequestListener = (req, res) => {
       return send(...handleFediverse(host, recorded));
     }
 
+    // HLS（配信エージェントと動画変換サーバーの代役）
+    if (/^\/static\/.+\.m3u8$/.test(url.pathname)) {
+      const isLive = url.pathname.startsWith('/static/live/');
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.apple.mpegurl',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(
+        [
+          '#EXTM3U',
+          '#EXT-X-VERSION:3',
+          '#EXT-X-TARGETDURATION:20',
+          '#EXTINF:20,',
+          'segment.ts',
+          isLive ? '' : '#EXT-X-ENDLIST'
+        ].join('\n')
+      );
+    }
+    if (url.pathname.endsWith('/segment.ts')) {
+      res.writeHead(200, {
+        'Content-Type': 'video/mp2t',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(readFileSync(`${TMP}/media/segment.ts`));
+    }
+
     if (url.pathname.startsWith('/s3/') || url.pathname.startsWith('/files/')) {
       if (req.method === 'PUT') {
         files.set(url.pathname, raw);
@@ -225,7 +254,7 @@ const listener: http.RequestListener = (req, res) => {
   });
 };
 
-http
+const plain = http
   .createServer(listener)
   .listen(Number(process.env.E2E_MOCK_PORT), '127.0.0.1');
 
@@ -246,4 +275,20 @@ new WebSocketServer({ server: tls }).on('connection', (socket, req) => {
     streamingMessages.push(JSON.parse(data.toString()))
   );
   socket.on('close', () => sockets.delete(socket));
+});
+
+// 配信エージェントの代役。視聴者には FLV を送り、ブラウザからの配信は受け取ったサイズを記録する
+new WebSocketServer({ server: plain }).on('connection', (socket, req) => {
+  const url = new URL(req.url || '/', 'http://localhost');
+  if (url.pathname.includes('/stream-watch/')) {
+    const file = readFileSync(`${TMP}/media/stream.flv`);
+    for (let i = 0; i < file.length; i += 64 * 1024) {
+      socket.send(file.subarray(i, i + 64 * 1024));
+    }
+  } else {
+    socket.on('message', data => {
+      pushedBytes += (data as Buffer).length;
+    });
+    socket.send(JSON.stringify({ type: 'ready' }));
+  }
 });

@@ -220,6 +220,20 @@ describe('配信のライフサイクル', () => {
 });
 
 describe('作成・編集の検証', () => {
+  it('作成時のセンシティブ設定を保存する', async () => {
+    const live = await createLive(await loginAsStreamer(), { sensitive: true });
+    expect(live.sensitive).toBe(true);
+  });
+
+  it('ハッシュタグなしで作成した配信を終了できる', async () => {
+    const streamer = await loginAsStreamer();
+    const live = await startedLive(streamer, { hashtag: undefined });
+    expect((await action(streamer, live.id, 'end')).status).toBe(200);
+    // 非同期の処理でサーバーが落ちていないこと
+    await new Promise(r => setTimeout(r, 300));
+    expect((await api('GET', `/v1/lives/${live.id}`)).status).toBe(200);
+  });
+
   it.each([
     [{ title: '' }],
     [{ title: 'a'.repeat(101) }],
