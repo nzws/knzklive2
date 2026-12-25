@@ -16,11 +16,19 @@ struct LiveView: View {
             if session.isEnded { ended } else { content }
         }
         .animation(Theme.spring, value: session.isEnded)
+        .dimsWhenIdle(canDim)
         .sheet(isPresented: $showsMenu) { LiveMenu(session: session) }
         .errorAlert($session.errorMessage)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { session.mic.resumeIfNeeded() }
         }
+    }
+
+    /// 途切れたときや確かめてほしいことがあるときは、明るいままにして気づけるようにする
+    private var canDim: Bool {
+        session.source == .microphone && session.connection == .live && !session.mic.isInterrupted
+            && !session.needsPublish && !session.isEnded
+            && session.errorMessage == nil && !showsMenu && !isTyping
     }
 
     private var content: some View {
