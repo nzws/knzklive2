@@ -48,6 +48,8 @@ struct LiveView: View {
                 banner
             }
             .padding(.horizontal, 16)
+            // 入力中は、吹き出しがコメントの上にかかる
+            .zIndex(1)
             CommentList(session: session)
             VStack(spacing: 14) {
                 CommentField(session: session, isTyping: $isTyping)
