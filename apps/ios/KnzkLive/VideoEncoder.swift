@@ -47,6 +47,8 @@ final class VideoEncoder: @unchecked Sendable {
     private static let failuresPerMode = 3
     /// 圧縮に渡してもこの秒数だけ何も返らなければ、失敗として扱う
     private static let responseTimeout = 2.0
+    /// 送信を待つフレームの上限。約 2 秒分
+    private static let maximumWaitingFrames = 60
 
     // 以下の状態はすべてこのキューの上で触る
     private let queue = DispatchQueue(label: "me.knzk.live.encoder", qos: .userInteractive)
@@ -77,7 +79,9 @@ final class VideoEncoder: @unchecked Sendable {
 
     /// 圧縮した映像の受け取りを始める。必ずキーフレームから始まる。
     func attach() -> AsyncStream<CMSampleBuffer> {
-        let (stream, continuation) = AsyncStream<CMSampleBuffer>.makeStream()
+        let (stream, continuation) = AsyncStream<CMSampleBuffer>.makeStream(
+            bufferingPolicy: .bufferingOldest(Self.maximumWaitingFrames)
+        )
         queue.sync {
             output?.finish()
             output = continuation
@@ -171,7 +175,11 @@ final class VideoEncoder: @unchecked Sendable {
             guard sample.isKeyFrame else { return }
             needsKeyFrame = false
         }
-        output?.yield(sample)
+        if case .dropped? = output?.yield(sample) {
+            // 途中が抜けると続きを再生できないので、次はキーフレームから送る
+            statistics.dropped += 1
+            needsKeyFrame = true
+        }
     }
 
     private func fail(_ reason: String) {

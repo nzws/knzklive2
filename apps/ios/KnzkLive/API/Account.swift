@@ -96,6 +96,9 @@ enum AuthAPI {
 final class AccountStore {
     private(set) var account: Account?
     private(set) var service: (any LiveService)?
+    /// ログインするたびに変わる。前のログインの通信があとから終わっても、いまの状態を書き換えさせない
+    private var sessionID = UUID()
+    private var revoking: Task<Void, Never>?
 
     init() {
         if let account = Keychain.load() { use(account) }
@@ -116,6 +119,7 @@ final class AccountStore {
         guard let domain = Self.domain(from: server) else {
             throw ServiceError(message: "サーバーのドメインを確認してください。")
         }
+        let previous = sessionID
         let state = Data.random(32).base64URL
         let verifier = Data.random(32).base64URL
         let callback = try await authenticate(
@@ -135,31 +139,41 @@ final class AccountStore {
         guard value("state") == state, value("domain")?.lowercased() == domain, let code = value("code") else {
             throw ServiceError(message: "ログインを確認できませんでした。もう一度お試しください。")
         }
+        // 同じアカウントでは同じトークンが返ることがあり、前のログアウトがあとから届くと無効になる
+        await revoking?.value
         let account = try await AuthAPI.exchange(provider, domain: domain, code: code, verifier: verifier)
+        guard sessionID == previous else { throw CancellationError() }
         Keychain.save(account)
         use(account)
     }
 
     func signOut() {
-        if let account { Task { try? await AuthAPI.revoke(account) } }
+        if let account { revoking = Task { try? await AuthAPI.revoke(account) } }
         clear()
     }
 
     private func clear() {
         Keychain.delete()
+        sessionID = UUID()
         account = nil
         service = nil
     }
 
     private func use(_ account: Account) {
+        let id = UUID()
+        sessionID = id
         self.account = account
         service = HTTPLiveService(
             account: account,
             onUpdate: { [weak self] account in
+                guard let self, self.sessionID == id else { return }
                 Keychain.save(account)
-                self?.account = account
+                self.account = account
             },
-            onExpired: { [weak self] in self?.clear() }
+            onExpired: { [weak self] in
+                guard let self, self.sessionID == id else { return }
+                self.clear()
+            }
         )
     }
 
@@ -168,6 +182,7 @@ final class AccountStore {
 
     func useDemo(publishTo target: PublishTarget) {
         UserDefaults.standard.set([target.serverURL, target.streamKey], forKey: Self.demoKey)
+        sessionID = UUID()
         service = DemoLiveService(target: target)
     }
 

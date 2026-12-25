@@ -15,6 +15,9 @@ final class LiveSession: Identifiable {
     private(set) var source = BroadcastSource.microphone
     /// マイクから画面へ、または画面からマイクへ切り替えている途中
     private(set) var isSwitching = false
+    private var isReturningToMicrophone = false
+    /// つながるのを待っている間も、やめてマイクに戻れる
+    var canStopSharingScreen: Bool { source == .screen && !isReturningToMicrophone }
     /// 画面の選択時にマイクをオフにすると false になる
     private(set) var hasMicrophone = true
     /// 画面とマイクを切り替えても引き継ぐ
@@ -40,6 +43,10 @@ final class LiveSession: Identifiable {
     private(set) var isReceivingComments = false
     private(set) var isUploadingThumbnail = false
     private(set) var isEnded = false
+    @ObservationIgnored private var isClosed = false
+    @ObservationIgnored private var isEnding = false
+    /// 配信情報が変わるたびに進める。古い応答で上書きしないため
+    @ObservationIgnored private var revision = 0
     /// この端末から送ったことがある
     private(set) var hasStarted = false
     /// サーバーにはつながったが、視聴者に公開できていない
@@ -55,7 +62,6 @@ final class LiveSession: Identifiable {
     @ObservationIgnored private let activity = LiveActivityController()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var publishing: Task<Void, Never>?
-    @ObservationIgnored private var isReturningToMicrophone = false
     @ObservationIgnored private var loadingUsers: Set<Int> = []
     #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
     @ObservationIgnored private lazy var screen = ScreenBroadcaster(log: log)
@@ -99,13 +105,11 @@ final class LiveSession: Identifiable {
 
     /// マイクで配信を始める。切れたあとの再開にも使う
     func start() async {
-        guard !isEnded else { return }
+        guard !isEnded, !isClosed else { return }
         errorMessage = nil
         hasStarted = true
         source = .microphone
         hasMicrophone = true
-        // 効くのはこのアプリが表にいる間だけ
-        UIApplication.shared.isIdleTimerDisabled = true
         let service = self.service
         let id = live.id
         await attempt {
@@ -120,24 +124,22 @@ final class LiveSession: Identifiable {
         guard !isEnded, !isSwitching, source == .microphone else { return }
         isSwitching = true
         await screen.waitUntilStopped()
-        await attempt {
-            let target = try await self.service.publishTarget(self.live.id)
-            self.screen.onChange = { [weak self] in self?.connectionChanged($0, from: .screen) }
-            self.screen.onPicked = { [weak self] in
-                guard let self else { return }
-                self.source = .screen
-                self.connection = .connecting
-                // 同じ送信先を使うので、先にマイクの送信を終わらせる
-                await self.mic.stop()
-            }
-            self.screen.start(BroadcastSettings(
-                serverURL: target.serverURL, streamKey: target.streamKey,
-                orientation: .landscape, videoBitRate: 2_000_000
-            ))
-        }
-        if screen.state == .idle {
-            errorMessage = errorMessage ?? screen.errorMessage
+        guard !isEnded, !isClosed else {
             isSwitching = false
+            return
+        }
+        screen.onChange = { [weak self] in self?.connectionChanged($0, from: .screen) }
+        screen.onPicked = { [weak self] in
+            guard let self else { return }
+            self.source = .screen
+            self.connection = .connecting
+            // 同じ送信先を使うので、先にマイクの送信を終わらせる
+            await self.mic.stop()
+        }
+        let service = self.service
+        let id = live.id
+        screen.start(BroadcastSettings(orientation: .landscape, videoBitRate: 2_000_000)) {
+            try Self.publishURL(try await service.publishTarget(id))
         }
         #else
         errorMessage = "画面の共有は実機でだけ使えます。"
@@ -147,7 +149,7 @@ final class LiveSession: Identifiable {
     /// 画面の共有をやめて、マイクだけの配信に戻る
     func stopSharingScreen() async {
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
-        guard source == .screen, !isSwitching else { return }
+        guard canStopSharingScreen else { return }
         isSwitching = true
         isReturningToMicrophone = true
         screen.stop()
@@ -168,6 +170,10 @@ final class LiveSession: Identifiable {
         if source == .screen {
             if connection == .live { hasMicrophone = screen.isMicrophoneEnabled }
             if connection != .connecting, !isReturningToMicrophone { isSwitching = false }
+            // 画面を選ぶ前に失敗した。マイクの配信は続いている
+            if connection == .stopped, self.source == .microphone, let message = screen.errorMessage {
+                errorMessage = message
+            }
             if connection == .stopped, self.source == .screen, !isReturningToMicrophone {
                 // ロックなどで止まった。次はマイクから再開できるようにする
                 self.connection = .stopped
@@ -186,8 +192,10 @@ final class LiveSession: Identifiable {
 
     private func noticeOutage(from old: Connection) {
         guard connection != old else { return }
-        // 自分で切り替えている間は、途切れても知らせない
-        isReconnecting = connection == .connecting && old == .live && !isSwitching
+        // 配信していない間は、ふつうに画面を消す。効くのはこのアプリが表にいる間だけ
+        UIApplication.shared.isIdleTimerDisabled = connection != .stopped
+        // 自分で切り替えている間は、途切れても知らせない。画面を選んでいる間は、まだマイクの配信が続いている
+        isReconnecting = connection == .connecting && old == .live && !(isSwitching && source == .screen)
         switch connection {
         case .live: outage.recovered()
         case .connecting: if isReconnecting { outage.disconnected() }
@@ -196,7 +204,7 @@ final class LiveSession: Identifiable {
     }
 
     func publishIfNeeded() {
-        guard live.startedAt == nil, publishing == nil else { return }
+        guard live.startedAt == nil, publishing == nil, !isEnding else { return }
         needsPublish = false
         publishing = Task {
             await publish()
@@ -208,14 +216,13 @@ final class LiveSession: Identifiable {
     private func publish() async {
         do {
             for _ in 0..<15 {
-                live = try await service.live(live.id)
-                if live.isPushing || live.startedAt != nil { break }
+                try await refresh()
+                if live.isPushing || live.startedAt != nil || isEnding { break }
                 try await Task.sleep(for: .seconds(1))
             }
+            guard live.startedAt == nil, !isEnded, !isEnding else { return }
             guard live.isPushing else { throw ServiceError(message: "配信がサーバーに届いていません。") }
-            guard live.startedAt == nil, !isEnded else { return }
             try await service.perform(.publish, on: live.id)
-            live = try await service.live(live.id)
             log.write("配信を公開しました")
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
@@ -224,7 +231,32 @@ final class LiveSession: Identifiable {
             errorMessage = "配信を公開できませんでした: \(error.localizedDescription)"
             return
         }
-        await announce()
+        // ここで失敗しても、公開はできている
+        try? await refresh()
+        if live.startedAt == nil { live.startedAt = Date() }
+        guard !Task.isCancelled, !isEnded, !isEnding else { return }
+        Task { await announce() }
+    }
+
+    /// 配信情報を取り直す。待っている間に変わった内容は残す
+    private func refresh() async throws {
+        let previous = revision
+        let latest = try await service.live(live.id)
+        if previous == revision {
+            live = latest
+        } else {
+            live.startedAt = latest.startedAt ?? live.startedAt
+            live.endedAt = latest.endedAt ?? live.endedAt
+            live.isPushing = latest.isPushing
+        }
+        closeIfEnded()
+    }
+
+    /// Web など別の場所から終了された
+    private func closeIfEnded() {
+        guard live.endedAt != nil, !isEnded else { return }
+        isEnded = true
+        Task { await close() }
     }
 
     private func announce() async {
@@ -239,33 +271,42 @@ final class LiveSession: Identifiable {
     }
 
     func end() async {
-        guard !isEnded else { return }
+        guard !isEnded, !isEnding else { return }
+        isEnding = true
+        defer { isEnding = false }
+        // 公開があとから届くと、終わった配信が始まったことになる
+        await publishing?.value
         // 先にサーバーへ伝える。失敗したら配信を続け、終わったつもりにさせない
         do {
             try await service.perform(.end, on: live.id)
         } catch {
+            // 終了できたのに、返事だけが届かなかったことがある
+            try? await refresh()
+            if isEnded { return }
             errorMessage = "配信を終了できませんでした: \(error.localizedDescription)"
+            if live.startedAt == nil, connection == .live { needsPublish = true }
             return
         }
-        live.endedAt = Date()
+        live.endedAt = live.endedAt ?? Date()
         isEnded = true
         await close()
     }
 
     /// 配信枠は残したまま、この端末からの送信だけをやめる
     func close() async {
+        isClosed = true
         UIApplication.shared.isIdleTimerDisabled = false
         tasks.forEach { $0.cancel() }
         tasks = []
         publishing?.cancel()
         outage.stopped()
         ToggleMuteIntent.action = nil
-        await activity.end()
         await mic.stop()
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
         screen.stop()
         await screen.waitUntilStopped()
         #endif
+        await activity.end()
     }
 
     // MARK: ロック画面
@@ -274,9 +315,10 @@ final class LiveSession: Identifiable {
         let status: LiveActivityAttributes.Status = switch connection {
         case .stopped: .stopped
         case .connecting: live.startedAt == nil || isSwitching ? .preparing : .reconnecting
-        case .live: .live
+        case .live: live.startedAt == nil ? .preparing : .live
         }
         return .init(
+            title: live.title,
             status: status, isMuted: isMuted, hasMicrophone: hasMicrophone, isSharingScreen: source == .screen,
             startedAt: live.startedAt, viewers: viewers?.current
         )
@@ -289,7 +331,7 @@ final class LiveSession: Identifiable {
         let states = Observations { [weak self] in self?.activityState }
         for await state in states {
             guard !Task.isCancelled, let state else { return }
-            await activity.show(state, title: live.title)
+            await activity.show(state)
         }
     }
 
@@ -297,7 +339,7 @@ final class LiveSession: Identifiable {
         guard connection != .stopped, hasMicrophone, !isEnded else { return }
         isMuted.toggle()
         // 戻る前に表示を変えておかないと、ボタンが古いまま見える
-        await activity.show(activityState, title: live.title)
+        await activity.show(activityState)
     }
 
     // MARK: コメント
@@ -318,6 +360,11 @@ final class LiveSession: Identifiable {
         switch event {
         case .connected:
             isReceivingComments = true
+            // 切れている間に、別の場所で終了や変更をされていることがある
+            Task {
+                guard !isClosed else { return }
+                try? await refresh()
+            }
         case .created(let new):
             let known = Set(comments.map(\.id))
             comments.append(contentsOf: new.filter { !known.contains($0.id) })
@@ -329,12 +376,9 @@ final class LiveSession: Identifiable {
         case .hidden(let id):
             if let index = comments.firstIndex(where: { $0.id == id }) { comments[index].isHidden = true }
         case .updated(let updated):
+            revision += 1
             live = updated
-            if updated.endedAt != nil, !isEnded {
-                // Web など別の場所から終了された
-                isEnded = true
-                Task { await close() }
-            }
+            closeIfEnded()
         }
     }
 
@@ -366,7 +410,11 @@ final class LiveSession: Identifiable {
     }
 
     func delete(_ comment: Comment) async {
-        await attempt { try await self.service.deleteComment(comment.id, from: self.live.id) }
+        await attempt {
+            try await self.service.deleteComment(comment.id, from: self.live.id)
+            // 切れている間は、削除の知らせが届かない
+            self.handle(.deleted(comment.id))
+        }
     }
 
     func hide(_ type: AutoModType, _ user: User) async {
@@ -384,6 +432,7 @@ final class LiveSession: Identifiable {
             try await self.service.update(self.live.id, LivePatch(
                 config: .init(preferThumbnailType: "custom"), customThumbnailId: image.id
             ))
+            self.revision += 1
             self.live.thumbnail = image
         }
     }
@@ -393,6 +442,7 @@ final class LiveSession: Identifiable {
             try await self.service.update(self.live.id, LivePatch(
                 title: title, description: description, sensitive: sensitive
             ))
+            self.revision += 1
             self.live.title = title
             self.live.description = description
             self.live.sensitive = sensitive

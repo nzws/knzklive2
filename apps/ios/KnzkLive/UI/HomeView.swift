@@ -9,6 +9,8 @@ struct HomeView: View {
     @State private var entries: [TenantEntry]?
     @State private var tenantId: Int?
     @State private var session: LiveSession?
+    /// 終わらせずに画面だけ閉じた配信。自動では開き直さない
+    @State private var closedLiveId: Int?
     @State private var errorMessage: String?
     @State private var me: User?
     @State private var avatar: UIImage?
@@ -26,6 +28,7 @@ struct HomeView: View {
             } else {
                 NavigationStack {
                     content
+                        .safeAreaInset(edge: .top) { reloadBanner }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.backdrop)
                         .toolbar { menu }
@@ -37,6 +40,10 @@ struct HomeView: View {
         .task { await load() }
         .task { await loadMe() }
         .onChange(of: tenantId) { openUnfinished() }
+        .onDisappear {
+            // ログアウトなどでこの画面がなくなったら、操作できないまま声が流れ続けないように止める
+            if let session { Task { await session.close() } }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Web など別の場所で配信を始めていたら、その配信を開く
             if phase == .active, session == nil, entries != nil { Task { await load() } }
@@ -45,8 +52,18 @@ struct HomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let entry {
+        if let live = entry?.recentLive, live.endedAt == nil {
+            ContentUnavailableView {
+                Label("終わっていない配信があります", systemImage: "dot.radiowaves.left.and.right")
+            } description: {
+                Text(live.title)
+            } actions: {
+                Button("配信の画面を開く") { open(LiveSession(live: live, service: service)) }
+            }
+        } else if let entry {
             CreateLiveView(tenant: entry.tenant, previous: entry.recentLive, service: service) { live, announcement in
+                // 作っている間にログアウトしたり、配信ページを切り替えたりしていたら、始めない
+                guard store.service === service, self.entry?.tenant.id == entry.tenant.id, self.session == nil else { return }
                 let session = LiveSession(live: live, service: service, announcement: announcement)
                 open(session)
                 Task { await session.start() }
@@ -72,6 +89,20 @@ struct HomeView: View {
             }
         } else {
             ProgressView()
+        }
+    }
+
+    /// すでに表示しているものがあるときの、読み込み直しの失敗
+    @ViewBuilder
+    private var reloadBanner: some View {
+        if entries != nil, let errorMessage {
+            HStack {
+                Text(errorMessage).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+                Button("もう一度試す") { Task { await load() } }.font(.footnote.bold())
+            }
+            .padding(12)
+            .background(Theme.surface, in: .rect(cornerRadius: 12))
+            .padding(.horizontal, 20)
         }
     }
 
@@ -145,11 +176,22 @@ struct HomeView: View {
 
     /// 開くだけで、送信は始めない。アプリを開いただけで声が流れるのを防ぐ
     private func openUnfinished() {
-        guard session == nil, let live = entry?.recentLive, live.endedAt == nil else { return }
+        guard session == nil, let live = entry?.recentLive, opensAutomatically(live) else { return }
         open(LiveSession(live: live, service: service))
     }
 
+    private func opensAutomatically(_ live: Live) -> Bool { live.endedAt == nil && live.id != closedLiveId }
+
+    private func hasUnfinished(_ entry: TenantEntry?) -> Bool {
+        guard let live = entry?.recentLive else { return false }
+        return opensAutomatically(live)
+    }
+
     private func close() {
+        if let session, !session.isEnded {
+            closedLiveId = session.live.id
+            Task { await session.close() }
+        }
         session = nil
         entries = nil
         Task { await load() }
@@ -160,8 +202,9 @@ struct HomeView: View {
         do {
             let entries = try await service.tenants()
             self.entries = entries
-            if tenantId == nil {
-                tenantId = entries.first { $0.recentLive != nil && $0.recentLive?.endedAt == nil }?.tenant.id
+            // 選んでいる配信ページになければ、ほかの配信ページの終わっていない配信を開く
+            if !hasUnfinished(entry), let unfinished = entries.first(where: { hasUnfinished($0) }) {
+                tenantId = unfinished.tenant.id
             }
             openUnfinished()
         } catch is CancellationError {

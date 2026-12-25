@@ -8,6 +8,8 @@ struct ThumbnailButton: View {
     var image: UIImage?
     var url: URL?
     var isLoading = false
+    /// 選んだ写真を読み込んでいる間 true にする。iCloud の写真は時間がかかる
+    var isReading: Binding<Bool>?
     let onPick: (UIImage) -> Void
     /// 画像を外せるときだけ渡す
     var onRemove: (() -> Void)?
@@ -16,6 +18,7 @@ struct ThumbnailButton: View {
     @State private var showsPhotos = false
     @State private var showsCamera = false
     @State private var item: PhotosPickerItem?
+    @State private var reading: Task<Void, Never>?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -24,7 +27,7 @@ struct ThumbnailButton: View {
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .overlay { picture }
                 .overlay(alignment: .bottomTrailing) { badge }
-                .overlay { if isLoading { ProgressView().controlSize(.large) } }
+                .overlay { if isLoading || reading != nil { ProgressView().controlSize(.large) } }
                 .clipShape(.rect(cornerRadius: Theme.radius))
                 .overlay(RoundedRectangle(cornerRadius: Theme.radius).strokeBorder(Theme.border))
                 .contentShape(.rect(cornerRadius: Theme.radius))
@@ -38,17 +41,23 @@ struct ThumbnailButton: View {
             }
             Button("写真から選ぶ") { showsPhotos = true }
             if let onRemove, image != nil || url != nil {
-                Button("画像を外す", role: .destructive, action: onRemove)
+                Button("画像を外す", role: .destructive) {
+                    cancelReading()
+                    onRemove()
+                }
             }
         }
         .photosPicker(isPresented: $showsPhotos, selection: $item, matching: .images)
         .fullScreenCover(isPresented: $showsCamera) {
-            CameraPicker(onPick: onPick).ignoresSafeArea()
+            CameraPicker(onPick: pick).ignoresSafeArea()
         }
         .onChange(of: item) { _, item in
             guard let item else { return }
             self.item = nil
-            Task { await load(item) }
+            // 選び直したら、前の写真があとから届いても使わない
+            cancelReading()
+            isReading?.wrappedValue = true
+            reading = Task { await load(item) }
         }
         .errorAlert($errorMessage)
     }
@@ -102,11 +111,25 @@ struct ThumbnailButton: View {
     }
 
     private func load(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+        let data = try? await item.loadTransferable(type: Data.self)
+        guard !Task.isCancelled else { return }
+        cancelReading()
+        guard let image = data.flatMap(UIImage.init(data:)) else {
             errorMessage = "この画像は読み込めませんでした。"
             return
         }
         onPick(image)
+    }
+
+    private func pick(_ image: UIImage) {
+        cancelReading()
+        onPick(image)
+    }
+
+    private func cancelReading() {
+        reading?.cancel()
+        reading = nil
+        isReading?.wrappedValue = false
     }
 }
 

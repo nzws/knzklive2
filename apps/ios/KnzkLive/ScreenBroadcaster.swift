@@ -49,7 +49,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
 
     private let microphoneLevel = MicrophoneLevel()
     private var settings: BroadcastSettings?
-    private var publishURL: URL?
+    private var target: (@MainActor () async throws -> URL)?
     private var mixer: MediaMixer?
     private var stream: SCStream?
     private var output: CaptureOutput?
@@ -72,15 +72,12 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
 
     // MARK: 開始と停止
 
-    func start(_ settings: BroadcastSettings) {
+    /// - Parameter target: つなぐたびに送信先を取り直す。送信先の期限が切れていてもつなぎ直せる
+    func start(_ settings: BroadcastSettings, target: @escaping @MainActor () async throws -> URL) {
         guard state == .idle else { return }
         errorMessage = nil
-        guard let url = settings.publishURL else {
-            errorMessage = "サーバーの URL とストリームキーを確認してください。"
-            return
-        }
         self.settings = settings
-        publishURL = url
+        self.target = target
         state = .picking
         Task {
             // 裏で配信が終わったことを知らせるため。断られても配信はできる
@@ -115,7 +112,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     }
 
     private func begin(_ filter: SCContentFilter) async {
-        guard state == .picking, let settings, let publishURL else { return }
+        guard state == .picking, let settings, let target else { return }
         state = .starting
         await onPicked?()
         do {
@@ -136,6 +133,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
                 Task { @MainActor in log.write(message) }
             }
             let output = CaptureOutput(onEvent: onEvent)
+            // このあとで失敗しても、向きの通知を tearDown で止められるように先に持っておく
+            self.output = output
             UIDevice.current.beginGeneratingDeviceOrientationNotifications()
             output.setDeviceOrientation(UIDevice.current.orientation)
             let encoder = VideoEncoder(
@@ -151,7 +150,6 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             }
 
             self.mixer = mixer
-            self.output = output
             self.encoder = encoder
             self.stream = stream
             consumers = makeConsumers(output: output, encoder: encoder, mixer: mixer)
@@ -164,7 +162,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             startMonitoring()
             pathLogger = PathLogger(log: log)
             publishing = Task { [weak self] in
-                await self?.publishLoop(url: publishURL, settings: settings, encoder: encoder, mixer: mixer)
+                await self?.publishLoop(target: target, settings: settings, encoder: encoder, mixer: mixer)
             }
         } catch {
             guard state != .stopping else { return }
@@ -176,7 +174,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         errorMessage = message
         log.write(message)
         guard state != .idle, state != .stopping else { return }
-        notifyEnded(message)
+        // 画面を選ぶ前なら、マイクの配信は続いている
+        if state != .picking { notifyEnded(message) }
         beginTearDown()
     }
 
@@ -230,7 +229,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         await mixer?.stopRunning()
         mixer = nil
         settings = nil
-        publishURL = nil
+        target = nil
         isMicrophoneEnabled = false
         // 選択をやめただけのときは、マイクの配信が続いているので触らない
         if isSessionActive { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
@@ -321,17 +320,22 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
 
     /// 停止されるまで、切れるたびに間隔を空けてつなぎ直す。
     private func publishLoop(
-        url: URL,
+        target: @escaping @MainActor () async throws -> URL,
         settings: BroadcastSettings,
         encoder: VideoEncoder,
         mixer: MediaMixer
     ) async {
         var failures = 0
+        var lastURL: URL?
         while !Task.isCancelled {
             state = .connecting
-            if failures > 0 { await waitUntilReachable(url) }
+            // 送信先を取り直すのも回線が要るので、先に確かめる
+            if let lastURL { await waitUntilReachable(lastURL) }
             guard !Task.isCancelled, state != .stopping else { return }
             do {
+                let url = try await withoutGettingStuck(target)
+                try Task.checkCancellation()
+                lastURL = url
                 let startedAt = Date()
                 try await publishOnce(url: url, settings: settings, encoder: encoder, mixer: mixer)
                 // すぐ切られ続けるときは、つながったものとして数えない
@@ -388,12 +392,18 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         ))
 
         do {
-            try await session.connect { disconnected.continuation.finish() }
-            await mixer.addOutput(rtmp)
+            try await connect(session) { disconnected.continuation.finish() }
             // 圧縮は自前で行い、圧縮済みの映像を直接渡す。音声だけ mixer を通す
             let video = encoder.attach()
             let sending = Task.detached(priority: .userInitiated) {
-                for await sample in video { await rtmp.append(sample) }
+                var hasStarted = false
+                for await sample in video {
+                    await rtmp.append(sample)
+                    guard !hasStarted else { continue }
+                    hasStarted = true
+                    // 映像と音声は、それぞれ最初に渡したものが時刻 0 になる。ずれないように、映像が出てから音声を始める
+                    await mixer.addOutput(rtmp)
+                }
             }
             if !Task.isCancelled {
                 state = .live
@@ -495,7 +505,7 @@ extension ScreenBroadcaster: SCContentSharingPickerObserver, SCStreamDelegate {
         for stream: SCStream?
     ) {
         Task { @MainActor in
-            guard self.state == .picking else { return }
+            guard self.state == .picking, self.starting == nil else { return }
             self.starting = Task { await self.begin(filter) }
         }
     }

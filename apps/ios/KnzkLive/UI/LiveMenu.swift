@@ -2,6 +2,8 @@ import SwiftUI
 
 struct LiveMenu: View {
     let session: LiveSession
+    /// 配信を終わらせずに、準備の画面へ戻る
+    let onClose: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsEnd = false
@@ -35,6 +37,17 @@ struct LiveMenu: View {
                     }
                     NavigationLink { LogView(log: session.log) } label: {
                         Label("接続の記録", systemImage: "list.bullet.rectangle")
+                    }
+                }
+                // この端末から送っていないときだけ。声が流れたまま画面を離れられないようにする
+                if session.connection == .stopped {
+                    Section {
+                        Button {
+                            dismiss()
+                            onClose()
+                        } label: {
+                            Label("準備の画面に戻る", systemImage: "chevron.backward").foregroundStyle(.white)
+                        }
                     }
                 }
                 Section {
@@ -91,9 +104,12 @@ private struct EditLiveView: View {
     var body: some View {
         Form {
             TextField("タイトル", text: $title)
+                .onChange(of: title) { title = title.limited(to: Limit.title) }
             TextField("説明文", text: $description, axis: .vertical).lineLimit(3...8)
+                .onChange(of: description) { description = description.limited(to: Limit.description) }
             Toggle("センシティブな内容を含む", isOn: $sensitive)
         }
+        .disabled(isSaving)
         .scrollContentBackground(.hidden)
         .background(Theme.backdrop)
         .navigationTitle("配信情報を編集")
@@ -102,7 +118,7 @@ private struct EditLiveView: View {
                 isSaving = true
                 Task {
                     let isSaved = await session.update(
-                        title: String(title.prefix(100)), description: description, sensitive: sensitive
+                        title: title, description: description, sensitive: sensitive
                     )
                     isSaving = false
                     if isSaved { dismiss() }

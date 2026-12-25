@@ -29,20 +29,6 @@ struct BroadcastSettings {
     static let keyFrameInterval: Int32 = 1
     static let audioBitRate = 128_000
 
-    var serverURL: String
-    var streamKey: String
     var orientation: OutputOrientation
     var videoBitRate: Int
-
-    /// `rtmps://host:1936/live` とストリームキーをつないだ送信先。
-    var publishURL: URL? {
-        let server = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let key = streamKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty,
-              let url = URL(string: "\(server)/\(key)"),
-              let scheme = url.scheme, ["rtmp", "rtmps"].contains(scheme),
-              url.host() != nil else { return nil }
-        return url
-    }
 }

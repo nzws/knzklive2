@@ -17,7 +17,7 @@ struct LiveView: View {
         }
         .animation(Theme.spring, value: session.isEnded)
         .dimsWhenIdle(canDim)
-        .sheet(isPresented: $showsMenu) { LiveMenu(session: session) }
+        .sheet(isPresented: $showsMenu) { LiveMenu(session: session, onClose: onClose) }
         .errorAlert($session.errorMessage)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { session.mic.resumeIfNeeded() }
@@ -137,7 +137,7 @@ struct LiveView: View {
             )
         }
         .buttonStyle(PressableStyle())
-        .disabled(session.isSwitching || session.connection == .stopped)
+        .disabled(isSharing ? !session.canStopSharingScreen : session.isSwitching || session.connection == .stopped)
     }
 
     private var ended: some View {
@@ -209,7 +209,7 @@ private struct MuteButton: View {
             }
             .buttonStyle(PressableStyle())
             .disabled(!session.hasMicrophone)
-            .accessibilityLabel(isMuted ? "ミュートを解除" : "ミュート")
+            .accessibilityLabel(session.hasMicrophone ? (isMuted ? "ミュートを解除" : "ミュート") : "マイクはオフ")
             Text(caption)
                 .font(.caption2.bold())
                 .foregroundStyle(isMuted ? Theme.live : Theme.secondary)

@@ -18,13 +18,13 @@ struct CreateLiveView: View {
     /// 前回の配信から引き継いだ画像
     @State private var previousThumbnail: RemoteImage?
     @State private var thumbnail: UIImage?
+    @State private var isReadingThumbnail = false
     @State private var isCreating = false
     @State private var isTitleMissing = false
     @FocusState private var isTitleFocused: Bool
     @State private var errorMessage: String?
 
     private static let defaultAnnouncement = "KnzkLive で配信中！ {url} {hashtag}"
-    private static let maximumTitleLength = 100
     private static let formID = "form"
 
     /// - Parameter previous: 前回の配信。Web と同じように、設定を次の配信に引き継ぐ
@@ -46,7 +46,7 @@ struct CreateLiveView: View {
         _requiresFollower = State(initialValue: previous?.config?.isRequiredFollower ?? false)
         _previousThumbnail = State(initialValue: previous?.customThumbnail)
         // 引き継いだ内容に気づけるように、入っているときは開いておく
-        _showsDetails = State(initialValue: !description.isEmpty || sensitive)
+        _showsDetails = State(initialValue: !description.isEmpty || sensitive || previous?.hashtag?.isEmpty == false)
     }
 
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -58,7 +58,9 @@ struct CreateLiveView: View {
                     titleField
 
                     section("サムネイル画像") {
-                        ThumbnailButton(image: thumbnail, url: previousThumbnail?.url) {
+                        ThumbnailButton(
+                            image: thumbnail, url: previousThumbnail?.url, isReading: $isReadingThumbnail
+                        ) {
                             thumbnail = $0
                         } onRemove: {
                             thumbnail = nil
@@ -100,11 +102,15 @@ struct CreateLiveView: View {
                     DisclosureGroup("くわしい設定", isExpanded: $showsDetails) {
                         VStack(alignment: .leading, spacing: 0) {
                             row { TextField("説明文", text: $description, axis: .vertical).lineLimit(2...6) }
+                                .onChange(of: description) { description = description.limited(to: Limit.description) }
                             Divider()
                             row {
                                 TextField("コメント用ハッシュタグ", text: $hashtag)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
+                                    .onChange(of: hashtag) {
+                                        hashtag = hashtag.hashtagOnly.limited(to: Limit.hashtag)
+                                    }
                             }
                             Divider()
                             row { Toggle("センシティブな内容を含む", isOn: $sensitive) }
@@ -115,6 +121,8 @@ struct CreateLiveView: View {
                     .foregroundStyle(.white)
                 }
                 .padding(20)
+                // 送る内容と、見えている内容を揃える
+                .disabled(isCreating)
                 .id(Self.formID)
                 .animation(Theme.spring, value: privacy)
                 .animation(Theme.spring, value: announces)
@@ -133,7 +141,7 @@ struct CreateLiveView: View {
                     if isCreating { ProgressView().tint(Theme.backgroundDeep) } else { Text("配信を始める") }
                 }
                 .buttonStyle(PrimaryStyle())
-                .disabled(isCreating)
+                .disabled(isCreating || isReadingThumbnail)
                 .padding(20)
                 .background(Theme.backgroundDeep)
             }
@@ -168,7 +176,7 @@ struct CreateLiveView: View {
                 .contentShape(.rect)
                 .onTapGesture { isTitleFocused = true }
                 .onChange(of: title) {
-                    title = String(title.prefix(Self.maximumTitleLength))
+                    title = title.limited(to: Limit.title)
                     if !trimmedTitle.isEmpty { isTitleMissing = false }
                 }
             if isTitleMissing {
@@ -209,10 +217,9 @@ struct CreateLiveView: View {
                     imageId = try await service.uploadThumbnail(jpeg, tenantId: tenant.id).id
                 }
                 let isPrivate = privacy == .signedIn
-                let tag = hashtag.trimmingCharacters(in: CharacterSet(charactersIn: "#＃ 　"))
                 let live = try await service.create(NewLive(
                     tenantId: tenant.id, title: trimmedTitle, description: description, privacy: privacy,
-                    sensitive: sensitive, hashtag: tag,
+                    sensitive: sensitive, hashtag: hashtag,
                     config: .init(
                         preferThumbnailType: imageId == nil ? "generate" : "custom",
                         isRequiredFollowing: isPrivate && requiresFollowing,

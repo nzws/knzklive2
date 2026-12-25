@@ -145,9 +145,12 @@ final class HTTPLiveService: LiveService {
             account.liveToken = try await task.value
             onUpdate(account)
             return account.liveToken
-        } catch let error as HTTP.StatusError where (400..<500).contains(error.status) {
+        } catch let error as HTTP.StatusError where [401, 403].contains(error.status) {
             onExpired()
             throw ServiceError(message: "ログインの期限が切れました。もう一度ログインしてください。")
+        } catch let error as HTTP.StatusError where error.code == "invalid_response_from_provider" {
+            // 相手のサーバーが一時的に落ちているだけかもしれないので、ログインは残す
+            throw ServiceError(message: "\(account.domain) でログインを確かめられませんでした。時間をおいても直らないときは、ログアウトしてから、もう一度ログインしてください。")
         }
     }
 }

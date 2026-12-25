@@ -47,18 +47,18 @@ final class DemoLiveService: LiveService {
             isRequiredFollowing: live.config.isRequiredFollowing,
             isRequiredFollower: live.config.isRequiredFollower
         )
+        if live.customThumbnailId == nil { current.thumbnail = nil }
         current.startedAt = nil
         current.endedAt = nil
+        current.isPushing = false
         return current
     }
 
-    func live(_ id: Int) async throws -> Live {
-        current.isPushing = true
-        return current
-    }
+    func live(_ id: Int) async throws -> Live { current }
 
     func update(_ id: Int, _ patch: LivePatch) async throws {
         if let title = patch.title { current.title = title }
+        if let description = patch.description { current.description = description }
         if let sensitive = patch.sensitive { current.sensitive = sensitive }
         continuation?.yield(.updated(current))
     }
@@ -71,12 +71,17 @@ final class DemoLiveService: LiveService {
         return RemoteImage(id: 1, publicUrl: file.absoluteString)
     }
 
-    func publishTarget(_ id: Int) async throws -> PublishTarget { target }
+    func publishTarget(_ id: Int) async throws -> PublishTarget {
+        current.isPushing = true
+        return target
+    }
 
     func perform(_ action: LiveAction, on id: Int) async throws {
         switch action {
         case .publish: current.startedAt = Date()
-        case .end: current.endedAt = Date()
+        case .end:
+            current.endedAt = Date()
+            current.isPushing = false
         }
         continuation?.yield(.updated(current))
     }

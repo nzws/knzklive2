@@ -6,7 +6,7 @@ import WidgetKit
 struct LiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiveActivityAttributes.self) { context in
-            LockScreenView(title: context.attributes.title, state: context.state)
+            LockScreenView(state: context.state)
                 .activityBackgroundTint(Theme.backgroundDeep.opacity(0.85))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
@@ -21,7 +21,7 @@ struct LiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(context.attributes.title).font(.subheadline.bold()).lineLimit(1)
+                            Text(state.title).font(.subheadline.bold()).lineLimit(1)
                             Detail(state: state)
                         }
                         Spacer(minLength: 0)
@@ -34,7 +34,14 @@ struct LiveActivityWidget: Widget {
             } compactTrailing: {
                 MicrophoneIcon(state: state)
             } minimal: {
-                MicrophoneIcon(state: state)
+                // 出せるものが 1 つだけなので、届いていないときはそれを優先する
+                switch state.status {
+                case .live, .preparing: MicrophoneIcon(state: state)
+                case .reconnecting, .stopped:
+                    Image(systemName: state.status == .stopped ? "stop.fill" : "arrow.trianglehead.clockwise")
+                        .foregroundStyle(state.status.color)
+                        .accessibilityLabel(state.status.label)
+                }
             }
             .keylineTint(state.status.color)
         }
@@ -42,7 +49,6 @@ struct LiveActivityWidget: Widget {
 }
 
 private struct LockScreenView: View {
-    let title: String
     let state: LiveActivityAttributes.ContentState
 
     var body: some View {
@@ -52,7 +58,7 @@ private struct LockScreenView: View {
                     StatusBadge(status: state.status)
                     Viewers(count: state.viewers)
                 }
-                Text(title).font(.headline).lineLimit(1)
+                Text(state.title).font(.headline).lineLimit(1)
                 Detail(state: state)
             }
             Spacer(minLength: 0)
@@ -109,7 +115,7 @@ private struct MuteButton: View {
         .buttonStyle(.plain)
         .disabled(!state.hasMicrophone || state.status == .stopped)
         .opacity(state.status == .stopped ? 0.4 : 1)
-        .accessibilityLabel(isMuted ? "ミュートを解除" : "ミュート")
+        .accessibilityLabel(state.hasMicrophone ? (isMuted ? "ミュートを解除" : "ミュート") : "マイクはオフ")
     }
 }
 

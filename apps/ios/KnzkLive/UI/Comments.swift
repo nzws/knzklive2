@@ -133,8 +133,6 @@ struct CommentField: View {
     @State private var text = ""
     @State private var isSending = false
 
-    private static let maximumLength = 100
-
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -151,7 +149,7 @@ struct CommentField: View {
                 .focused(isTyping)
                 .submitLabel(.send)
                 .onSubmit(send)
-                .onChange(of: text) { text = String(text.prefix(Self.maximumLength)) }
+                .onChange(of: text) { text = text.limited(to: Limit.comment) }
                 .padding(.leading, session.live.hashtag == nil ? 16 : 0)
             Button(action: send) {
                 Image(systemName: "arrow.up.circle.fill")
@@ -174,8 +172,11 @@ struct CommentField: View {
     private func send() {
         guard !trimmed.isEmpty, !isSending else { return }
         isSending = true
+        let sent = text
         Task {
-            if await session.send(trimmed, publicly: isPublic) { text = "" }
+            // 待っている間に次のコメントを書き始めていたら、消さない
+            if await session.send(sent.trimmingCharacters(in: .whitespacesAndNewlines), publicly: isPublic),
+               text == sent { text = "" }
             isSending = false
         }
     }

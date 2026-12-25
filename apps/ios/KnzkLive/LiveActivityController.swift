@@ -3,7 +3,7 @@ import Foundation
 
 /// 配信の状態をロック画面と Dynamic Island に出す。
 ///
-/// 出せるのはアプリを表に出している間だけなので、配信がつながった時点で出し、終わるまで残す。
+/// 出せるのはアプリを表に出している間だけなので、つながるのを待たずに出し、終わるまで残す。
 @MainActor
 final class LiveActivityController {
     private var activity: Activity<LiveActivityAttributes>?
@@ -18,12 +18,12 @@ final class LiveActivityController {
         }
     }
 
-    func show(_ state: LiveActivityAttributes.ContentState, title: String) async {
+    func show(_ state: LiveActivityAttributes.ContentState) async {
         guard activity == nil else { return await update(state) }
         // 設定で切られていることもある。出せなくても配信は続ける
-        guard state.status == .live, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard state.status != .stopped, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         activity = try? Activity.request(
-            attributes: LiveActivityAttributes(title: title), content: .init(state: state, staleDate: nil)
+            attributes: LiveActivityAttributes(), content: .init(state: state, staleDate: nil)
         )
         if activity != nil { last = state }
     }

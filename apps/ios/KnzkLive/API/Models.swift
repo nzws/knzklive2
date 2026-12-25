@@ -155,3 +155,30 @@ struct ServiceError: LocalizedError {
 
     var errorDescription: String? { message }
 }
+
+extension String {
+    /// サーバーと同じ数え方 (Unicode のコードポイント) で切り詰める。絵文字の途中では切らない
+    func limited(to maximum: Int) -> String {
+        var count = 0
+        return String(prefix {
+            count += $0.unicodeScalars.count
+            return count <= maximum
+        })
+    }
+
+    /// ハッシュタグに使える文字だけを残す
+    var hashtagOnly: String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_・"))
+        var kept = String.UnicodeScalarView()
+        for scalar in unicodeScalars where allowed.contains(scalar) { kept.append(scalar) }
+        return String(kept)
+    }
+}
+
+/// サーバーが受け付ける長さ
+enum Limit {
+    static let title = 100
+    static let description = 1000
+    static let hashtag = 100
+    static let comment = 100
+}

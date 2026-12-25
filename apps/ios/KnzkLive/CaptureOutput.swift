@@ -15,7 +15,8 @@ import VideoToolbox
 final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     let video = AsyncStream<CMSampleBuffer>.makeStream(bufferingPolicy: .bufferingNewest(2))
     let appAudio = AsyncStream<CMSampleBuffer>.makeStream(bufferingPolicy: .bufferingNewest(16))
-    let microphone = AsyncStream<CMSampleBuffer>.makeStream(bufferingPolicy: .bufferingNewest(16))
+    // 途切れたときに無音をまとめて足すので、多めに持つ
+    let microphone = AsyncStream<CMSampleBuffer>.makeStream(bufferingPolicy: .bufferingNewest(64))
 
     /// 映像の状態はすべてこのキューの上で触る
     let videoQueue = DispatchQueue(label: "me.knzk.live.capture.video", qos: .userInteractive)
@@ -35,6 +36,9 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     private var lastFrame: CVPixelBuffer?
     private var lastTime = CMTime.invalid
     private var repeatTimer: DispatchSourceTimer?
+    /// audioQueue の上だけで触る
+    private var microphoneGap = MicrophoneGap()
+    private var gapTimer: DispatchSourceTimer?
 
     init(onEvent: @escaping @Sendable (String) -> Void) {
         self.onEvent = onEvent
@@ -47,6 +51,17 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         timer.setEventHandler { [weak self] in self?.repeatFrameIfIdle() }
         timer.resume()
         repeatTimer = timer
+
+        let gapTimer = DispatchSource.makeTimerSource(queue: audioQueue)
+        gapTimer.schedule(deadline: .now() + .milliseconds(100), repeating: .milliseconds(100))
+        gapTimer.setEventHandler { [weak self] in
+            guard let self else { return }
+            for silence in self.microphoneGap.fill(until: CMClock.hostTimeClock.time) {
+                self.microphone.continuation.yield(silence)
+            }
+        }
+        gapTimer.resume()
+        self.gapTimer = gapTimer
     }
 
     /// 前回呼んでから取り込んだフレーム数
@@ -74,6 +89,10 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
             repeatTimer = nil
             lastFrame = nil
         }
+        audioQueue.async { [self] in
+            gapTimer?.cancel()
+            gapTimer = nil
+        }
         video.continuation.finish()
         appAudio.continuation.finish()
         microphone.continuation.finish()
@@ -92,6 +111,7 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         case .audio:
             if case .dropped = appAudio.continuation.yield(sampleBuffer) { appAudioProbe.didOverflow() }
         case .microphone:
+            guard microphoneGap.accept(sampleBuffer) else { return }
             if case .dropped = microphone.continuation.yield(sampleBuffer) { microphoneProbe.didOverflow() }
         @unknown default: break
         }
@@ -188,6 +208,66 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         ) else { return }
         lastTime = time
         video.continuation.yield(sample)
+    }
+}
+
+/// 電話などでマイクの音が届かない間を、無音で埋める。
+///
+/// 混ぜた音はマイクの音が届いたときにだけ出てくるので、マイクが止まるとアプリの音まで止まってしまう。
+private struct MicrophoneGap {
+    /// この秒数より長く届かなければ埋め始める。ふだんは約 0.02 秒ごとに届く
+    private static let threshold = 0.3
+    /// 戻ってきた音と重ならないように、今より少し前までを埋める
+    private static let margin = 0.1
+
+    private var format: CMFormatDescription?
+    private var sampleCount = 0
+    private var byteCount = 0
+    private var duration = CMTime.invalid
+    private var end = CMTime.invalid
+    private var isFilling = false
+
+    /// - Returns: 無音で埋めたところに遅れて届いた音なら false
+    mutating func accept(_ sample: CMSampleBuffer) -> Bool {
+        if isFilling, sample.presentationTimeStamp < end { return false }
+        guard let rate = sample.formatDescription?.audioStreamBasicDescription?.mSampleRate, rate > 0,
+              sample.numSamples > 0, let data = sample.dataBuffer else { return true }
+        isFilling = false
+        format = sample.formatDescription
+        sampleCount = sample.numSamples
+        byteCount = CMBlockBufferGetDataLength(data)
+        duration = CMTime(value: CMTimeValue(sampleCount), timescale: CMTimeScale(rate))
+        end = sample.presentationTimeStamp + duration
+        return true
+    }
+
+    mutating func fill(until now: CMTime) -> [CMSampleBuffer] {
+        guard end.isValid, isFilling || (now - end).seconds > Self.threshold else { return [] }
+        isFilling = true
+        var silences: [CMSampleBuffer] = []
+        while (now - end).seconds > Self.margin + duration.seconds, let silence = makeSilence(at: end) {
+            silences.append(silence)
+            end = end + duration
+        }
+        return silences
+    }
+
+    private func makeSilence(at time: CMTime) -> CMSampleBuffer? {
+        guard let format else { return nil }
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(
+            allocator: nil, memoryBlock: nil, blockLength: byteCount, blockAllocator: nil, customBlockSource: nil,
+            offsetToData: 0, dataLength: byteCount, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block
+        ) == noErr, let block,
+            CMBlockBufferFillDataBytes(
+                with: 0, blockBuffer: block, offsetIntoDestination: 0, dataLength: byteCount
+            ) == noErr else { return nil }
+        var sample: CMSampleBuffer?
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: sampleCount,
+            presentationTimeStamp: time, packetDescriptions: nil, sampleBufferOut: &sample
+        )
+        return sample
     }
 }
 
@@ -290,7 +370,8 @@ private final class FrameRotator {
     func upright(_ source: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> CVPixelBuffer? {
         let rotation: CFString
         switch orientation {
-        // 値は画面がどちらへ回っているかを表すので、写真の向きとは逆に戻す
+        // 値は画面がどちらへ回っているかを表すので、写真の向きとは逆に戻す。
+        // iPhone 15 Pro (iOS 27.3) で、左右どちらに倒しても正しい向きで届くことを確かめた
         case .right, .rightMirrored: rotation = kVTRotation_CCW90
         case .left, .leftMirrored: rotation = kVTRotation_CW90
         case .down, .downMirrored: rotation = kVTRotation_180

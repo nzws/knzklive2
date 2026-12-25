@@ -25,6 +25,13 @@ final class MicBroadcaster {
     @ObservationIgnored private var mixer: MediaMixer?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var pathLogger: PathLogger?
+    /// 許可を待つ間などに止められたら、続きを始めないための番号
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var silences: AsyncStream<Double>.Continuation?
+    /// マイクが使えない間、無音を送り続ける
+    @ObservationIgnored private var filling: Task<Void, Never>?
+    /// 割り込みが終わったのに、マイクを戻せていない
+    @ObservationIgnored private var needsRestart = false
 
     init(log: BroadcastLog) { self.log = log }
 
@@ -32,7 +39,11 @@ final class MicBroadcaster {
     func start(target: @escaping @MainActor () async throws -> URL) async throws {
         guard connection == .stopped else { return }
         connection = .connecting
-        guard await AVAudioApplication.requestRecordPermission() else {
+        generation += 1
+        let current = generation
+        let isAllowed = await AVAudioApplication.requestRecordPermission()
+        guard current == generation else { return }
+        guard isAllowed else {
             connection = .stopped
             throw ServiceError(message: "マイクが許可されていません。「設定」アプリの KnzkLive でオンにしてください。")
         }
@@ -41,6 +52,7 @@ final class MicBroadcaster {
             try Self.activateSession()
             try capture.start()
         } catch {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             connection = .stopped
             throw error
         }
@@ -49,28 +61,41 @@ final class MicBroadcaster {
         let mixer = MediaMixer(captureSessionMode: .manual)
         await mixer.setAudioMixerSettings(.init(sampleRate: MicrophoneCapture.sampleRate, channels: 1))
         await mixer.startRunning()
+        guard current == generation else {
+            await mixer.stopRunning()
+            return
+        }
         self.mixer = mixer
         pathLogger = PathLogger(log: log)
         log.write("マイクの取り込み開始")
 
         let (silences, continuation) = AsyncStream<Double>.makeStream()
+        self.silences = continuation
         let level = self.level
         tasks = [
             Task.detached(priority: .userInitiated) {
                 await Self.feed(capture.chunks, silences: silences, level: level, into: mixer)
             },
             Task { [weak self] in await self?.publishLoop(target: target, mixer: mixer) },
-            Task { [weak self] in await self?.watchInterruptions(silences: continuation) },
+            Task { [weak self] in await self?.watchInterruptions() },
             Task { [weak self] in await self?.watchRoutes() },
             Task { [weak self] in await self?.report() }
         ]
     }
 
     func stop() async {
-        guard capture != nil else { return }
+        generation += 1
+        guard capture != nil else {
+            // 停止の途中なら、先に呼ばれたほうが最後に変える
+            if mixer == nil { connection = .stopped }
+            return
+        }
         log.write("マイクの配信を停止します")
         capture?.finish()
         capture = nil
+        stopFilling()
+        silences?.finish()
+        silences = nil
         let running = tasks
         tasks = []
         running.forEach { $0.cancel() }
@@ -124,28 +149,18 @@ final class MicBroadcaster {
     }
 
     /// 電話などで使えなくなっている間は無音を送り、終わったらマイクを戻す
-    private func watchInterruptions(silences: AsyncStream<Double>.Continuation) async {
-        var filling: Task<Void, Never>?
-        defer {
-            filling?.cancel()
-            silences.finish()
-        }
+    private func watchInterruptions() async {
         for await notification in NotificationCenter.default.notifications(
             named: AVAudioSession.interruptionNotification
         ) {
             guard let value = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   let type = AVAudioSession.InterruptionType(rawValue: value) else { continue }
-            filling?.cancel()
             switch type {
             case .began:
                 isInterrupted = true
                 log.write("⚠️ 電話などでマイクが止まりました")
-                filling = Task {
-                    while !Task.isCancelled {
-                        silences.yield(0.1)
-                        try? await Task.sleep(for: .milliseconds(100))
-                    }
-                }
+                needsRestart = false
+                startFilling()
             case .ended:
                 restartCapture(reason: "割り込みが終わりました")
             @unknown default: break
@@ -161,15 +176,39 @@ final class MicBroadcaster {
         }
     }
 
+    private func startFilling() {
+        guard filling == nil else { return }
+        filling = Task {
+            var count = 0
+            while !Task.isCancelled {
+                silences?.yield(0.1)
+                try? await Task.sleep(for: .milliseconds(100))
+                count += 1
+                // 2 秒ごとに試す
+                if needsRestart, !Task.isCancelled, count.isMultiple(of: 20) { restartCapture(reason: "もう一度試しました") }
+            }
+        }
+    }
+
+    private func stopFilling() {
+        filling?.cancel()
+        filling = nil
+        needsRestart = false
+    }
+
     private func restartCapture(reason: String) {
+        guard capture != nil else { return }
         do {
             try Self.activateSession()
             try capture?.start()
             isInterrupted = false
+            stopFilling()
             log.write("\(reason)。取り込みを再開しました")
         } catch {
             isInterrupted = true
-            log.write("⚠️ \(reason)が、マイクを再開できません: \(error.localizedDescription)")
+            if !needsRestart { log.write("⚠️ \(reason)が、マイクを再開できません: \(error.localizedDescription)") }
+            needsRestart = true
+            startFilling()
         }
     }
 
@@ -181,7 +220,7 @@ final class MicBroadcaster {
 
     // MARK: 送信
 
-    private func publishLoop(target: @MainActor () async throws -> URL, mixer: MediaMixer) async {
+    private func publishLoop(target: @escaping @MainActor () async throws -> URL, mixer: MediaMixer) async {
         var failures = 0
         var lastURL: URL?
         while !Task.isCancelled {
@@ -191,7 +230,7 @@ final class MicBroadcaster {
             guard !Task.isCancelled else { return }
             let startedAt = Date()
             do {
-                let url = try await target()
+                let url = try await withoutGettingStuck(target)
                 if lastURL == nil {
                     let ready = await ContinuousClock().measure { await PushServer.waitUntilAwake(url) }
                     try Task.checkCancellation()
@@ -231,7 +270,7 @@ final class MicBroadcaster {
         // 接続前から渡しておくと、サーバーへ伝える情報に音の形式が入る
         await mixer.addOutput(rtmp)
         do {
-            try await session.connect { disconnected.continuation.finish() }
+            try await connect(session) { disconnected.continuation.finish() }
             if !Task.isCancelled {
                 connection = .live
                 log.write("配信サーバーに接続しました")
