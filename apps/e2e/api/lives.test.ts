@@ -155,6 +155,31 @@ describe('配信のライフサイクル', () => {
     expect((await createLive(streamer)).idInTenant).toBe(2);
   });
 
+  it('Push サーバーが応答しない間は、終了の指示を送り直す', async () => {
+    const path = '/api/externals/v1/action';
+    const streamer = await loginAsStreamer();
+    const live = await createLive(streamer);
+    const sent = async (name: string) =>
+      (await recorded(path)).filter(r => {
+        const body = r.body as { liveId: number; action: string };
+        return body.liveId === live.id && body.action === name;
+      }).length;
+
+    await control('backend', { [path]: { status: 503, body: {} } });
+    await action(streamer, live.id, 'publish');
+    await until(() => sent('start'));
+    await action(streamer, live.id, 'end');
+    await until(() => sent('end'));
+
+    const [starts, ends] = [await sent('start'), await sent('end')];
+    await control('backend', { [path]: { status: 200, body: {} } });
+    await until(async () => (await sent('end')) > ends);
+    // 終了した後に、遅れて開始の指示を送らない
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    expect(await sent('start')).toBe(starts);
+    expect(await sent('end')).toBe(ends + 1);
+  });
+
   it('プッシュ開始時にサムネイルを生成し、配信に設定する', async () => {
     const streamer = await loginAsStreamer();
     const live = await createLive(streamer);

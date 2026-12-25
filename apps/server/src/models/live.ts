@@ -19,7 +19,11 @@ import {
   getPublicLiveUrl,
   serverToken
 } from '../utils/constants';
-import { backgroundQueue, webhookQueue } from '../services/queues/webhook';
+import {
+  backgroundQueue,
+  webhookQueue,
+  RETRY_OPTIONS
+} from '../services/queues/webhook';
 import { pushApi } from '../services/push-api';
 import { thumbnailStorage } from '../services/storage/thumbnail';
 import { jwtWebInternalAPI } from '../services/jwt';
@@ -406,16 +410,20 @@ export const Lives = (client: PrismaClient['live']) =>
         }
       });
 
-      await webhookQueue.add('system:push:action', {
-        url: pushApi(basePushStream).api.externals.v1.action.$path(),
-        postBody: {
-          liveId: live.id,
-          serverToken,
-          action: 'start',
-          isRecording: live.isRecording
+      await webhookQueue.add(
+        'system:push:action',
+        {
+          url: pushApi(basePushStream).api.externals.v1.action.$path(),
+          postBody: {
+            liveId: live.id,
+            serverToken,
+            action: 'start',
+            isRecording: live.isRecording
+          },
+          timeout: 1000 * 60
         },
-        timeout: 1000 * 60
-      });
+        RETRY_OPTIONS
+      );
 
       return data;
     },
@@ -434,15 +442,19 @@ export const Lives = (client: PrismaClient['live']) =>
         }
       });
 
-      await webhookQueue.add('system:push:action', {
-        url: pushApi(basePushStream).api.externals.v1.action.$path(),
-        postBody: {
-          liveId: live.id,
-          serverToken,
-          action: 'end'
+      await webhookQueue.add(
+        'system:push:action',
+        {
+          url: pushApi(basePushStream).api.externals.v1.action.$path(),
+          postBody: {
+            liveId: live.id,
+            serverToken,
+            action: 'end'
+          },
+          timeout: 1000 * 60
         },
-        timeout: 1000 * 60
-      });
+        RETRY_OPTIONS
+      );
 
       return data;
     },

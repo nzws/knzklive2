@@ -1,8 +1,19 @@
-import { Job as BullJob, Queue, Worker } from 'bullmq';
+import {
+  Job as BullJob,
+  JobsOptions,
+  Queue,
+  UnrecoverableError,
+  Worker
+} from 'bullmq';
 import { images, lives } from '../../../models';
 import { externalFetch } from '../../../utils/external-fetch';
 import { queueRedis } from '../../redis/_client';
-import { JobData, JobSystemPushThumbnail, Job } from './types';
+import {
+  JobData,
+  JobSystemPushAction,
+  JobSystemPushThumbnail,
+  Job
+} from './types';
 
 type JobResult = {
   success: boolean;
@@ -22,6 +33,22 @@ const createQueue = (name: string) =>
 export const webhookQueue = createQueue('webhook');
 /** 順番を問わず、時間がかかっても他の処理を待たせないもの */
 export const backgroundQueue = createQueue('background');
+
+/** 必ず届ける必要がある指示の設定。間隔を延ばしながら、約8分間送り直す */
+export const RETRY_OPTIONS = {
+  attempts: 10,
+  backoff: { type: 'exponential', delay: 1000 }
+} satisfies JobsOptions;
+
+/** 送り直している間に配信が終了していたら、開始の指示は送らない */
+const isOutdated = async (name: JobData['name'], data: JobData['data']) => {
+  if (name !== 'system:push:action') {
+    return false;
+  }
+  const { action, liveId } = (data as JobSystemPushAction['data']).postBody;
+
+  return action === 'start' && !!(await lives.get(liveId))?.endedAt;
+};
 
 const doPostAction = async <U extends JobData>(
   name: U['name'],
@@ -64,7 +91,15 @@ const post = async (
 const processor = async (
   job: BullJob<JobData['data'], JobResult, JobData['name']>
 ): Promise<JobResult> => {
+  if (await isOutdated(job.name, job.data)) {
+    return { success: true, message: 'outdated' };
+  }
+
   const response = await post(job.name, job.data);
+  if ([400, 401, 403].includes(response.status)) {
+    // 内容が受け付けられなかったので、送り直しても変わらない
+    throw new UnrecoverableError(response.statusText);
+  }
   if (!response.ok) {
     throw new Error(response.statusText);
   }
