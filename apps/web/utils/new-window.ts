@@ -1,7 +1,7 @@
 export class NewWindow {
   currentWindow: Window | null = null;
 
-  constructor(id: string, url: string, width = 800, height = 600) {
+  constructor(id: string, width = 800, height = 600) {
     const left = (screen.width - width) / 2;
     const top = (screen.height - height) / 2;
 
@@ -17,7 +17,12 @@ export class NewWindow {
       throw new Error('Failed to open window');
     }
     this.currentWindow.opener = null;
-    this.currentWindow.location.href = url;
+  }
+
+  navigate(url: string): void {
+    if (this.currentWindow) {
+      this.currentWindow.location.href = url;
+    }
   }
 
   close(): void {

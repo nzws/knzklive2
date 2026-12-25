@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { TMP } from './config.ts';
+import { MISSKEY, TMP } from './config.ts';
 
 export type RecordedRequest = {
   method: string;
@@ -87,6 +87,18 @@ const handleFediverse = (
       return [200, { id: '1' }];
 
     // Misskey
+    case 'GET /.well-known/oauth-authorization-server':
+      return host === MISSKEY
+        ? [
+            200,
+            {
+              issuer: `https://${host}`,
+              authorization_endpoint: `https://${host}/oauth/authorize`,
+              token_endpoint: `https://${host}/oauth/token`,
+              code_challenge_methods_supported: ['S256']
+            }
+          ]
+        : [404, { error: 'not found' }];
     case 'POST /api/i': {
       const name = userFromToken(body.i);
       return name
@@ -122,10 +134,6 @@ const handleFediverse = (
     }
     case 'POST /api/notes/create':
       return [200, { createdNote: { id: '1' } }];
-  }
-
-  if (/\/api\/miauth\/[0-9a-f-]+\/check$/.test(req.path)) {
-    return [200, { token: 'token-misaki', user: {} }];
   }
 
   return [404, { error: 'not found' }];
@@ -172,7 +180,11 @@ const listener: http.RequestListener = (req, res) => {
     const raw = Buffer.concat(chunks);
     let body: unknown;
     try {
-      body = JSON.parse(raw.toString());
+      body = req.headers['content-type']?.startsWith(
+        'application/x-www-form-urlencoded'
+      )
+        ? Object.fromEntries(new URLSearchParams(raw.toString()))
+        : JSON.parse(raw.toString());
     } catch {
       body = undefined;
     }

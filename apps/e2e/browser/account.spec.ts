@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { BrowserContext, Page } from '@playwright/test';
 import { SERVER_URL, WEB_URL } from '../support/config.ts';
 import {
@@ -78,16 +79,57 @@ test('Mastodon でログインし、ログアウトする', async ({ page, conte
 });
 
 test('Misskey でログインする', async ({ page, context }) => {
+  const name = uniqueName();
+  let challenge = '';
   await answerAuthorize(context, 'Misskey', ({ pathname, searchParams }) => {
-    expect(pathname).toMatch(/^\/miauth\/[0-9a-f-]{36}$/);
-    const session = pathname.split('/').pop();
-    return `${searchParams.get('callback')}&session=${session}`;
+    expect(pathname).toBe('/oauth/authorize');
+    challenge = searchParams.get('code_challenge') || '';
+    const redirect = searchParams.get('redirect_uri');
+    return `${redirect}?code=code-${name}&state=${searchParams.get('state')}`;
   });
 
   await (await openLogin(page, 'Misskey')).click();
   await expect(page.getByText('ログインしました')).toBeVisible();
-  await openUserMenu(page, { id: 0, name: 'misaki', token: '' });
-  await expect(page.getByText('👋 misaki display 👋')).toBeVisible();
+  await openUserMenu(page, { id: 0, name, token: '' });
+  await expect(page.getByText(`👋 ${name} display 👋`)).toBeVisible();
+
+  const exchanged = (await recorded(`/host/${DOMAINS.Misskey}/oauth/token`))
+    .map(r => r.body as Record<string, string>)
+    .find(body => body.code === `code-${name}`);
+  expect(
+    createHash('sha256')
+      .update(exchanged?.code_verifier || '')
+      .digest('base64url')
+  ).toBe(challenge);
+});
+
+test('OAuth に対応していない Misskey では理由を表示する', async ({ page }) => {
+  const submit = await openLogin(page, 'Misskey');
+  await page.getByRole('dialog').getByRole('textbox').fill('old.example.com');
+  const popupPromise = page.waitForEvent('popup');
+  await submit.click();
+  await expect(
+    (await popupPromise).getByText('Misskey 2023.9.0 以降')
+  ).toBeVisible();
+});
+
+test('Misskey の認可画面でキャンセルするとウィンドウを閉じる', async ({
+  page,
+  context
+}) => {
+  await answerAuthorize(
+    context,
+    'Misskey',
+    ({ searchParams }) =>
+      `${searchParams.get('redirect_uri')}?error=access_denied&state=${searchParams.get('state')}`
+  );
+  const popupPromise = page.waitForEvent('popup');
+  await (await openLogin(page, 'Misskey')).click();
+  const popup = await popupPromise;
+  await expect.poll(() => popup.isClosed()).toBe(true);
+  expect(
+    await page.evaluate(() => localStorage.getItem('knzklive-token'))
+  ).toBeNull();
 });
 
 test('始めたログインと一致しない応答は受け付けない', async ({
