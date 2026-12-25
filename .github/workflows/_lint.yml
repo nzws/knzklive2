@@ -50,6 +50,8 @@ jobs:
 
       # E2E テストが redis-cli を使う
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-tools
+      # video が本番のコンテナと同じ場所に書き込む
+      - run: sudo install -d -o "$USER" /home/node
       - run: yarn workspace e2e test:api
       - run: yarn workspace e2e playwright install --with-deps chromium
       - run: yarn workspace e2e test:browser
