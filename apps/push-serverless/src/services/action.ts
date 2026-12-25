@@ -61,9 +61,15 @@ export class Action {
     }, 500);
   }
 
-  static async stopStream(liveId: number) {
+  /** つなぎ直した後に古い接続の終了通知が届いても、新しい配信は止めない */
+  static async stopStream(liveId: number, clientId: string) {
+    if (sessions.get(liveId)?.clientId !== clientId) {
+      return false;
+    }
+
     await rejectSession(liveId);
     sessions.delete(liveId);
+    return true;
   }
 
   static startLive(liveId: number, isRecording: boolean) {

@@ -25,15 +25,15 @@ export const apiInternalOnUnPublish: Middleware = async ctx => {
     return;
   }
 
-  await Action.stopStream(liveId);
-
-  void client.v1.internals.push.action.$post({
-    body: {
-      liveId,
-      action: 'stream:stop',
-      serverToken
-    }
-  });
+  if (await Action.stopStream(liveId, body.client_id)) {
+    void client.v1.internals.push.action.$post({
+      body: {
+        liveId,
+        action: 'stream:stop',
+        serverToken
+      }
+    });
+  }
 
   ctx.status = 200;
   ctx.body = {

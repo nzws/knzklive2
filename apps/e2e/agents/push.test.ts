@@ -183,11 +183,19 @@ describe('push-serverless', () => {
       })
     ).toMatchSnapshot(`push-serverless-thumbnail`);
 
-    await call('/api/v1/on_unpublish', {
-      action: 'on_unpublish',
-      stream: id,
-      param: ''
-    });
+    const unpublish = (clientId: string) =>
+      call('/api/v1/on_unpublish', {
+        action: 'on_unpublish',
+        client_id: clientId,
+        stream: id,
+        param: ''
+      });
+
+    // つなぎ直す前の接続の終了通知では止めない
+    expect((await unpublish('old-client')).status).toBe(200);
+    expect(await recorded('/api/v1/clients/client1')).toEqual([]);
+
+    await unpublish('client1');
     await waitForSignal(liveId, 'stream:stop');
     await until(() => !pids.some(isAlive));
     await until(() => !existsSync(`${DIR}/${id}`));
