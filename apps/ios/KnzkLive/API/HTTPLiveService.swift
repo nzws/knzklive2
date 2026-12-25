@@ -15,6 +15,7 @@ final class HTTPLiveService: LiveService {
     }
 
     func tenants() async throws -> [TenantEntry] { try await request("GET", "tenants") }
+    func me() async throws -> User { try await request("GET", "users/me") }
     func user(_ id: Int) async throws -> User { try await request("GET", "users/\(id)") }
 
     func create(_ live: NewLive) async throws -> Live {

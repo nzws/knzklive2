@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 protocol LiveService: AnyObject {
     func tenants() async throws -> [TenantEntry]
+    func me() async throws -> User
     func user(_ id: Int) async throws -> User
     func create(_ live: NewLive) async throws -> Live
     func live(_ id: Int) async throws -> Live

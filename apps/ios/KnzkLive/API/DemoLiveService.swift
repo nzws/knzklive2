@@ -26,6 +26,8 @@ final class DemoLiveService: LiveService {
 
     func tenants() async throws -> [TenantEntry] { [TenantEntry(tenant: Self.tenant, recentLive: current)] }
 
+    func me() async throws -> User { try await user(1) }
+
     func user(_ id: Int) async throws -> User {
         let names = ["配信者", "のん", "とても長い表示名を設定しているせいで一行に収まらない人", "K"]
         return User(

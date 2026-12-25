@@ -10,6 +10,8 @@ struct HomeView: View {
     @State private var tenantId: Int?
     @State private var session: LiveSession?
     @State private var errorMessage: String?
+    @State private var me: User?
+    @State private var avatar: UIImage?
 
     private var entry: TenantEntry? {
         entries?.first { $0.tenant.id == tenantId } ?? entries?.first
@@ -33,6 +35,7 @@ struct HomeView: View {
         }
         .animation(Theme.spring, value: session?.id)
         .task { await load() }
+        .task { await loadMe() }
         .onChange(of: tenantId) { openUnfinished() }
         .onChange(of: scenePhase) { _, phase in
             // Web など別の場所で配信を始めていたら、その配信を開く
@@ -74,6 +77,16 @@ struct HomeView: View {
 
     private var menu: some View {
         Menu {
+            if let me {
+                Section {
+                    if let url = URL(string: me.url) {
+                        Link(destination: url) {
+                            Text(me.name)
+                            Text(me.account)
+                        }
+                    }
+                }
+            }
             if let entries, entries.count > 1 {
                 Picker("配信ページ", selection: Binding(get: { entry?.tenant.id }, set: { tenantId = $0 })) {
                     ForEach(entries, id: \.tenant.id) { Text($0.tenant.name).tag(Optional($0.tenant.id)) }
@@ -94,8 +107,34 @@ struct HomeView: View {
                 Button(AppConfig.version) { Task { try? await switchHiddenIcon() } }
             }
         } label: {
-            Label("アカウント", systemImage: "person.crop.circle")
+            if let avatar {
+                Image(uiImage: avatar)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 32, height: 32)
+                    .clipShape(.circle)
+                    .accessibilityLabel("アカウント")
+            } else {
+                Label("アカウント", systemImage: "person.crop.circle")
+            }
         }
+    }
+
+    /// 取れなくても配信はできるので、失敗したら人型のアイコンのままにする
+    private func loadMe() async {
+        guard me == nil, let me = try? await service.me() else { return }
+        self.me = me
+        guard let url = me.avatarUrl.flatMap(URL.init(string:)),
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let image = UIImage(data: data)
+        else { return }
+        avatar = await image.byPreparingThumbnail(ofSize: Self.avatarSize(for: image)) ?? image
+    }
+
+    /// 短い辺を 96px にする。縦横比は変えない
+    private static func avatarSize(for image: UIImage) -> CGSize {
+        let scale = 96 / max(min(image.size.width, image.size.height), 1)
+        return CGSize(width: image.size.width * scale, height: image.size.height * scale)
     }
 
     private func open(_ new: LiveSession) {
