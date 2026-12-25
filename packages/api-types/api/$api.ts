@@ -88,458 +88,136 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
   return {
     v1: {
       about: {
-        get: (
-          option?:
-            | {
-                headers?: Methods_b3exqt['get']['reqHeaders'] | undefined;
-                config?: T | undefined;
-              }
-            | undefined
-        ) =>
-          fetch<Methods_b3exqt['get']['resBody']>(
-            prefix,
-            PATH0,
-            GET,
-            option
-          ).json(),
-        $get: (
-          option?:
-            | {
-                headers?: Methods_b3exqt['get']['reqHeaders'] | undefined;
-                config?: T | undefined;
-              }
-            | undefined
-        ) =>
-          fetch<Methods_b3exqt['get']['resBody']>(prefix, PATH0, GET, option)
-            .json()
-            .then(r => r.body),
-        $path: () => `${prefix}${PATH0}`
+        get: (option?: { headers?: Methods_b3exqt['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+          fetch<Methods_b3exqt['get']['resBody']>(prefix, PATH0, GET, option).json(),
+        $get: (option?: { headers?: Methods_b3exqt['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+          fetch<Methods_b3exqt['get']['resBody']>(prefix, PATH0, GET, option).json().then(r => r.body),
+        $path: () => `${prefix}${PATH0}`,
       },
       auth: {
         mastodon: {
           callback: {
-            get: (option: {
-              query: Methods_zo9ena['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_zo9ena['get']['resBody']>(
-                prefix,
-                PATH1,
-                GET,
-                option
-              ).json(),
-            $get: (option: {
-              query: Methods_zo9ena['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_zo9ena['get']['resBody']>(
-                prefix,
-                PATH1,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: (
-              option?:
-                | {
-                    method?: 'get' | undefined;
-                    query: Methods_zo9ena['get']['query'];
-                  }
-                | undefined
-            ) =>
-              `${prefix}${PATH1}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`
+            get: (option: { query: Methods_zo9ena['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_zo9ena['get']['resBody']>(prefix, PATH1, GET, option).json(),
+            $get: (option: { query: Methods_zo9ena['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_zo9ena['get']['resBody']>(prefix, PATH1, GET, option).json().then(r => r.body),
+            $path: (option?: { method?: 'get' | undefined; query: Methods_zo9ena['get']['query'] } | undefined) =>
+              `${prefix}${PATH1}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
           },
           login: {
-            get: (option: {
-              query: Methods_yck5jm['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_yck5jm['get']['resBody']>(
-                prefix,
-                PATH2,
-                GET,
-                option
-              ).json(),
-            $get: (option: {
-              query: Methods_yck5jm['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_yck5jm['get']['resBody']>(
-                prefix,
-                PATH2,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: (
-              option?:
-                | {
-                    method?: 'get' | undefined;
-                    query: Methods_yck5jm['get']['query'];
-                  }
-                | undefined
-            ) =>
-              `${prefix}${PATH2}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`
+            get: (option: { query: Methods_yck5jm['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_yck5jm['get']['resBody']>(prefix, PATH2, GET, option).json(),
+            $get: (option: { query: Methods_yck5jm['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_yck5jm['get']['resBody']>(prefix, PATH2, GET, option).json().then(r => r.body),
+            $path: (option?: { method?: 'get' | undefined; query: Methods_yck5jm['get']['query'] } | undefined) =>
+              `${prefix}${PATH2}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
           },
           refresh: {
-            post: (option: {
-              body: Methods_g7lqtw['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_g7lqtw['post']['resBody']>(
-                prefix,
-                PATH3,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_g7lqtw['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_g7lqtw['post']['resBody']>(
-                prefix,
-                PATH3,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH3}`
+            post: (option: { body: Methods_g7lqtw['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_g7lqtw['post']['resBody']>(prefix, PATH3, POST, option).json(),
+            $post: (option: { body: Methods_g7lqtw['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_g7lqtw['post']['resBody']>(prefix, PATH3, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH3}`,
           },
           revoke: {
-            post: (option: {
-              body: Methods_1alo4nn['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1alo4nn['post']['resBody']>(
-                prefix,
-                PATH4,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_1alo4nn['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1alo4nn['post']['resBody']>(
-                prefix,
-                PATH4,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH4}`
+            post: (option: { body: Methods_1alo4nn['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1alo4nn['post']['resBody']>(prefix, PATH4, POST, option).json(),
+            $post: (option: { body: Methods_1alo4nn['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1alo4nn['post']['resBody']>(prefix, PATH4, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH4}`,
           },
           token: {
-            post: (option: {
-              body: Methods_vwwzrm['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_vwwzrm['post']['resBody']>(
-                prefix,
-                PATH5,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_vwwzrm['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_vwwzrm['post']['resBody']>(
-                prefix,
-                PATH5,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH5}`
-          }
+            post: (option: { body: Methods_vwwzrm['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_vwwzrm['post']['resBody']>(prefix, PATH5, POST, option).json(),
+            $post: (option: { body: Methods_vwwzrm['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_vwwzrm['post']['resBody']>(prefix, PATH5, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH5}`,
+          },
         },
         misskey: {
           callback: {
-            get: (option: {
-              query: Methods_4j9x8['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_4j9x8['get']['resBody']>(
-                prefix,
-                PATH6,
-                GET,
-                option
-              ).json(),
-            $get: (option: {
-              query: Methods_4j9x8['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_4j9x8['get']['resBody']>(prefix, PATH6, GET, option)
-                .json()
-                .then(r => r.body),
-            $path: (
-              option?:
-                | {
-                    method?: 'get' | undefined;
-                    query: Methods_4j9x8['get']['query'];
-                  }
-                | undefined
-            ) =>
-              `${prefix}${PATH6}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`
+            get: (option: { query: Methods_4j9x8['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_4j9x8['get']['resBody']>(prefix, PATH6, GET, option).json(),
+            $get: (option: { query: Methods_4j9x8['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_4j9x8['get']['resBody']>(prefix, PATH6, GET, option).json().then(r => r.body),
+            $path: (option?: { method?: 'get' | undefined; query: Methods_4j9x8['get']['query'] } | undefined) =>
+              `${prefix}${PATH6}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
           },
           login: {
-            get: (option: {
-              query: Methods_rweivk['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_rweivk['get']['resBody']>(
-                prefix,
-                PATH7,
-                GET,
-                option
-              ).json(),
-            $get: (option: {
-              query: Methods_rweivk['get']['query'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_rweivk['get']['resBody']>(
-                prefix,
-                PATH7,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: (
-              option?:
-                | {
-                    method?: 'get' | undefined;
-                    query: Methods_rweivk['get']['query'];
-                  }
-                | undefined
-            ) =>
-              `${prefix}${PATH7}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`
+            get: (option: { query: Methods_rweivk['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_rweivk['get']['resBody']>(prefix, PATH7, GET, option).json(),
+            $get: (option: { query: Methods_rweivk['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_rweivk['get']['resBody']>(prefix, PATH7, GET, option).json().then(r => r.body),
+            $path: (option?: { method?: 'get' | undefined; query: Methods_rweivk['get']['query'] } | undefined) =>
+              `${prefix}${PATH7}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
           },
           refresh: {
-            post: (option: {
-              body: Methods_7ek692['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_7ek692['post']['resBody']>(
-                prefix,
-                PATH8,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_7ek692['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_7ek692['post']['resBody']>(
-                prefix,
-                PATH8,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH8}`
+            post: (option: { body: Methods_7ek692['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_7ek692['post']['resBody']>(prefix, PATH8, POST, option).json(),
+            $post: (option: { body: Methods_7ek692['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_7ek692['post']['resBody']>(prefix, PATH8, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH8}`,
           },
           revoke: {
-            post: (option: {
-              body: Methods_12e73wp['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_12e73wp['post']['resBody']>(
-                prefix,
-                PATH9,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_12e73wp['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_12e73wp['post']['resBody']>(
-                prefix,
-                PATH9,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH9}`
+            post: (option: { body: Methods_12e73wp['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_12e73wp['post']['resBody']>(prefix, PATH9, POST, option).json(),
+            $post: (option: { body: Methods_12e73wp['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_12e73wp['post']['resBody']>(prefix, PATH9, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH9}`,
           },
           token: {
-            post: (option: {
-              body: Methods_oqqrxc['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_oqqrxc['post']['resBody']>(
-                prefix,
-                PATH10,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_oqqrxc['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_oqqrxc['post']['resBody']>(
-                prefix,
-                PATH10,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH10}`
-          }
-        }
+            post: (option: { body: Methods_oqqrxc['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_oqqrxc['post']['resBody']>(prefix, PATH10, POST, option).json(),
+            $post: (option: { body: Methods_oqqrxc['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_oqqrxc['post']['resBody']>(prefix, PATH10, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH10}`,
+          },
+        },
       },
       internals: {
         push: {
           action: {
-            post: (option: {
-              body: Methods_1l7izl6['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1l7izl6['post']['resBody']>(
-                prefix,
-                PATH11,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_1l7izl6['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1l7izl6['post']['resBody']>(
-                prefix,
-                PATH11,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH11}`
+            post: (option: { body: Methods_1l7izl6['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1l7izl6['post']['resBody']>(prefix, PATH11, POST, option).json(),
+            $post: (option: { body: Methods_1l7izl6['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1l7izl6['post']['resBody']>(prefix, PATH11, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH11}`,
           },
           check_token: {
-            post: (option: {
-              body: Methods_jvbbec['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_jvbbec['post']['resBody']>(
-                prefix,
-                PATH12,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_jvbbec['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_jvbbec['post']['resBody']>(
-                prefix,
-                PATH12,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH12}`
-          }
+            post: (option: { body: Methods_jvbbec['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_jvbbec['post']['resBody']>(prefix, PATH12, POST, option).json(),
+            $post: (option: { body: Methods_jvbbec['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_jvbbec['post']['resBody']>(prefix, PATH12, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH12}`,
+          },
         },
         video: {
           check_outdated: {
-            post: (option: {
-              body: Methods_1iiv4ik['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1iiv4ik['post']['resBody']>(
-                prefix,
-                PATH13,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_1iiv4ik['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1iiv4ik['post']['resBody']>(
-                prefix,
-                PATH13,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH13}`
+            post: (option: { body: Methods_1iiv4ik['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1iiv4ik['post']['resBody']>(prefix, PATH13, POST, option).json(),
+            $post: (option: { body: Methods_1iiv4ik['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1iiv4ik['post']['resBody']>(prefix, PATH13, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH13}`,
           },
           signal: {
-            post: (option: {
-              body: Methods_gu6xh7['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_gu6xh7['post']['resBody']>(
-                prefix,
-                PATH14,
-                POST,
-                option
-              ).json(),
-            $post: (option: {
-              body: Methods_gu6xh7['post']['reqBody'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_gu6xh7['post']['resBody']>(
-                prefix,
-                PATH14,
-                POST,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${PATH14}`
-          }
-        }
+            post: (option: { body: Methods_gu6xh7['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_gu6xh7['post']['resBody']>(prefix, PATH14, POST, option).json(),
+            $post: (option: { body: Methods_gu6xh7['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_gu6xh7['post']['resBody']>(prefix, PATH14, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH14}`,
+          },
+        },
       },
       invites: {
-        get: (option: {
-          headers: Methods_a24e26['get']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_a24e26['get']['resBody']>(
-            prefix,
-            PATH15,
-            GET,
-            option
-          ).json(),
-        $get: (option: {
-          headers: Methods_a24e26['get']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_a24e26['get']['resBody']>(prefix, PATH15, GET, option)
-            .json()
-            .then(r => r.body),
-        post: (option: {
-          headers: Methods_a24e26['post']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_a24e26['post']['resBody']>(
-            prefix,
-            PATH15,
-            POST,
-            option
-          ).json(),
-        $post: (option: {
-          headers: Methods_a24e26['post']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_a24e26['post']['resBody']>(prefix, PATH15, POST, option)
-            .json()
-            .then(r => r.body),
-        $path: () => `${prefix}${PATH15}`
+        get: (option: { headers: Methods_a24e26['get']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_a24e26['get']['resBody']>(prefix, PATH15, GET, option).json(),
+        $get: (option: { headers: Methods_a24e26['get']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_a24e26['get']['resBody']>(prefix, PATH15, GET, option).json().then(r => r.body),
+        post: (option: { headers: Methods_a24e26['post']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_a24e26['post']['resBody']>(prefix, PATH15, POST, option).json(),
+        $post: (option: { headers: Methods_a24e26['post']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_a24e26['post']['resBody']>(prefix, PATH15, POST, option).json().then(r => r.body),
+        $path: () => `${prefix}${PATH15}`,
       },
       lives: {
         _liveId: (val2: number) => {
@@ -547,266 +225,55 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
 
           return {
             check_relation: {
-              post: (option: {
-                body: Methods_1xrcwxj['post']['reqBody'];
-                headers?: Methods_1xrcwxj['post']['reqHeaders'] | undefined;
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1xrcwxj['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH17}`,
-                  POST,
-                  option
-                ).json(),
-              $post: (option: {
-                body: Methods_1xrcwxj['post']['reqBody'];
-                headers?: Methods_1xrcwxj['post']['reqHeaders'] | undefined;
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1xrcwxj['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH17}`,
-                  POST,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH17}`
+              post: (option: { body: Methods_1xrcwxj['post']['reqBody'], headers?: Methods_1xrcwxj['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
+                fetch<Methods_1xrcwxj['post']['resBody']>(prefix, `${prefix2}${PATH17}`, POST, option).json(),
+              $post: (option: { body: Methods_1xrcwxj['post']['reqBody'], headers?: Methods_1xrcwxj['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
+                fetch<Methods_1xrcwxj['post']['resBody']>(prefix, `${prefix2}${PATH17}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH17}`,
             },
             comments: {
-              get: (
-                option?:
-                  | {
-                      query?: Methods_1n6zere['get']['query'] | undefined;
-                      headers?:
-                        | Methods_1n6zere['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_1n6zere['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH18}`,
-                  GET,
-                  option
-                ).json(),
-              $get: (
-                option?:
-                  | {
-                      query?: Methods_1n6zere['get']['query'] | undefined;
-                      headers?:
-                        | Methods_1n6zere['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_1n6zere['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH18}`,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              post: (option: {
-                body: Methods_1n6zere['post']['reqBody'];
-                headers: Methods_1n6zere['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1n6zere['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH18}`,
-                  POST,
-                  option
-                ).json(),
-              $post: (option: {
-                body: Methods_1n6zere['post']['reqBody'];
-                headers: Methods_1n6zere['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1n6zere['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH18}`,
-                  POST,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              delete: (option: {
-                query: Methods_1n6zere['delete']['query'];
-                headers: Methods_1n6zere['delete']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1n6zere['delete']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH18}`,
-                  DELETE,
-                  option
-                ).json(),
-              $delete: (option: {
-                query: Methods_1n6zere['delete']['query'];
-                headers: Methods_1n6zere['delete']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1n6zere['delete']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH18}`,
-                  DELETE,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: (
-                option?:
-                  | {
-                      method?: 'get' | undefined;
-                      query: Methods_1n6zere['get']['query'];
-                    }
-                  | {
-                      method: 'delete';
-                      query: Methods_1n6zere['delete']['query'];
-                    }
-                  | undefined
-              ) =>
-                `${prefix}${prefix2}${PATH18}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`
+              get: (option?: { query?: Methods_1n6zere['get']['query'] | undefined, headers?: Methods_1n6zere['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_1n6zere['get']['resBody']>(prefix, `${prefix2}${PATH18}`, GET, option).json(),
+              $get: (option?: { query?: Methods_1n6zere['get']['query'] | undefined, headers?: Methods_1n6zere['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_1n6zere['get']['resBody']>(prefix, `${prefix2}${PATH18}`, GET, option).json().then(r => r.body),
+              post: (option: { body: Methods_1n6zere['post']['reqBody'], headers: Methods_1n6zere['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1n6zere['post']['resBody']>(prefix, `${prefix2}${PATH18}`, POST, option).json(),
+              $post: (option: { body: Methods_1n6zere['post']['reqBody'], headers: Methods_1n6zere['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1n6zere['post']['resBody']>(prefix, `${prefix2}${PATH18}`, POST, option).json().then(r => r.body),
+              delete: (option: { query: Methods_1n6zere['delete']['query'], headers: Methods_1n6zere['delete']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1n6zere['delete']['resBody']>(prefix, `${prefix2}${PATH18}`, DELETE, option).json(),
+              $delete: (option: { query: Methods_1n6zere['delete']['query'], headers: Methods_1n6zere['delete']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1n6zere['delete']['resBody']>(prefix, `${prefix2}${PATH18}`, DELETE, option).json().then(r => r.body),
+              $path: (option?: { method?: 'get' | undefined; query: Methods_1n6zere['get']['query'] } | { method: 'delete'; query: Methods_1n6zere['delete']['query'] } | undefined) =>
+                `${prefix}${prefix2}${PATH18}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
             },
             count: {
-              get: (
-                option?:
-                  | {
-                      headers?:
-                        | Methods_1lxg5o7['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_1lxg5o7['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH19}`,
-                  GET,
-                  option
-                ).json(),
-              $get: (
-                option?:
-                  | {
-                      headers?:
-                        | Methods_1lxg5o7['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_1lxg5o7['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH19}`,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH19}`
+              get: (option?: { headers?: Methods_1lxg5o7['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_1lxg5o7['get']['resBody']>(prefix, `${prefix2}${PATH19}`, GET, option).json(),
+              $get: (option?: { headers?: Methods_1lxg5o7['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_1lxg5o7['get']['resBody']>(prefix, `${prefix2}${PATH19}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH19}`,
             },
             url: {
-              get: (
-                option?:
-                  | {
-                      headers?: Methods_hchnah['get']['reqHeaders'] | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_hchnah['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH20}`,
-                  GET,
-                  option
-                ).json(),
-              $get: (
-                option?:
-                  | {
-                      headers?: Methods_hchnah['get']['reqHeaders'] | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_hchnah['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH20}`,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH20}`
+              get: (option?: { headers?: Methods_hchnah['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_hchnah['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json(),
+              $get: (option?: { headers?: Methods_hchnah['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_hchnah['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH20}`,
             },
-            get: (
-              option?:
-                | {
-                    headers?: Methods_l6a9uv['get']['reqHeaders'] | undefined;
-                    config?: T | undefined;
-                  }
-                | undefined
-            ) =>
-              fetch<Methods_l6a9uv['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              ).json(),
-            $get: (
-              option?:
-                | {
-                    headers?: Methods_l6a9uv['get']['reqHeaders'] | undefined;
-                    config?: T | undefined;
-                  }
-                | undefined
-            ) =>
-              fetch<Methods_l6a9uv['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${prefix2}`
+            get: (option?: { headers?: Methods_l6a9uv['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+              fetch<Methods_l6a9uv['get']['resBody']>(prefix, prefix2, GET, option).json(),
+            $get: (option?: { headers?: Methods_l6a9uv['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+              fetch<Methods_l6a9uv['get']['resBody']>(prefix, prefix2, GET, option).json().then(r => r.body),
+            $path: () => `${prefix}${prefix2}`,
           };
         },
         explore: {
-          get: (
-            option?:
-              | {
-                  headers?: Methods_1ou31sr['get']['reqHeaders'] | undefined;
-                  config?: T | undefined;
-                }
-              | undefined
-          ) =>
-            fetch<Methods_1ou31sr['get']['resBody']>(
-              prefix,
-              PATH21,
-              GET,
-              option
-            ).json(),
-          $get: (
-            option?:
-              | {
-                  headers?: Methods_1ou31sr['get']['reqHeaders'] | undefined;
-                  config?: T | undefined;
-                }
-              | undefined
-          ) =>
-            fetch<Methods_1ou31sr['get']['resBody']>(
-              prefix,
-              PATH21,
-              GET,
-              option
-            )
-              .json()
-              .then(r => r.body),
-          $path: () => `${prefix}${PATH21}`
+          get: (option?: { headers?: Methods_1ou31sr['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+            fetch<Methods_1ou31sr['get']['resBody']>(prefix, PATH21, GET, option).json(),
+          $get: (option?: { headers?: Methods_1ou31sr['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+            fetch<Methods_1ou31sr['get']['resBody']>(prefix, PATH21, GET, option).json().then(r => r.body),
+          $path: () => `${prefix}${PATH21}`,
         },
         find: {
           _slug: (val3: string) => {
@@ -817,46 +284,16 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
                 const prefix4 = `${prefix3}/${val4}`;
 
                 return {
-                  get: (
-                    option?:
-                      | {
-                          headers?:
-                            | Methods_1jqr2r8['get']['reqHeaders']
-                            | undefined;
-                          config?: T | undefined;
-                        }
-                      | undefined
-                  ) =>
-                    fetch<Methods_1jqr2r8['get']['resBody']>(
-                      prefix,
-                      prefix4,
-                      GET,
-                      option
-                    ).json(),
-                  $get: (
-                    option?:
-                      | {
-                          headers?:
-                            | Methods_1jqr2r8['get']['reqHeaders']
-                            | undefined;
-                          config?: T | undefined;
-                        }
-                      | undefined
-                  ) =>
-                    fetch<Methods_1jqr2r8['get']['resBody']>(
-                      prefix,
-                      prefix4,
-                      GET,
-                      option
-                    )
-                      .json()
-                      .then(r => r.body),
-                  $path: () => `${prefix}${prefix4}`
+                  get: (option?: { headers?: Methods_1jqr2r8['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                    fetch<Methods_1jqr2r8['get']['resBody']>(prefix, prefix4, GET, option).json(),
+                  $get: (option?: { headers?: Methods_1jqr2r8['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                    fetch<Methods_1jqr2r8['get']['resBody']>(prefix, prefix4, GET, option).json().then(r => r.body),
+                  $path: () => `${prefix}${prefix4}`,
                 };
-              }
+              },
             };
-          }
-        }
+          },
+        },
       },
       streams: {
         _liveId: (val2: number) => {
@@ -864,249 +301,64 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
 
           return {
             action: {
-              post: (option: {
-                body: Methods_1rprl8g['post']['reqBody'];
-                headers: Methods_1rprl8g['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1rprl8g['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH24}`,
-                  POST,
-                  option
-                ).json(),
-              $post: (option: {
-                body: Methods_1rprl8g['post']['reqBody'];
-                headers: Methods_1rprl8g['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1rprl8g['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH24}`,
-                  POST,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH24}`
+              post: (option: { body: Methods_1rprl8g['post']['reqBody'], headers: Methods_1rprl8g['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1rprl8g['post']['resBody']>(prefix, `${prefix2}${PATH24}`, POST, option).json(),
+              $post: (option: { body: Methods_1rprl8g['post']['reqBody'], headers: Methods_1rprl8g['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1rprl8g['post']['resBody']>(prefix, `${prefix2}${PATH24}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH24}`,
             },
             comment_viewer_url: {
-              get: (option: {
-                headers: Methods_xu6x0k['get']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_xu6x0k['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH25}`,
-                  GET,
-                  option
-                ).json(),
-              $get: (option: {
-                headers: Methods_xu6x0k['get']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_xu6x0k['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH25}`,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH25}`
+              get: (option: { headers: Methods_xu6x0k['get']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_xu6x0k['get']['resBody']>(prefix, `${prefix2}${PATH25}`, GET, option).json(),
+              $get: (option: { headers: Methods_xu6x0k['get']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_xu6x0k['get']['resBody']>(prefix, `${prefix2}${PATH25}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH25}`,
             },
             recording: {
-              post: (option: {
-                headers: Methods_1atwewx['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1atwewx['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH26}`,
-                  POST,
-                  option
-                ).json(),
-              $post: (option: {
-                headers: Methods_1atwewx['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1atwewx['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH26}`,
-                  POST,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              delete: (option: {
-                headers: Methods_1atwewx['delete']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1atwewx['delete']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH26}`,
-                  DELETE,
-                  option
-                ).json(),
-              $delete: (option: {
-                headers: Methods_1atwewx['delete']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_1atwewx['delete']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH26}`,
-                  DELETE,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH26}`
+              post: (option: { headers: Methods_1atwewx['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1atwewx['post']['resBody']>(prefix, `${prefix2}${PATH26}`, POST, option).json(),
+              $post: (option: { headers: Methods_1atwewx['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1atwewx['post']['resBody']>(prefix, `${prefix2}${PATH26}`, POST, option).json().then(r => r.body),
+              delete: (option: { headers: Methods_1atwewx['delete']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1atwewx['delete']['resBody']>(prefix, `${prefix2}${PATH26}`, DELETE, option).json(),
+              $delete: (option: { headers: Methods_1atwewx['delete']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_1atwewx['delete']['resBody']>(prefix, `${prefix2}${PATH26}`, DELETE, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH26}`,
             },
             url: {
-              get: (option: {
-                headers: Methods_dnsr['get']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_dnsr['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH20}`,
-                  GET,
-                  option
-                ).json(),
-              $get: (option: {
-                headers: Methods_dnsr['get']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_dnsr['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH20}`,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH20}`
+              get: (option: { headers: Methods_dnsr['get']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_dnsr['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json(),
+              $get: (option: { headers: Methods_dnsr['get']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_dnsr['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH20}`,
             },
-            patch: (option: {
-              body: Methods_1veam95['patch']['reqBody'];
-              headers: Methods_1veam95['patch']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1veam95['patch']['resBody']>(
-                prefix,
-                prefix2,
-                PATCH,
-                option
-              ).json(),
-            $patch: (option: {
-              body: Methods_1veam95['patch']['reqBody'];
-              headers: Methods_1veam95['patch']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1veam95['patch']['resBody']>(
-                prefix,
-                prefix2,
-                PATCH,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            get: (option: {
-              headers: Methods_1veam95['get']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1veam95['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              ).json(),
-            $get: (option: {
-              headers: Methods_1veam95['get']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1veam95['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            delete: (option: {
-              headers: Methods_1veam95['delete']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1veam95['delete']['resBody']>(
-                prefix,
-                prefix2,
-                DELETE,
-                option
-              ).json(),
-            $delete: (option: {
-              headers: Methods_1veam95['delete']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_1veam95['delete']['resBody']>(
-                prefix,
-                prefix2,
-                DELETE,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${prefix2}`
+            patch: (option: { body: Methods_1veam95['patch']['reqBody'], headers: Methods_1veam95['patch']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_1veam95['patch']['resBody']>(prefix, prefix2, PATCH, option).json(),
+            $patch: (option: { body: Methods_1veam95['patch']['reqBody'], headers: Methods_1veam95['patch']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_1veam95['patch']['resBody']>(prefix, prefix2, PATCH, option).json().then(r => r.body),
+            get: (option: { headers: Methods_1veam95['get']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_1veam95['get']['resBody']>(prefix, prefix2, GET, option).json(),
+            $get: (option: { headers: Methods_1veam95['get']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_1veam95['get']['resBody']>(prefix, prefix2, GET, option).json().then(r => r.body),
+            delete: (option: { headers: Methods_1veam95['delete']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_1veam95['delete']['resBody']>(prefix, prefix2, DELETE, option).json(),
+            $delete: (option: { headers: Methods_1veam95['delete']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_1veam95['delete']['resBody']>(prefix, prefix2, DELETE, option).json().then(r => r.body),
+            $path: () => `${prefix}${prefix2}`,
           };
         },
         thumbnail: {
-          post: (option: {
-            body: Methods_9qhh6i['post']['reqBody'];
-            headers: Methods_9qhh6i['post']['reqHeaders'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_9qhh6i['post']['resBody']>(
-              prefix,
-              PATH27,
-              POST,
-              option,
-              'FormData'
-            ).json(),
-          $post: (option: {
-            body: Methods_9qhh6i['post']['reqBody'];
-            headers: Methods_9qhh6i['post']['reqHeaders'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_9qhh6i['post']['resBody']>(
-              prefix,
-              PATH27,
-              POST,
-              option,
-              'FormData'
-            )
-              .json()
-              .then(r => r.body),
-          $path: () => `${prefix}${PATH27}`
+          post: (option: { body: Methods_9qhh6i['post']['reqBody'], headers: Methods_9qhh6i['post']['reqHeaders'], config?: T | undefined }) =>
+            fetch<Methods_9qhh6i['post']['resBody']>(prefix, PATH27, POST, option, 'FormData').json(),
+          $post: (option: { body: Methods_9qhh6i['post']['reqBody'], headers: Methods_9qhh6i['post']['reqHeaders'], config?: T | undefined }) =>
+            fetch<Methods_9qhh6i['post']['resBody']>(prefix, PATH27, POST, option, 'FormData').json().then(r => r.body),
+          $path: () => `${prefix}${PATH27}`,
         },
-        post: (option: {
-          body: Methods_5gnb9l['post']['reqBody'];
-          headers: Methods_5gnb9l['post']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_5gnb9l['post']['resBody']>(
-            prefix,
-            PATH23,
-            POST,
-            option
-          ).json(),
-        $post: (option: {
-          body: Methods_5gnb9l['post']['reqBody'];
-          headers: Methods_5gnb9l['post']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_5gnb9l['post']['resBody']>(prefix, PATH23, POST, option)
-            .json()
-            .then(r => r.body),
-        $path: () => `${prefix}${PATH23}`
+        post: (option: { body: Methods_5gnb9l['post']['reqBody'], headers: Methods_5gnb9l['post']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_5gnb9l['post']['resBody']>(prefix, PATH23, POST, option).json(),
+        $post: (option: { body: Methods_5gnb9l['post']['reqBody'], headers: Methods_5gnb9l['post']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_5gnb9l['post']['resBody']>(prefix, PATH23, POST, option).json().then(r => r.body),
+        $path: () => `${prefix}${PATH23}`,
       },
       tenants: {
         _tenantId: (val2: number) => {
@@ -1118,173 +370,40 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
                 const prefix4 = `${prefix2}${PATH29}/${val4}`;
 
                 return {
-                  delete: (option: {
-                    headers: Methods_bvnwsq['delete']['reqHeaders'];
-                    config?: T | undefined;
-                  }) =>
-                    fetch<Methods_bvnwsq['delete']['resBody']>(
-                      prefix,
-                      prefix4,
-                      DELETE,
-                      option
-                    ).json(),
-                  $delete: (option: {
-                    headers: Methods_bvnwsq['delete']['reqHeaders'];
-                    config?: T | undefined;
-                  }) =>
-                    fetch<Methods_bvnwsq['delete']['resBody']>(
-                      prefix,
-                      prefix4,
-                      DELETE,
-                      option
-                    )
-                      .json()
-                      .then(r => r.body),
-                  $path: () => `${prefix}${prefix4}`
+                  delete: (option: { headers: Methods_bvnwsq['delete']['reqHeaders'], config?: T | undefined }) =>
+                    fetch<Methods_bvnwsq['delete']['resBody']>(prefix, prefix4, DELETE, option).json(),
+                  $delete: (option: { headers: Methods_bvnwsq['delete']['reqHeaders'], config?: T | undefined }) =>
+                    fetch<Methods_bvnwsq['delete']['resBody']>(prefix, prefix4, DELETE, option).json().then(r => r.body),
+                  $path: () => `${prefix}${prefix4}`,
                 };
               },
-              get: (option: {
-                headers: Methods_oshzm6['get']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_oshzm6['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH29}`,
-                  GET,
-                  option
-                ).json(),
-              $get: (option: {
-                headers: Methods_oshzm6['get']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_oshzm6['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH29}`,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              post: (option: {
-                body: Methods_oshzm6['post']['reqBody'];
-                headers: Methods_oshzm6['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_oshzm6['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH29}`,
-                  POST,
-                  option
-                ).json(),
-              $post: (option: {
-                body: Methods_oshzm6['post']['reqBody'];
-                headers: Methods_oshzm6['post']['reqHeaders'];
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_oshzm6['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH29}`,
-                  POST,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH29}`
+              get: (option: { headers: Methods_oshzm6['get']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_oshzm6['get']['resBody']>(prefix, `${prefix2}${PATH29}`, GET, option).json(),
+              $get: (option: { headers: Methods_oshzm6['get']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_oshzm6['get']['resBody']>(prefix, `${prefix2}${PATH29}`, GET, option).json().then(r => r.body),
+              post: (option: { body: Methods_oshzm6['post']['reqBody'], headers: Methods_oshzm6['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_oshzm6['post']['resBody']>(prefix, `${prefix2}${PATH29}`, POST, option).json(),
+              $post: (option: { body: Methods_oshzm6['post']['reqBody'], headers: Methods_oshzm6['post']['reqHeaders'], config?: T | undefined }) =>
+                fetch<Methods_oshzm6['post']['resBody']>(prefix, `${prefix2}${PATH29}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH29}`,
             },
             lives: {
-              get: (
-                option?:
-                  | {
-                      query?: Methods_14fcgzb['get']['query'] | undefined;
-                      headers?:
-                        | Methods_14fcgzb['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_14fcgzb['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH30}`,
-                  GET,
-                  option
-                ).json(),
-              $get: (
-                option?:
-                  | {
-                      query?: Methods_14fcgzb['get']['query'] | undefined;
-                      headers?:
-                        | Methods_14fcgzb['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_14fcgzb['get']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH30}`,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: (
-                option?:
-                  | {
-                      method?: 'get' | undefined;
-                      query: Methods_14fcgzb['get']['query'];
-                    }
-                  | undefined
-              ) =>
-                `${prefix}${prefix2}${PATH30}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`
+              get: (option?: { query?: Methods_14fcgzb['get']['query'] | undefined, headers?: Methods_14fcgzb['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_14fcgzb['get']['resBody']>(prefix, `${prefix2}${PATH30}`, GET, option).json(),
+              $get: (option?: { query?: Methods_14fcgzb['get']['query'] | undefined, headers?: Methods_14fcgzb['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_14fcgzb['get']['resBody']>(prefix, `${prefix2}${PATH30}`, GET, option).json().then(r => r.body),
+              $path: (option?: { method?: 'get' | undefined; query: Methods_14fcgzb['get']['query'] } | undefined) =>
+                `${prefix}${prefix2}${PATH30}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
             },
-            patch: (option: {
-              body: Methods_e5218j['patch']['reqBody'];
-              headers: Methods_e5218j['patch']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_e5218j['patch']['resBody']>(
-                prefix,
-                prefix2,
-                PATCH,
-                option
-              ).json(),
-            $patch: (option: {
-              body: Methods_e5218j['patch']['reqBody'];
-              headers: Methods_e5218j['patch']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_e5218j['patch']['resBody']>(
-                prefix,
-                prefix2,
-                PATCH,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            get: (option: {
-              headers: Methods_e5218j['get']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_e5218j['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              ).json(),
-            $get: (option: {
-              headers: Methods_e5218j['get']['reqHeaders'];
-              config?: T | undefined;
-            }) =>
-              fetch<Methods_e5218j['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${prefix2}`
+            patch: (option: { body: Methods_e5218j['patch']['reqBody'], headers: Methods_e5218j['patch']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_e5218j['patch']['resBody']>(prefix, prefix2, PATCH, option).json(),
+            $patch: (option: { body: Methods_e5218j['patch']['reqBody'], headers: Methods_e5218j['patch']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_e5218j['patch']['resBody']>(prefix, prefix2, PATCH, option).json().then(r => r.body),
+            get: (option: { headers: Methods_e5218j['get']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_e5218j['get']['resBody']>(prefix, prefix2, GET, option).json(),
+            $get: (option: { headers: Methods_e5218j['get']['reqHeaders'], config?: T | undefined }) =>
+              fetch<Methods_e5218j['get']['resBody']>(prefix, prefix2, GET, option).json().then(r => r.body),
+            $path: () => `${prefix}${prefix2}`,
           };
         },
         find: {
@@ -1293,191 +412,50 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
 
             return {
               lives: {
-                get: (
-                  option?:
-                    | {
-                        query?: Methods_1dslozc['get']['query'] | undefined;
-                        headers?:
-                          | Methods_1dslozc['get']['reqHeaders']
-                          | undefined;
-                        config?: T | undefined;
-                      }
-                    | undefined
-                ) =>
-                  fetch<Methods_1dslozc['get']['resBody']>(
-                    prefix,
-                    `${prefix3}${PATH30}`,
-                    GET,
-                    option
-                  ).json(),
-                $get: (
-                  option?:
-                    | {
-                        query?: Methods_1dslozc['get']['query'] | undefined;
-                        headers?:
-                          | Methods_1dslozc['get']['reqHeaders']
-                          | undefined;
-                        config?: T | undefined;
-                      }
-                    | undefined
-                ) =>
-                  fetch<Methods_1dslozc['get']['resBody']>(
-                    prefix,
-                    `${prefix3}${PATH30}`,
-                    GET,
-                    option
-                  )
-                    .json()
-                    .then(r => r.body),
-                $path: (
-                  option?:
-                    | {
-                        method?: 'get' | undefined;
-                        query: Methods_1dslozc['get']['query'];
-                      }
-                    | undefined
-                ) =>
-                  `${prefix}${prefix3}${PATH30}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`
+                get: (option?: { query?: Methods_1dslozc['get']['query'] | undefined, headers?: Methods_1dslozc['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                  fetch<Methods_1dslozc['get']['resBody']>(prefix, `${prefix3}${PATH30}`, GET, option).json(),
+                $get: (option?: { query?: Methods_1dslozc['get']['query'] | undefined, headers?: Methods_1dslozc['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                  fetch<Methods_1dslozc['get']['resBody']>(prefix, `${prefix3}${PATH30}`, GET, option).json().then(r => r.body),
+                $path: (option?: { method?: 'get' | undefined; query: Methods_1dslozc['get']['query'] } | undefined) =>
+                  `${prefix}${prefix3}${PATH30}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
               },
-              get: (
-                option?:
-                  | {
-                      headers?:
-                        | Methods_15me5i4['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_15me5i4['get']['resBody']>(
-                  prefix,
-                  prefix3,
-                  GET,
-                  option
-                ).json(),
-              $get: (
-                option?:
-                  | {
-                      headers?:
-                        | Methods_15me5i4['get']['reqHeaders']
-                        | undefined;
-                      config?: T | undefined;
-                    }
-                  | undefined
-              ) =>
-                fetch<Methods_15me5i4['get']['resBody']>(
-                  prefix,
-                  prefix3,
-                  GET,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix3}`
+              get: (option?: { headers?: Methods_15me5i4['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_15me5i4['get']['resBody']>(prefix, prefix3, GET, option).json(),
+              $get: (option?: { headers?: Methods_15me5i4['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+                fetch<Methods_15me5i4['get']['resBody']>(prefix, prefix3, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix3}`,
             };
-          }
+          },
         },
-        get: (option: {
-          headers: Methods_1jkaejl['get']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_1jkaejl['get']['resBody']>(
-            prefix,
-            PATH28,
-            GET,
-            option
-          ).json(),
-        $get: (option: {
-          headers: Methods_1jkaejl['get']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_1jkaejl['get']['resBody']>(prefix, PATH28, GET, option)
-            .json()
-            .then(r => r.body),
-        post: (option: {
-          body: Methods_1jkaejl['post']['reqBody'];
-          headers: Methods_1jkaejl['post']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_1jkaejl['post']['resBody']>(
-            prefix,
-            PATH28,
-            POST,
-            option
-          ).json(),
-        $post: (option: {
-          body: Methods_1jkaejl['post']['reqBody'];
-          headers: Methods_1jkaejl['post']['reqHeaders'];
-          config?: T | undefined;
-        }) =>
-          fetch<Methods_1jkaejl['post']['resBody']>(
-            prefix,
-            PATH28,
-            POST,
-            option
-          )
-            .json()
-            .then(r => r.body),
-        $path: () => `${prefix}${PATH28}`
+        get: (option: { headers: Methods_1jkaejl['get']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_1jkaejl['get']['resBody']>(prefix, PATH28, GET, option).json(),
+        $get: (option: { headers: Methods_1jkaejl['get']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_1jkaejl['get']['resBody']>(prefix, PATH28, GET, option).json().then(r => r.body),
+        post: (option: { body: Methods_1jkaejl['post']['reqBody'], headers: Methods_1jkaejl['post']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_1jkaejl['post']['resBody']>(prefix, PATH28, POST, option).json(),
+        $post: (option: { body: Methods_1jkaejl['post']['reqBody'], headers: Methods_1jkaejl['post']['reqHeaders'], config?: T | undefined }) =>
+          fetch<Methods_1jkaejl['post']['resBody']>(prefix, PATH28, POST, option).json().then(r => r.body),
+        $path: () => `${prefix}${PATH28}`,
       },
       users: {
         _userId: (val2: number) => {
           const prefix2 = `${PATH32}/${val2}`;
 
           return {
-            get: (
-              option?:
-                | {
-                    headers?: Methods_1npqkyd['get']['reqHeaders'] | undefined;
-                    config?: T | undefined;
-                  }
-                | undefined
-            ) =>
-              fetch<Methods_1npqkyd['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              ).json(),
-            $get: (
-              option?:
-                | {
-                    headers?: Methods_1npqkyd['get']['reqHeaders'] | undefined;
-                    config?: T | undefined;
-                  }
-                | undefined
-            ) =>
-              fetch<Methods_1npqkyd['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${prefix2}`
+            get: (option?: { headers?: Methods_1npqkyd['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+              fetch<Methods_1npqkyd['get']['resBody']>(prefix, prefix2, GET, option).json(),
+            $get: (option?: { headers?: Methods_1npqkyd['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+              fetch<Methods_1npqkyd['get']['resBody']>(prefix, prefix2, GET, option).json().then(r => r.body),
+            $path: () => `${prefix}${prefix2}`,
           };
         },
         me: {
-          get: (option: {
-            headers: Methods_zyr5pb['get']['reqHeaders'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_zyr5pb['get']['resBody']>(
-              prefix,
-              PATH33,
-              GET,
-              option
-            ).json(),
-          $get: (option: {
-            headers: Methods_zyr5pb['get']['reqHeaders'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_zyr5pb['get']['resBody']>(prefix, PATH33, GET, option)
-              .json()
-              .then(r => r.body),
-          $path: () => `${prefix}${PATH33}`
-        }
+          get: (option: { headers: Methods_zyr5pb['get']['reqHeaders'], config?: T | undefined }) =>
+            fetch<Methods_zyr5pb['get']['resBody']>(prefix, PATH33, GET, option).json(),
+          $get: (option: { headers: Methods_zyr5pb['get']['reqHeaders'], config?: T | undefined }) =>
+            fetch<Methods_zyr5pb['get']['resBody']>(prefix, PATH33, GET, option).json().then(r => r.body),
+          $path: () => `${prefix}${PATH33}`,
+        },
       },
       videos: {
         _liveId: (val2: number) => {
@@ -1485,67 +463,21 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
 
           return {
             event: {
-              post: (option: {
-                body: Methods_117kp4t['post']['reqBody'];
-                headers?: Methods_117kp4t['post']['reqHeaders'] | undefined;
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_117kp4t['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH35}`,
-                  POST,
-                  option
-                ).json(),
-              $post: (option: {
-                body: Methods_117kp4t['post']['reqBody'];
-                headers?: Methods_117kp4t['post']['reqHeaders'] | undefined;
-                config?: T | undefined;
-              }) =>
-                fetch<Methods_117kp4t['post']['resBody']>(
-                  prefix,
-                  `${prefix2}${PATH35}`,
-                  POST,
-                  option
-                )
-                  .json()
-                  .then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH35}`
+              post: (option: { body: Methods_117kp4t['post']['reqBody'], headers?: Methods_117kp4t['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
+                fetch<Methods_117kp4t['post']['resBody']>(prefix, `${prefix2}${PATH35}`, POST, option).json(),
+              $post: (option: { body: Methods_117kp4t['post']['reqBody'], headers?: Methods_117kp4t['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
+                fetch<Methods_117kp4t['post']['resBody']>(prefix, `${prefix2}${PATH35}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH35}`,
             },
-            get: (
-              option?:
-                | {
-                    headers?: Methods_1g8nz8q['get']['reqHeaders'] | undefined;
-                    config?: T | undefined;
-                  }
-                | undefined
-            ) =>
-              fetch<Methods_1g8nz8q['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              ).json(),
-            $get: (
-              option?:
-                | {
-                    headers?: Methods_1g8nz8q['get']['reqHeaders'] | undefined;
-                    config?: T | undefined;
-                  }
-                | undefined
-            ) =>
-              fetch<Methods_1g8nz8q['get']['resBody']>(
-                prefix,
-                prefix2,
-                GET,
-                option
-              )
-                .json()
-                .then(r => r.body),
-            $path: () => `${prefix}${prefix2}`
+            get: (option?: { headers?: Methods_1g8nz8q['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+              fetch<Methods_1g8nz8q['get']['resBody']>(prefix, prefix2, GET, option).json(),
+            $get: (option?: { headers?: Methods_1g8nz8q['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
+              fetch<Methods_1g8nz8q['get']['resBody']>(prefix, prefix2, GET, option).json().then(r => r.body),
+            $path: () => `${prefix}${prefix2}`,
           };
-        }
-      }
-    }
+        },
+      },
+    },
   };
 };
 

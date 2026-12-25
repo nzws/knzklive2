@@ -10,34 +10,14 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
     api: {
       v1: {
         statuses: {
-          post: (option: {
-            body: Methods_1h4hmv9['post']['reqBody'];
-            headers: Methods_1h4hmv9['post']['reqHeaders'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_1h4hmv9['post']['resBody']>(
-              prefix,
-              PATH0,
-              POST,
-              option
-            ).json(),
-          $post: (option: {
-            body: Methods_1h4hmv9['post']['reqBody'];
-            headers: Methods_1h4hmv9['post']['reqHeaders'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_1h4hmv9['post']['resBody']>(
-              prefix,
-              PATH0,
-              POST,
-              option
-            )
-              .json()
-              .then(r => r.body),
-          $path: () => `${prefix}${PATH0}`
-        }
-      }
-    }
+          post: (option: { body: Methods_1h4hmv9['post']['reqBody'], headers: Methods_1h4hmv9['post']['reqHeaders'], config?: T | undefined }) =>
+            fetch<Methods_1h4hmv9['post']['resBody']>(prefix, PATH0, POST, option).json(),
+          $post: (option: { body: Methods_1h4hmv9['post']['reqBody'], headers: Methods_1h4hmv9['post']['reqHeaders'], config?: T | undefined }) =>
+            fetch<Methods_1h4hmv9['post']['resBody']>(prefix, PATH0, POST, option).json().then(r => r.body),
+          $path: () => `${prefix}${PATH0}`,
+        },
+      },
+    },
   };
 };
 

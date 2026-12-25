@@ -10,32 +10,14 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
     api: {
       notes: {
         create: {
-          post: (option: {
-            body: Methods_17gbsmd['post']['reqBody'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_17gbsmd['post']['resBody']>(
-              prefix,
-              PATH0,
-              POST,
-              option
-            ).json(),
-          $post: (option: {
-            body: Methods_17gbsmd['post']['reqBody'];
-            config?: T | undefined;
-          }) =>
-            fetch<Methods_17gbsmd['post']['resBody']>(
-              prefix,
-              PATH0,
-              POST,
-              option
-            )
-              .json()
-              .then(r => r.body),
-          $path: () => `${prefix}${PATH0}`
-        }
-      }
-    }
+          post: (option: { body: Methods_17gbsmd['post']['reqBody'], config?: T | undefined }) =>
+            fetch<Methods_17gbsmd['post']['resBody']>(prefix, PATH0, POST, option).json(),
+          $post: (option: { body: Methods_17gbsmd['post']['reqBody'], config?: T | undefined }) =>
+            fetch<Methods_17gbsmd['post']['resBody']>(prefix, PATH0, POST, option).json().then(r => r.body),
+          $path: () => `${prefix}${PATH0}`,
+        },
+      },
+    },
   };
 };
 
