@@ -1,0 +1,23 @@
+{
+  "name": "e2e",
+  "version": "0.0.0",
+  "license": "AGPL-3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "test:api": "vitest run",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "@types/ws": "8.5.10",
+    "pg": "8.23.1",
+    "typescript": "5.4.5",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "ws": "8.17.0"
+  }
+}
