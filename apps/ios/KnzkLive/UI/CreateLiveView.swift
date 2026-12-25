@@ -5,17 +5,18 @@ struct CreateLiveView: View {
     let service: any LiveService
     let onCreate: (Live, _ announcement: String?) -> Void
 
-    // よく使う設定は次の配信にも引き継ぐ
-    @AppStorage("lastTitle") private var title = ""
-    @AppStorage("lastHashtag") private var hashtag = ""
-    @AppStorage("lastPrivacy") private var privacy = LivePrivacy.everyone
     @AppStorage("announces") private var announces = true
     @AppStorage("announcement") private var announcement = Self.defaultAnnouncement
-    @State private var description = ""
-    @State private var sensitive = false
-    @State private var requiresFollowing = false
-    @State private var requiresFollower = false
-    @State private var showsDetails = false
+    @State private var title: String
+    @State private var description: String
+    @State private var hashtag: String
+    @State private var privacy: LivePrivacy
+    @State private var sensitive: Bool
+    @State private var requiresFollowing: Bool
+    @State private var requiresFollower: Bool
+    @State private var showsDetails: Bool
+    /// 前回の配信から引き継いだ画像
+    @State private var previousThumbnail: RemoteImage?
     @State private var thumbnail: UIImage?
     @State private var isCreating = false
     @State private var isTitleMissing = false
@@ -26,6 +27,28 @@ struct CreateLiveView: View {
     private static let maximumTitleLength = 100
     private static let formID = "form"
 
+    /// - Parameter previous: 前回の配信。Web と同じように、設定を次の配信に引き継ぐ
+    init(
+        tenant: Tenant, previous: Live?, service: any LiveService,
+        onCreate: @escaping (Live, _ announcement: String?) -> Void
+    ) {
+        self.tenant = tenant
+        self.service = service
+        self.onCreate = onCreate
+        let description = previous?.description ?? ""
+        let sensitive = previous?.sensitive ?? false
+        _title = State(initialValue: previous?.title ?? "")
+        _description = State(initialValue: description)
+        _hashtag = State(initialValue: previous?.hashtag ?? "")
+        _privacy = State(initialValue: previous.map { $0.privacy == .everyone ? .everyone : .signedIn } ?? .everyone)
+        _sensitive = State(initialValue: sensitive)
+        _requiresFollowing = State(initialValue: previous?.config?.isRequiredFollowing ?? false)
+        _requiresFollower = State(initialValue: previous?.config?.isRequiredFollower ?? false)
+        _previousThumbnail = State(initialValue: previous?.customThumbnail)
+        // 引き継いだ内容に気づけるように、入っているときは開いておく
+        _showsDetails = State(initialValue: !description.isEmpty || sensitive)
+    }
+
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -35,7 +58,12 @@ struct CreateLiveView: View {
                     titleField
 
                     section("サムネイル画像") {
-                        ThumbnailButton(image: thumbnail, url: nil) { thumbnail = $0 }
+                        ThumbnailButton(image: thumbnail, url: previousThumbnail?.url) {
+                            thumbnail = $0
+                        } onRemove: {
+                            thumbnail = nil
+                            previousThumbnail = nil
+                        }
                     }
 
                     VStack(spacing: 0) {
@@ -175,7 +203,7 @@ struct CreateLiveView: View {
         Task {
             defer { isCreating = false }
             do {
-                var imageId: Int?
+                var imageId = previousThumbnail?.id
                 if let thumbnail, let jpeg = thumbnail.thumbnailJPEG() {
                     imageId = try await service.uploadThumbnail(jpeg, tenantId: tenant.id).id
                 }

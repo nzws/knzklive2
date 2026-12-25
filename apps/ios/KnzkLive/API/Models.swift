@@ -38,6 +38,19 @@ struct Live: Decodable, Identifiable, Equatable {
     let publicUrl: String
     let tenant: Tenant
     var thumbnail: RemoteImage?
+    /// 自分の配信を一覧で取ったときだけ付く
+    var config: Config?
+
+    struct Config: Decodable, Equatable {
+        var preferThumbnailType: String
+        var isRequiredFollowing: Bool
+        var isRequiredFollower: Bool
+    }
+
+    /// 自分で選んだサムネイル。自動で作られたものは含めない
+    var customThumbnail: RemoteImage? {
+        config?.preferThumbnailType == "custom" ? thumbnail : nil
+    }
 }
 
 struct TenantEntry: Decodable {

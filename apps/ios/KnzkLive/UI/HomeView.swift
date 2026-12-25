@@ -42,12 +42,14 @@ struct HomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let tenant = entry?.tenant {
-            CreateLiveView(tenant: tenant, service: service) { live, announcement in
+        if let entry {
+            CreateLiveView(tenant: entry.tenant, previous: entry.recentLive, service: service) { live, announcement in
                 let session = LiveSession(live: live, service: service, announcement: announcement)
                 open(session)
                 Task { await session.start() }
             }
+            // 配信ページを切り替えたら、そのページの前回の設定で作り直す
+            .id(entry.tenant.id)
         } else if entries != nil {
             ContentUnavailableView {
                 Label("配信ページがありません", systemImage: "person.crop.rectangle.badge.plus")

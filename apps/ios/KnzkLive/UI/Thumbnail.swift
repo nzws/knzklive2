@@ -9,6 +9,8 @@ struct ThumbnailButton: View {
     var url: URL?
     var isLoading = false
     let onPick: (UIImage) -> Void
+    /// 画像を外せるときだけ渡す
+    var onRemove: (() -> Void)?
 
     @State private var showsChoices = false
     @State private var showsPhotos = false
@@ -35,6 +37,9 @@ struct ThumbnailButton: View {
                 Button("カメラで撮る", action: openCamera)
             }
             Button("写真から選ぶ") { showsPhotos = true }
+            if let onRemove, image != nil || url != nil {
+                Button("画像を外す", role: .destructive, action: onRemove)
+            }
         }
         .photosPicker(isPresented: $showsPhotos, selection: $item, matching: .images)
         .fullScreenCover(isPresented: $showsCamera) {

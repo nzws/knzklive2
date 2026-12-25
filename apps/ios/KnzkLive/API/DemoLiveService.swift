@@ -39,6 +39,12 @@ final class DemoLiveService: LiveService {
         current.hashtag = live.hashtag.isEmpty ? nil : live.hashtag
         current.privacy = live.privacy
         current.sensitive = live.sensitive
+        current.description = live.description.isEmpty ? nil : live.description
+        current.config = .init(
+            preferThumbnailType: live.config.preferThumbnailType,
+            isRequiredFollowing: live.config.isRequiredFollowing,
+            isRequiredFollower: live.config.isRequiredFollower
+        )
         current.startedAt = nil
         current.endedAt = nil
         return current
