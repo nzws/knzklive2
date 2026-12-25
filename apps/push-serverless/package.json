@@ -5,7 +5,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "jest --passWithNoTests",
     "lint": "tsc && eslint --cache '**/*.{ts,tsx}'",
     "build": "ncc build ./src/index.ts -o dist"
   },
@@ -24,7 +23,6 @@
     "@vercel/ncc": "0.38.1",
     "eslint": "8.57.0",
     "eslint-config-prettier": "9.1.0",
-    "jest": "29.7.0",
     "ts-node": "10.9.2",
     "typescript": "5.4.5",
     "ws": "8.17.0"

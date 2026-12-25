@@ -12,7 +12,7 @@ import {
 
 type Payload = LiveUpdateMessage | { error?: string };
 
-const commentReducer = (
+export const commentReducer = (
   state: CommentPublic[],
   action:
     | CommentPublic

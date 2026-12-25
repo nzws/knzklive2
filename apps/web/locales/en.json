@@ -135,5 +135,7 @@
   "live.comment.account-page": "Go to the account page",
   "live.comment.reconnect": "Reconnect to comment server",
   "live-list.viewers": "{count} viewers",
-  "live-list.current-live": "LIVE"
+  "live-list.current-live": "LIVE",
+  "toast.create-tenant.title": "You are now a streamer on KnzkLive 🎉",
+  "toast.create-tenant.description": "Your streamer account has been created. To go live, open the menu in the upper right and click \"Start a stream\"."
 }
