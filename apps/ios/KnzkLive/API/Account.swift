@@ -99,6 +99,12 @@ final class AccountStore {
 
     init() {
         if let account = Keychain.load() { use(account) }
+        #if DEBUG
+        // ログイン済みで起動したときの動きを確かめられるように、開発用の設定も残す
+        if account == nil, let saved = UserDefaults.standard.stringArray(forKey: Self.demoKey), saved.count == 2 {
+            useDemo(publishTo: PublishTarget(serverURL: saved[0], streamKey: saved[1]))
+        }
+        #endif
     }
 
     /// - Parameter authenticate: ログイン画面を開き、戻ってきた URL を返す
@@ -158,8 +164,17 @@ final class AccountStore {
     }
 
     #if DEBUG
-    func useDemo(publishTo target: PublishTarget) { service = DemoLiveService(target: target) }
-    func endDemo() { if account == nil { service = nil } }
+    private static let demoKey = "demoTarget"
+
+    func useDemo(publishTo target: PublishTarget) {
+        UserDefaults.standard.set([target.serverURL, target.streamKey], forKey: Self.demoKey)
+        service = DemoLiveService(target: target)
+    }
+
+    func endDemo() {
+        UserDefaults.standard.removeObject(forKey: Self.demoKey)
+        if account == nil { service = nil }
+    }
     #endif
 
     /// `https://example.com/@user` や `@user@example.com` のような入力からドメインを取り出す
