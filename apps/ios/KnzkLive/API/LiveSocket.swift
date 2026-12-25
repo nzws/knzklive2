@@ -49,7 +49,7 @@ enum LiveSocket {
         }
     }
 
-    private static func decode(_ data: Data) throws -> LiveEvent? {
+    static func decode(_ data: Data) throws -> LiveEvent? {
         let message = try JSON.decoder.decode(Message.self, from: data)
         if let error = message.error {
             throw ServiceError(code: error, message: "コメントを受け取れません (\(error))")

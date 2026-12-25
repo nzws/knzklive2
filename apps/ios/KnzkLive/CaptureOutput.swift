@@ -124,11 +124,13 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
     }
 
     private func handleVideo(_ sampleBuffer: CMSampleBuffer) {
-        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false)
+        guard
+            let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]],
-              let info = attachments.first,
-              let status = info[.status] as? Int, status == SCFrameStatus.complete.rawValue,
-              let pixelBuffer = sampleBuffer.imageBuffer else { return }
+            let info = attachments.first,
+            let status = info[.status] as? Int, status == SCFrameStatus.complete.rawValue,
+            let pixelBuffer = sampleBuffer.imageBuffer
+        else { return }
 
         let orientation = frameOrientation(of: sampleBuffer, info: info, pixelBuffer: pixelBuffer)
         guard let frame = rotator.upright(pixelBuffer, orientation: orientation) else { return }
@@ -150,7 +152,8 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         info: [SCStreamFrameInfo: Any],
         pixelBuffer: CVPixelBuffer
     ) -> CGImagePropertyOrientation {
-        let attached: Any? = info[.videoOrientation]
+        let attached: Any? =
+            info[.videoOrientation]
             ?? CMGetAttachment(
                 sampleBuffer,
                 key: SCStreamFrameInfo.videoOrientation.rawValue as CFString,
@@ -171,7 +174,8 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         }
 
         let attachedText = attached.map { "\($0) \(type(of: $0))" } ?? "なし"
-        let summary = "向き: 情報 \(attachedText) / フレーム \(width)x\(height)"
+        let summary =
+            "向き: 情報 \(attachedText) / フレーム \(width)x\(height)"
             + " / 画面 \(describe(screen)) / 内容 \(describe(content))"
             + " / 端末 \(device.rawValue) → \(orientation.rawValue)"
         if summary != lastOrientationSummary {
@@ -207,84 +211,15 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
             presentationTimeStamp: time,
             decodeTimeStamp: .invalid
         )
-        guard let sample = try? CMSampleBuffer(
-            imageBuffer: frame,
-            formatDescription: format,
-            sampleTiming: timing
-        ) else { return }
+        guard
+            let sample = try? CMSampleBuffer(
+                imageBuffer: frame,
+                formatDescription: format,
+                sampleTiming: timing
+            )
+        else { return }
         lastTime = time
         video.continuation.yield(sample)
-    }
-}
-
-/// 電話などでマイクの音が届かない間を、無音で埋める。
-///
-/// 混ぜた音はマイクの音が届いたときにだけ出てくるので、マイクが止まるとアプリの音まで止まってしまう。
-private struct MicrophoneGap {
-    /// この秒数より長く届かなければ埋め始める。ふだんは約 0.02 秒ごとに届く
-    private static let threshold = 0.3
-    /// 戻ってきた音と重ならないように、今より少し前までを埋める
-    private static let margin = 0.1
-
-    private var format: CMFormatDescription?
-    private var sampleCount = 0
-    private var byteCount = 0
-    private var duration = CMTime.invalid
-    private var end = CMTime.invalid
-    private var isFilling = false
-
-    /// 本物の音が届くまでは、よくある形式で代わりをする
-    mutating func prepare(at now: CMTime) {
-        guard format == nil else { return }
-        sampleCount = 960
-        byteCount = sampleCount * MemoryLayout<Float>.size
-        duration = CMTime(value: CMTimeValue(sampleCount), timescale: 48_000)
-        // 始めてから約 1 秒は待つ
-        end = now + CMTime(seconds: 0.7, preferredTimescale: 48_000)
-        format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)?.formatDescription
-    }
-
-    /// - Returns: 無音で埋めたところに遅れて届いた音なら false
-    mutating func accept(_ sample: CMSampleBuffer) -> Bool {
-        if isFilling, sample.presentationTimeStamp < end { return false }
-        guard let rate = sample.formatDescription?.audioStreamBasicDescription?.mSampleRate, rate > 0,
-              sample.numSamples > 0, let data = sample.dataBuffer else { return true }
-        isFilling = false
-        format = sample.formatDescription
-        sampleCount = sample.numSamples
-        byteCount = CMBlockBufferGetDataLength(data)
-        duration = CMTime(value: CMTimeValue(sampleCount), timescale: CMTimeScale(rate))
-        end = sample.presentationTimeStamp + duration
-        return true
-    }
-
-    mutating func fill(until now: CMTime) -> [CMSampleBuffer] {
-        guard end.isValid, isFilling || (now - end).seconds > Self.threshold else { return [] }
-        isFilling = true
-        var silences: [CMSampleBuffer] = []
-        while (now - end).seconds > Self.margin + duration.seconds, let silence = makeSilence(at: end) {
-            silences.append(silence)
-            end = end + duration
-        }
-        return silences
-    }
-
-    private func makeSilence(at time: CMTime) -> CMSampleBuffer? {
-        guard let format else { return nil }
-        var block: CMBlockBuffer?
-        guard CMBlockBufferCreateWithMemoryBlock(
-            allocator: nil, memoryBlock: nil, blockLength: byteCount, blockAllocator: nil, customBlockSource: nil,
-            offsetToData: 0, dataLength: byteCount, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block
-        ) == noErr, let block,
-            CMBlockBufferFillDataBytes(
-                with: 0, blockBuffer: block, offsetIntoDestination: 0, dataLength: byteCount
-            ) == noErr else { return nil }
-        var sample: CMSampleBuffer?
-        CMAudioSampleBufferCreateReadyWithPacketDescriptions(
-            allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: sampleCount,
-            presentationTimeStamp: time, packetDescriptions: nil, sampleBufferOut: &sample
-        )
-        return sample
     }
 }
 
@@ -397,7 +332,8 @@ private final class FrameRotator {
 
         let width = CVPixelBufferGetWidth(source)
         let height = CVPixelBufferGetHeight(source)
-        let size = rotation == kVTRotation_180
+        let size =
+            rotation == kVTRotation_180
             ? CGSize(width: width, height: height)
             : CGSize(width: height, height: width)
 
@@ -407,8 +343,9 @@ private final class FrameRotator {
         // 裏に回ると前のセッションは使えなくなるので、失敗したら 1 度だけ作り直す
         for _ in 0..<2 {
             if let session = makeSession(),
-               VTSessionSetProperty(session, key: kVTPixelRotationPropertyKey_Rotation, value: rotation) == noErr,
-               VTPixelRotationSessionRotateImage(session, source, destination) == noErr {
+                VTSessionSetProperty(session, key: kVTPixelRotationPropertyKey_Rotation, value: rotation) == noErr,
+                VTPixelRotationSessionRotateImage(session, source, destination) == noErr
+            {
                 isUsingCPU = false
                 return destination
             }
@@ -472,12 +409,14 @@ private final class FrameRotator {
     private func makeBuffer(size: CGSize, format: OSType) -> CVPixelBuffer? {
         if pool == nil || poolSize != size || poolFormat != format {
             pool = nil
-            CVPixelBufferPoolCreate(nil, nil, [
-                kCVPixelBufferWidthKey: Int(size.width),
-                kCVPixelBufferHeightKey: Int(size.height),
-                kCVPixelBufferPixelFormatTypeKey: format,
-                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary
-            ] as CFDictionary, &pool)
+            CVPixelBufferPoolCreate(
+                nil, nil,
+                [
+                    kCVPixelBufferWidthKey: Int(size.width),
+                    kCVPixelBufferHeightKey: Int(size.height),
+                    kCVPixelBufferPixelFormatTypeKey: format,
+                    kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary
+                ] as CFDictionary, &pool)
             poolSize = size
             poolFormat = format
         }

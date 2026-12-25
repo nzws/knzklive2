@@ -75,7 +75,10 @@ nonisolated enum PushServer {
         while !Task.isCancelled, ContinuousClock.now < deadline {
             // 配信を受け付ける処理が動いていれば 404、まだなら 502 などが返る
             if let (_, response) = try? await URLSession.shared.data(for: request),
-               let status = (response as? HTTPURLResponse)?.statusCode, status < 500 { return }
+                let status = (response as? HTTPURLResponse)?.statusCode, status < 500
+            {
+                return
+            }
             try? await Task.sleep(for: .milliseconds(300))
         }
     }

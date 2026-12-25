@@ -32,11 +32,15 @@ struct LiveMenu: View {
                             }
                         }
                     }
-                    NavigationLink { EditLiveView(session: session) } label: {
+                    NavigationLink {
+                        EditLiveView(session: session)
+                    } label: {
                         Label("配信情報を編集", systemImage: "pencil")
                     }
                     .disabled(isEnding)
-                    NavigationLink { LogView(log: session.log) } label: {
+                    NavigationLink {
+                        LogView(log: session.log)
+                    } label: {
                         Label("接続の記録", systemImage: "list.bullet.rectangle")
                     }
                 }
@@ -52,7 +56,9 @@ struct LiveMenu: View {
                     }
                 }
                 Section {
-                    Button(role: .destructive) { confirmsEnd = true } label: {
+                    Button(role: .destructive) {
+                        confirmsEnd = true
+                    } label: {
                         if isEnding {
                             ProgressView()
                         } else {

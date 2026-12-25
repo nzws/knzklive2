@@ -23,7 +23,9 @@ struct CommentList: View {
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 60
-        } action: { _, new in isAtBottom = new }
+        } action: { _, new in
+            isAtBottom = new
+        }
         // さかのぼって読んでいる間は動かさない
         .onChange(of: session.comments.last?.id) {
             if isAtBottom { withAnimation(Theme.spring) { position.scrollTo(edge: .bottom) } }
@@ -41,9 +43,12 @@ struct CommentList: View {
         }
         .overlay(alignment: .bottom) { notice }
         .animation(Theme.spring, value: isAtBottom)
-        .alert("この人のコメントを非表示にしますか？", isPresented: Binding(
-            get: { hiding != nil }, set: { if !$0 { hiding = nil } }
-        ), presenting: hiding) { target in
+        .alert(
+            "この人のコメントを非表示にしますか？",
+            isPresented: Binding(
+                get: { hiding != nil }, set: { if !$0 { hiding = nil } }
+            ), presenting: hiding
+        ) { target in
             Button("非表示にする", role: .destructive) { Task { await session.hide(target.type, target.user) } }
             Button("キャンセル", role: .cancel) {}
         } message: { target in
@@ -54,7 +59,9 @@ struct CommentList: View {
     @ViewBuilder
     private var notice: some View {
         if !isAtBottom {
-            Button { withAnimation(Theme.spring) { position.scrollTo(edge: .bottom) } } label: {
+            Button {
+                withAnimation(Theme.spring) { position.scrollTo(edge: .bottom) }
+            } label: {
                 Label("最新へ", systemImage: "arrow.down")
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.backgroundDeep)
@@ -99,7 +106,9 @@ private struct CommentRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            AsyncImage(url: user?.avatarUrl.flatMap(URL.init(string:))) { $0.resizable().scaledToFill() } placeholder: {
+            AsyncImage(url: user?.avatarUrl.flatMap(URL.init(string:))) {
+                $0.resizable().scaledToFill()
+            } placeholder: {
                 Theme.surface.overlay {
                     Text(user?.name.prefix(1) ?? "").font(.caption.bold()).foregroundStyle(Theme.secondary)
                 }
@@ -140,7 +149,9 @@ struct CommentField: View {
     var body: some View {
         HStack(spacing: 8) {
             if let hashtag = session.live.hashtag {
-                Button { isPublic.toggle() } label: {
+                Button {
+                    isPublic.toggle()
+                } label: {
                     Image(systemName: isPublic ? "globe" : "lock.fill")
                         .foregroundStyle(isPublic ? Theme.accent : Theme.secondary)
                         .frame(width: 44, height: 44)

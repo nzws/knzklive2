@@ -278,7 +278,8 @@ final class LiveSession: Identifiable {
     private func announce() async {
         guard let announcement, !announcement.isEmpty, !isEnded, !isEnding, !isClosed else { return }
         self.announcement = nil
-        let text = announcement
+        let text =
+            announcement
             .replacingOccurrences(of: "{url}", with: live.publicUrl)
             .replacingOccurrences(of: "{hashtag}", with: live.hashtag.map { "#\($0)" } ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -343,16 +344,18 @@ final class LiveSession: Identifiable {
     // MARK: ロック画面
 
     private var activityState: LiveActivityAttributes.ContentState {
-        let status: LiveActivityAttributes.Status = switch connection {
-        case .stopped: .stopped
-        case .connecting: live.startedAt == nil || isSwitching ? .preparing : .reconnecting
-        case .live: live.startedAt == nil ? .preparing : .live
-        }
+        let status: LiveActivityAttributes.Status =
+            switch connection {
+            case .stopped: .stopped
+            case .connecting: live.startedAt == nil || isSwitching ? .preparing : .reconnecting
+            case .live: live.startedAt == nil ? .preparing : .live
+            }
         return .init(
             title: live.title,
             status: status, isMuted: isMuted,
             // 電話などで使えない間も、声は届いていない
-            hasMicrophone: hasMicrophone && !(source == .microphone && mic.isInterrupted), isSharingScreen: source == .screen,
+            hasMicrophone: hasMicrophone && !(source == .microphone && mic.isInterrupted),
+            isSharingScreen: source == .screen,
             startedAt: live.startedAt, viewers: viewers?.current
         )
     }
@@ -474,10 +477,12 @@ final class LiveSession: Identifiable {
             // 送っている間に選び直されていたら、新しいほうに任せる
             guard current == self.thumbnailRevision, !self.isClosed else { return }
             let previous = self.revision
-            try await self.service.update(self.live.id, LivePatch(
-                config: .init(preferThumbnailType: "custom"), customThumbnailId: image.id
-            ))
-            guard previous == self.revision else { 
+            try await self.service.update(
+                self.live.id,
+                LivePatch(
+                    config: .init(preferThumbnailType: "custom"), customThumbnailId: image.id
+                ))
+            guard previous == self.revision else {
                 try? await self.refresh()
                 return
             }
@@ -489,9 +494,11 @@ final class LiveSession: Identifiable {
     func update(title: String, description: String, sensitive: Bool) async -> Bool {
         await attempt {
             let previous = self.revision
-            try await self.service.update(self.live.id, LivePatch(
-                title: title, description: description, sensitive: sensitive
-            ))
+            try await self.service.update(
+                self.live.id,
+                LivePatch(
+                    title: title, description: description, sensitive: sensitive
+                ))
             // 保存を待つ間に届いた内容のほうが新しいかもしれない
             guard previous == self.revision else {
                 try? await self.refresh()

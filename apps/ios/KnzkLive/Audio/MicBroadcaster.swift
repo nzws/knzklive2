@@ -134,15 +134,18 @@ final class MicBroadcaster {
     ) async {
         let (inputs, continuation) = AsyncStream<Input>.makeStream(bufferingPolicy: .bufferingNewest(100))
         let sources = [
-            Task { for await chunk in chunks { continuation.yield(.chunk(chunk)) }; continuation.finish() },
+            Task {
+                for await chunk in chunks { continuation.yield(.chunk(chunk)) }; continuation.finish()
+            },
             Task { for await seconds in silences { continuation.yield(.silence(seconds)) } }
         ]
         let processor = MicrophoneProcessor(level: level)
         for await input in inputs {
-            let output = switch input {
-            case .chunk(let chunk): processor.process(chunk)
-            case .silence(let seconds): processor.silence(seconds: seconds)
-            }
+            let output =
+                switch input {
+                case .chunk(let chunk): processor.process(chunk)
+                case .silence(let seconds): processor.silence(seconds: seconds)
+                }
             if let output { await mixer.append(output.buffer, when: output.time) }
         }
         sources.forEach { $0.cancel() }
@@ -154,7 +157,8 @@ final class MicBroadcaster {
             named: AVAudioSession.interruptionNotification
         ) {
             guard let value = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  let type = AVAudioSession.InterruptionType(rawValue: value) else { continue }
+                let type = AVAudioSession.InterruptionType(rawValue: value)
+            else { continue }
             switch type {
             case .began:
                 isInterrupted = true
@@ -240,7 +244,8 @@ final class MicBroadcaster {
                 try await publishOnce(url: url, mixer: mixer)
                 if !Task.isCancelled { log.write("サーバーとの接続が切れました") }
             } catch {
-                let reason = (error as? RTMPConnection.Error).map(String.init(describing:)) ?? error.localizedDescription
+                let reason =
+                    (error as? RTMPConnection.Error).map(String.init(describing:)) ?? error.localizedDescription
                 if !Task.isCancelled { log.write("接続し直しています: \(reason)") }
             }
             guard !Task.isCancelled else { return }
@@ -263,10 +268,11 @@ final class MicBroadcaster {
 
         let disconnected = AsyncStream<Void>.makeStream()
         let log = self.log
-        await rtmp.setBitRateStrategy(NetworkBitRateStrategy(onStalled: {
-            Task { @MainActor in log.write("⚠️ 送信が進まないのでつなぎ直します") }
-            disconnected.continuation.finish()
-        }))
+        await rtmp.setBitRateStrategy(
+            NetworkBitRateStrategy(onStalled: {
+                Task { @MainActor in log.write("⚠️ 送信が進まないのでつなぎ直します") }
+                disconnected.continuation.finish()
+            }))
         // 接続前から渡しておくと、サーバーへ伝える情報に音の形式が入る
         await mixer.addOutput(rtmp)
         do {

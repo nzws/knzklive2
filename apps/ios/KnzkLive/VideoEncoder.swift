@@ -133,7 +133,8 @@ final class VideoEncoder: @unchecked Sendable {
             guard let session = session ?? makeSession(for: frame) else { return }
 
             let generation = generation
-            let properties = needsKeyFrame
+            let properties =
+                needsKeyFrame
                 ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary
                 : nil
             if waitingSince == nil { waitingSince = now }
@@ -278,8 +279,10 @@ final class VideoEncoder: @unchecked Sendable {
 
 private extension CMSampleBuffer {
     var isKeyFrame: Bool {
-        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(self, createIfNecessary: false)
-                as? [[CFString: Any]] else { return true }
+        guard
+            let attachments = CMSampleBufferGetSampleAttachmentsArray(self, createIfNecessary: false)
+                as? [[CFString: Any]]
+        else { return true }
         return attachments.first?[kCMSampleAttachmentKey_NotSync] as? Bool != true
     }
 }

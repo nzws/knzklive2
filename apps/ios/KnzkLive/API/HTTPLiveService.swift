@@ -41,8 +41,12 @@ final class HTTPLiveService: LiveService {
     func uploadThumbnail(_ jpeg: Data, tenantId: Int) async throws -> RemoteImage {
         let boundary = "knzklive-\(UUID().uuidString)"
         var body = Data()
-        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"tenantId\"\r\n\r\n\(tenantId)\r\n".utf8))
-        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"thumbnail.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8))
+        body.append(
+            Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"tenantId\"\r\n\r\n\(tenantId)\r\n".utf8))
+        body.append(
+            Data(
+                "--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"thumbnail.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n"
+                    .utf8))
         body.append(jpeg)
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
         return try await request(
@@ -194,7 +198,9 @@ enum HTTP {
         ) async -> URLRequest? { nil }
     }
 
-    static func send<Response: Decodable & SendableMetatype>(_ request: URLRequest, token: String? = nil) async throws -> Response {
+    static func send<Response: Decodable & SendableMetatype>(_ request: URLRequest, token: String? = nil) async throws
+        -> Response
+    {
         try JSON.decoder.decode(Response.self, from: try await data(request, token: token))
     }
 

@@ -63,8 +63,9 @@ final class FrameFitter {
         if session == nil {
             let status = VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session)
             guard status == noErr, let session else { return status }
-            VTSessionSetProperty(session, key: kVTPixelTransferPropertyKey_ScalingMode,
-                                 value: kVTScalingMode_Letterbox)
+            VTSessionSetProperty(
+                session, key: kVTPixelTransferPropertyKey_ScalingMode,
+                value: kVTScalingMode_Letterbox)
             VTSessionSetProperty(session, key: kVTPixelTransferPropertyKey_RealTime, value: kCFBooleanTrue)
         }
         guard let session else { return kVTAllocationFailedErr }
@@ -94,7 +95,8 @@ final class FrameFitter {
 
         for plane in 0..<2 {
             guard let from = CVPixelBufferGetBaseAddressOfPlane(source, plane),
-                  let to = CVPixelBufferGetBaseAddressOfPlane(destination, plane) else { return false }
+                let to = CVPixelBufferGetBaseAddressOfPlane(destination, plane)
+            else { return false }
             let toStride = CVPixelBufferGetBytesPerRowOfPlane(destination, plane)
             let planeHeight = CVPixelBufferGetHeightOfPlane(destination, plane)
             let black: Int32 = plane == 1 ? 128 : (isFullRange ? 0 : 16)
@@ -114,7 +116,8 @@ final class FrameFitter {
                 width: vImagePixelCount(fittedWidth / divisor),
                 rowBytes: toStride
             )
-            let error = plane == 0
+            let error =
+                plane == 0
                 ? vImageScale_Planar8(&input, &output, nil, vImage_Flags(kvImageNoFlags))
                 : vImageScale_CbCr8(&input, &output, nil, vImage_Flags(kvImageNoFlags))
             guard error == kvImageNoError else { return false }
@@ -126,12 +129,14 @@ final class FrameFitter {
     private func makeBuffer(format: OSType) -> CVPixelBuffer? {
         if pool == nil || poolFormat != format {
             pool = nil
-            CVPixelBufferPoolCreate(nil, nil, [
-                kCVPixelBufferWidthKey: width,
-                kCVPixelBufferHeightKey: height,
-                kCVPixelBufferPixelFormatTypeKey: format,
-                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary
-            ] as CFDictionary, &pool)
+            CVPixelBufferPoolCreate(
+                nil, nil,
+                [
+                    kCVPixelBufferWidthKey: width,
+                    kCVPixelBufferHeightKey: height,
+                    kCVPixelBufferPixelFormatTypeKey: format,
+                    kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary
+                ] as CFDictionary, &pool)
             poolFormat = format
         }
         guard let pool else { return nil }

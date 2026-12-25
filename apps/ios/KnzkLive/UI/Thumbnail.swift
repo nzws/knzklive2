@@ -22,7 +22,9 @@ struct ThumbnailButton: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        Button { showsChoices = true } label: {
+        Button {
+            showsChoices = true
+        } label: {
             Color.black.opacity(0.35)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .overlay { picture }
@@ -67,7 +69,11 @@ struct ThumbnailButton: View {
         if let image {
             fitted(Image(uiImage: image))
         } else if let url {
-            AsyncImage(url: url) { fitted($0) } placeholder: { ProgressView() }
+            AsyncImage(url: url) {
+                fitted($0)
+            } placeholder: {
+                ProgressView()
+            }
         } else {
             ViewThatFits {
                 VStack(spacing: 8) {

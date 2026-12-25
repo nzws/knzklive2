@@ -110,7 +110,9 @@ struct SignInView: View {
     }
 
     private func button(_ provider: Provider) -> some View {
-        Button { asking = provider } label: {
+        Button {
+            asking = provider
+        } label: {
             Group {
                 if loading == provider { ProgressView() } else { Text("Login with \(provider.name)") }
             }

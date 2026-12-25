@@ -235,7 +235,9 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         target = nil
         isMicrophoneEnabled = false
         // 選択をやめただけのときは、マイクの配信が続いているので触らない
-        if isSessionActive { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if isSessionActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
         isSessionActive = false
         state = .idle
     }
@@ -245,8 +247,9 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     private func activateAudioSession(useMicrophone: Bool) throws {
         let session = AVAudioSession.sharedInstance()
         if useMicrophone {
-            try session.setCategory(.playAndRecord, mode: .default,
-                                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
+            try session.setCategory(
+                .playAndRecord, mode: .default,
+                options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
         } else {
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }
@@ -385,14 +388,15 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         try await rtmp.setAudioSettings(audio)
         let disconnected = AsyncStream<Void>.makeStream()
         let log = self.log
-        await rtmp.setBitRateStrategy(NetworkBitRateStrategy(
-            maximumVideoBitRate: settings.videoBitRate,
-            onBitRate: { encoder.setBitRate($0) },
-            onStalled: {
-                Task { @MainActor in log.write("⚠️ 送信が進まないのでつなぎ直します") }
-                disconnected.continuation.finish()
-            }
-        ))
+        await rtmp.setBitRateStrategy(
+            NetworkBitRateStrategy(
+                maximumVideoBitRate: settings.videoBitRate,
+                onBitRate: { encoder.setBitRate($0) },
+                onStalled: {
+                    Task { @MainActor in log.write("⚠️ 送信が進まないのでつなぎ直します") }
+                    disconnected.continuation.finish()
+                }
+            ))
 
         do {
             try await connect(session) { disconnected.continuation.finish() }

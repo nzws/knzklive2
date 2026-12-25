@@ -88,7 +88,8 @@ final class MicrophoneProcessor {
 
     func process(_ chunk: MicrophoneCapture.Chunk) -> Output? {
         guard let buffer = convert(chunk.buffer), buffer.frameLength > 0,
-              let samples = buffer.floatChannelData?[0] else { return nil }
+            let samples = buffer.floatChannelData?[0]
+        else { return nil }
         let count = Int(buffer.frameLength)
         if level.isMuted {
             samples.update(repeating: 0, count: count)
@@ -105,7 +106,8 @@ final class MicrophoneProcessor {
     func silence(seconds: Double) -> Output? {
         let frames = AVAudioFrameCount(seconds * MicrophoneCapture.sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: MicrophoneCapture.format, frameCapacity: frames),
-              let samples = buffer.floatChannelData?[0] else { return nil }
+            let samples = buffer.floatChannelData?[0]
+        else { return nil }
         buffer.frameLength = frames
         samples.update(repeating: 0, count: Int(frames))
         level.report(0)
@@ -121,7 +123,8 @@ final class MicrophoneProcessor {
         let ratio = MicrophoneCapture.sampleRate / input.format.sampleRate
         let capacity = AVAudioFrameCount(Double(input.frameLength) * ratio) + 64
         guard let converter,
-              let output = AVAudioPCMBuffer(pcmFormat: MicrophoneCapture.format, frameCapacity: capacity) else {
+            let output = AVAudioPCMBuffer(pcmFormat: MicrophoneCapture.format, frameCapacity: capacity)
+        else {
             return nil
         }
         var isConsumed = false

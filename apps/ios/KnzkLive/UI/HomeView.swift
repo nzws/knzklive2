@@ -162,8 +162,8 @@ struct HomeView: View {
         guard me == nil, let me = try? await service.me() else { return }
         self.me = me
         guard let url = me.avatarUrl.flatMap(URL.init(string:)),
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let image = UIImage(data: data)
+            let (data, _) = try? await URLSession.shared.data(from: url),
+            let image = UIImage(data: data)
         else { return }
         avatar = await image.byPreparingThumbnail(ofSize: Self.avatarSize(for: image)) ?? image
     }
@@ -214,7 +214,8 @@ struct HomeView: View {
             guard !isCreating, current == loadRevision else { return }
             self.entries = entries
             // 選んでいる配信ページになければ、ほかの配信ページの終わっていない配信を開く
-            if tenantId == selected, !hasUnfinished(entry), let unfinished = entries.first(where: { hasUnfinished($0) }) {
+            if tenantId == selected, !hasUnfinished(entry), let unfinished = entries.first(where: { hasUnfinished($0) })
+            {
                 tenantId = unfinished.tenant.id
             }
             openUnfinished()

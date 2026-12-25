@@ -33,6 +33,17 @@ xcodebuild ... CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD) BUILD_COMMIT
 検証用に別の ID でビルドするには `APP_BUNDLE_ID` を渡します。拡張の ID も一緒に変わります。
 「サーバーなしで試す」は Debug ビルドだけに入ります。
 
+## Lint とテスト
+
+```sh
+xcrun swift-format lint --strict --recursive .      # 整形とルールの確認
+xcrun swift-format format --in-place --recursive . # 整形
+swift test                                         # ユニットテスト
+```
+
+ユニットテストは、iOS の画面や機器を使わない部分だけを Mac の上で動かします。対象のファイルは `Package.swift` に書きます。
+`apps/ios` を変更してプッシュすると、GitHub Actions でも同じ確認と実機向けのビルドが動きます。
+
 ## サーバーなしで試す
 
 1. Mac で配信サーバーを立てる

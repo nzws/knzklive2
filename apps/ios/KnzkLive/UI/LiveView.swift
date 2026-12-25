@@ -37,7 +37,8 @@ struct LiveView: View {
                 status.zIndex(1)
                 // 入力中はコメントを広く見せる
                 if !isTyping {
-                    ThumbnailButton(url: session.live.thumbnail?.url, isLoading: session.isUploadingThumbnail) { image in
+                    ThumbnailButton(url: session.live.thumbnail?.url, isLoading: session.isUploadingThumbnail) {
+                        image in
                         guard let jpeg = image.thumbnailJPEG() else { return }
                         Task { await session.setThumbnail(jpeg) }
                     }
@@ -93,8 +94,12 @@ struct LiveView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }
-                Button { Task { await session.start() } } label: { Label(startTitle, systemImage: "mic.fill") }
-                    .buttonStyle(PrimaryStyle())
+                Button {
+                    Task { await session.start() }
+                } label: {
+                    Label(startTitle, systemImage: "mic.fill")
+                }
+                .buttonStyle(PrimaryStyle())
             }
         } else if session.needsPublish {
             Button("もう一度公開する", action: session.publishIfNeeded).buttonStyle(PrimaryStyle())
@@ -119,8 +124,12 @@ struct LiveView: View {
             Spacer()
             MuteButton(session: session)
             Spacer()
-            Button { showsMenu = true } label: { ControlLabel(title: "メニュー", systemImage: "ellipsis") }
-                .buttonStyle(PressableStyle())
+            Button {
+                showsMenu = true
+            } label: {
+                ControlLabel(title: "メニュー", systemImage: "ellipsis")
+            }
+            .buttonStyle(PressableStyle())
         }
     }
 
@@ -146,9 +155,11 @@ struct LiveView: View {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Theme.accent)
             Text("おつかれさまでした").font(.title.bold())
             if let start = session.live.startedAt, let end = session.live.endedAt {
-                Text("\(Duration.seconds(end.timeIntervalSince(start)).formatted(.time(pattern: .hourMinuteSecond))) 配信しました")
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.secondary)
+                Text(
+                    "\(Duration.seconds(end.timeIntervalSince(start)).formatted(.time(pattern: .hourMinuteSecond))) 配信しました"
+                )
+                .monospacedDigit()
+                .foregroundStyle(Theme.secondary)
             }
             if let sum = session.viewers?.sum {
                 Text("のべ \(sum.formatted()) 人が視聴").foregroundStyle(Theme.secondary)
@@ -198,7 +209,9 @@ private struct MuteButton: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Button { session.isMuted.toggle() } label: {
+            Button {
+                session.isMuted.toggle()
+            } label: {
                 Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
                     .font(.system(size: 30, weight: .semibold))
                     .contentTransition(.symbolEffect(.replace))

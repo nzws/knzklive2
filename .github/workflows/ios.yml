@@ -1,0 +1,39 @@
+name: iOS
+
+on:
+  push:
+    # production は main で確かめたものだけが入る
+    branches-ignore: [production]
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ios
+
+    steps:
+      - uses: actions/checkout@v7
+      - run: xcodebuild -version && xcrun swift-format --version
+      - run: xcrun swift-format lint --strict --recursive .
+      - run: swift test
+      # 画面の配信はシミュレータ向けには含まれないので、実機向けにビルドする
+      - run: >-
+          xcodebuild build
+          -project KnzkLive.xcodeproj
+          -scheme KnzkLive
+          -destination 'generic/platform=iOS'
+          -skipPackagePluginValidation
+          CODE_SIGNING_ALLOWED=NO

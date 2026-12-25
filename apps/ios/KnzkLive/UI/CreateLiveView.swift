@@ -231,16 +231,17 @@ struct CreateLiveView: View {
                     imageId = try await service.uploadThumbnail(jpeg, tenantId: tenant.id).id
                 }
                 let isPrivate = privacy == .signedIn
-                let live = try await service.create(NewLive(
-                    tenantId: tenant.id, title: trimmedTitle, description: description, privacy: privacy,
-                    sensitive: sensitive, hashtag: tag,
-                    config: .init(
-                        preferThumbnailType: imageId == nil ? "generate" : "custom",
-                        isRequiredFollowing: isPrivate && requiresFollowing,
-                        isRequiredFollower: isPrivate && requiresFollower
-                    ),
-                    customThumbnailId: imageId
-                ))
+                let live = try await service.create(
+                    NewLive(
+                        tenantId: tenant.id, title: trimmedTitle, description: description, privacy: privacy,
+                        sensitive: sensitive, hashtag: tag,
+                        config: .init(
+                            preferThumbnailType: imageId == nil ? "generate" : "custom",
+                            isRequiredFollowing: isPrivate && requiresFollowing,
+                            isRequiredFollower: isPrivate && requiresFollower
+                        ),
+                        customThumbnailId: imageId
+                    ))
                 onCreate(live, announces ? announcement : nil)
             } catch {
                 errorMessage = error.localizedDescription

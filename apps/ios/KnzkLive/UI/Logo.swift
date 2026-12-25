@@ -95,9 +95,10 @@ private struct LogoLetter: Shape {
     func path(in rect: CGRect) -> Path {
         let scale = min(rect.width / Self.size.width, rect.height / Self.size.height)
         return Path { path in
-            path.addLines(points.map {
-                CGPoint(x: rect.minX + (origin.x + $0.x) * scale, y: rect.minY + (origin.y + $0.y) * scale)
-            })
+            path.addLines(
+                points.map {
+                    CGPoint(x: rect.minX + (origin.x + $0.x) * scale, y: rect.minY + (origin.y + $0.y) * scale)
+                })
             path.closeSubpath()
         }
     }

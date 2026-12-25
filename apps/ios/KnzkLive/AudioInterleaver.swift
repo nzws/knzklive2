@@ -15,23 +15,26 @@ final class AudioInterleaver {
     /// 直す必要がない音には nil を返す
     func convert(_ sample: CMSampleBuffer) -> (buffer: AVAudioPCMBuffer, time: AVAudioTime)? {
         guard let source = sample.formatDescription?.audioStreamBasicDescription,
-              source.mFormatID == kAudioFormatLinearPCM,
-              source.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0,
-              source.mFormatFlags & kAudioFormatFlagIsFloat != 0,
-              source.mBitsPerChannel == 32,
-              let format = AVAudioFormat(
-                  commonFormat: .pcmFormatFloat32,
-                  sampleRate: source.mSampleRate,
-                  channels: source.mChannelsPerFrame,
-                  interleaved: true
-              ),
-              let buffer = AVAudioPCMBuffer(
-                  pcmFormat: format,
-                  frameCapacity: AVAudioFrameCount(sample.numSamples)
-              ) else { return nil }
+            source.mFormatID == kAudioFormatLinearPCM,
+            source.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0,
+            source.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+            source.mBitsPerChannel == 32,
+            let format = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: source.mSampleRate,
+                channels: source.mChannelsPerFrame,
+                interleaved: true
+            ),
+            let buffer = AVAudioPCMBuffer(
+                pcmFormat: format,
+                frameCapacity: AVAudioFrameCount(sample.numSamples)
+            )
+        else { return nil }
         buffer.frameLength = buffer.frameCapacity
-        guard let output = buffer.mutableAudioBufferList.pointee.mBuffers.mData?
-            .assumingMemoryBound(to: Float.self) else { return nil }
+        guard
+            let output = buffer.mutableAudioBufferList.pointee.mBuffers.mData?
+                .assumingMemoryBound(to: Float.self)
+        else { return nil }
 
         let channels = Int(source.mChannelsPerFrame)
         let copied: Void? = try? sample.withAudioBufferList { list, _ in
@@ -49,11 +52,14 @@ final class AudioInterleaver {
         // 丸めの誤差で細かい無音が入らないよう、大きく進んだときだけ合わせ直す
         if Double(measured - sampleTime) > Self.maximumDrift * source.mSampleRate { sampleTime = measured }
         nextSampleTime = sampleTime + AVAudioFramePosition(buffer.frameLength)
-        return (buffer, AVAudioTime(
-            hostTime: AVAudioTime.hostTime(forSeconds: seconds),
-            sampleTime: sampleTime,
-            atRate: source.mSampleRate
-        ))
+        return (
+            buffer,
+            AVAudioTime(
+                hostTime: AVAudioTime.hostTime(forSeconds: seconds),
+                sampleTime: sampleTime,
+                atRate: source.mSampleRate
+            )
+        )
     }
 }
 #endif
