@@ -40,10 +40,11 @@ class PubSub {
   }
 
   async on(data: Cb) {
+    // 購読を待つ間に off されても残らないよう、先に登録する
+    this.callbacks.push(data);
     if (data.event) {
       await this.subscribe(data.event);
     }
-    this.callbacks.push(data);
   }
 
   off(data: Cb) {

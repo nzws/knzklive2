@@ -11,6 +11,9 @@ const userToken = new UserToken();
 
 const liveUpdateRegexp = /^\/websocket\/v1\/live\/(\d+)\/?$/;
 
+// データベースの ID は 32bit 整数
+const MAX_ID = 2 ** 31 - 1;
+
 export class Streaming {
   constructor(server: Server) {
     const ws = new WebSocketServer({
@@ -18,24 +21,26 @@ export class Streaming {
     });
 
     ws.on('connection', (socket, req) => {
-      try {
-        console.log('websocket connected', req.url);
-        if (req.url) {
-          void this.handleConnection(socket, req.url);
-        }
-      } catch (e) {
+      // 切断などのエラーはログに残す
+      socket.on('error', e => console.warn('websocket error', e));
+
+      this.handleConnection(socket, req.url || '').catch(e => {
         console.warn(e);
         socket.close();
-      }
+      });
     });
   }
 
-  private handleConnection(socket: WebSocket, Url: string) {
+  private async handleConnection(socket: WebSocket, Url: string) {
     const url = new URL(Url, process.env.SERVER_ENDPOINT);
 
     const live = liveUpdateRegexp.exec(url.pathname);
     if (live) {
       const liveId = Number(live[1]);
+      if (liveId > MAX_ID) {
+        return this.closeConnection(socket, 'live_not_found');
+      }
+
       return this.handleV1LiveUpdate(socket, liveId, url.searchParams);
     }
 
@@ -49,6 +54,13 @@ export class Streaming {
   ) {
     const token = params.get('token');
     const commentAfter = Number(params.get('commentAfter') || 0);
+    if (
+      !Number.isInteger(commentAfter) ||
+      commentAfter < 0 ||
+      commentAfter > MAX_ID
+    ) {
+      return this.closeConnection(socket, 'invalid_comment_after');
+    }
     const verifyAsViewer =
       token && (await jwtCommentViewer.verifyToken(token, liveId));
 
@@ -84,6 +96,10 @@ export class Streaming {
           .filter(item => item !== undefined)
       } satisfies LiveUpdateCommentCreated)
     );
+
+    if (socket.readyState !== WebSocket.OPEN) {
+      return;
+    }
 
     const handle = {
       event: getLiveUpdateKey(liveId),

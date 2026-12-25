@@ -17,6 +17,9 @@ export class Streaming {
     });
 
     ws.on('connection', (socket, req) => {
+      // 切断などのエラーはログに残す
+      socket.on('error', e => console.warn('websocket error', e));
+
       void (async () => {
         try {
           console.log('websocket connected', req.url);

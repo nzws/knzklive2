@@ -40,12 +40,15 @@ export class MastodonStreaming {
       });
 
       ws.on('message', message => {
-        try {
-          // oxlint-disable-next-line typescript/no-base-to-string
-          void this.handleMessage(message.toString());
-        } catch (e) {
+        // oxlint-disable-next-line typescript/no-base-to-string
+        this.handleMessage(message.toString()).catch(e => {
           console.warn(e);
-        }
+        });
+      });
+
+      // 接続に失敗したときも、この後の close で再接続する
+      ws.on('error', e => {
+        console.warn('mastodon streaming error', e);
       });
 
       ws.on('close', () => {

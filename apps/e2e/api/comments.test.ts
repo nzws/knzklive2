@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MASTODON, MOCK_URL, SERVER_URL } from '../support/config.ts';
 import {
@@ -128,7 +129,9 @@ describe('コメント', () => {
     const cases: [number, string, string][] = [
       [999999, '', 'live_not_found'],
       [live.id, '', 'forbidden_live'],
-      [live.id, '?token=bad', 'invalid_token']
+      [live.id, '?token=bad', 'invalid_token'],
+      [2 ** 31, '', 'live_not_found'],
+      [live.id, '?commentAfter=x', 'invalid_comment_after']
     ];
     for (const [id, query, error] of cases) {
       const ws = await watch(id, query);
@@ -147,6 +150,26 @@ describe('コメント', () => {
       data: []
     });
     ok.socket.close();
+  });
+
+  it('接続ごとに独立して切断される', async () => {
+    const streamer = await loginAsStreamer();
+    const live = await startedLive(streamer);
+    const viewer = await watch(live.id);
+
+    const broken = await watch(live.id);
+    // クライアントからのフレームはマスクが必要
+    (broken.socket as unknown as { _socket: Socket })._socket.write(
+      Buffer.from([0x81, 0x01, 0x61])
+    );
+    await until(() => broken.isClosed());
+
+    await api('POST', `/v1/lives/${live.id}/comments`, {
+      token: streamer.token,
+      body: { content: 'まだ届く' }
+    });
+    await viewer.next(m => m.data?.[0]?.content === 'まだ届く');
+    viewer.socket.close();
   });
 
   it('コメントビューワーの URL はログインなしで読める', async () => {

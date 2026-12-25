@@ -8,6 +8,11 @@ import { apiExternalRecordingUnPublish } from './controllers/externals/recording
 import * as Sentry from '@sentry/node';
 import { Action } from './services/action';
 
+// 完了を待たない処理（通知の送信など）の失敗はログに残して続行する
+process.on('unhandledRejection', e => {
+  console.error('unhandled rejection', e);
+});
+
 const dsn = process.env.SENTRY_DSN;
 
 if (dsn) {
