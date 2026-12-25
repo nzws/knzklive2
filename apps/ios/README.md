@@ -31,7 +31,7 @@ xcodebuild ... CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD) BUILD_COMMIT
 ```
 
 検証用に別の ID でビルドするには `APP_BUNDLE_ID` を渡します。拡張の ID も一緒に変わります。
-「サーバーなしで試す」は、Release では `EXTRA_CONDITIONS=DEMO` を渡したときだけ入ります。
+「サーバーなしで試す」は Debug ビルドだけに入ります。
 
 ## サーバーなしで試す
 

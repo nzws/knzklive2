@@ -99,7 +99,7 @@ final class AccountStore {
 
     init() {
         if let account = Keychain.load() { use(account) }
-        #if DEMO
+        #if DEBUG
         // ログイン済みで起動したときの動きを確かめられるように、開発用の設定も残す
         if account == nil, let saved = UserDefaults.standard.stringArray(forKey: Self.demoKey), saved.count == 2 {
             useDemo(publishTo: PublishTarget(serverURL: saved[0], streamKey: saved[1]))
@@ -163,7 +163,7 @@ final class AccountStore {
         )
     }
 
-    #if DEMO
+    #if DEBUG
     private static let demoKey = "demoTarget"
 
     func useDemo(publishTo target: PublishTarget) {

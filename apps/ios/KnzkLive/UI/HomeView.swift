@@ -84,7 +84,7 @@ struct HomeView: View {
                     }
                 }
             }
-            #if DEMO
+            #if DEBUG
             if store.account == nil { Button("開発用を終わる") { store.endDemo() } }
             #endif
             Section {

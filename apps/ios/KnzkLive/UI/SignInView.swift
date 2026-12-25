@@ -13,7 +13,7 @@ struct SignInView: View {
     @State private var asking: Provider?
     @State private var loading: Provider?
     @State private var errorMessage: String?
-    #if DEMO
+    #if DEBUG
     @State private var showsDemo = false
     #endif
 
@@ -48,7 +48,7 @@ struct SignInView: View {
         .overlay(alignment: .bottom) {
             if isRevealed {
                 VStack(spacing: 12) {
-                    #if DEMO
+                    #if DEBUG
                     Button("サーバーなしで試す (開発用)") { showsDemo = true }.font(.footnote)
                     #endif
                     Text(AppConfig.version)
@@ -87,7 +87,7 @@ struct SignInView: View {
             Text("アカウントがあるサーバーのドメインを入力してください。")
         }
         .errorAlert($errorMessage)
-        #if DEMO
+        #if DEBUG
         .sheet(isPresented: $showsDemo) { DemoSettingsView() }
         #endif
     }
@@ -152,7 +152,7 @@ struct SignInView: View {
     }
 }
 
-#if DEMO
+#if DEBUG
 private struct DemoSettingsView: View {
     @Environment(AccountStore.self) private var store
     @Environment(\.dismiss) private var dismiss
