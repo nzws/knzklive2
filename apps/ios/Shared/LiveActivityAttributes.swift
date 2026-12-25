@@ -23,20 +23,16 @@ struct LiveActivityAttributes: ActivityAttributes {
     let title: String
 }
 
-/// ロック画面のミュートボタン。LiveActivityIntent なので、押すとアプリの中で動く。
-/// 切り替え後の値を受け取る形にすると、アプリの処理を待たずにボタンの見た目が変わる。
-struct SetMuteIntent: SetValueIntent, LiveActivityIntent {
-    static let title: LocalizedStringResource = "ミュート"
+/// ロック画面のミュートボタン。LiveActivityIntent なので、押すとアプリの中で動く
+struct ToggleMuteIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "ミュートを切り替える"
     static let isDiscoverable = false
 
     /// アプリが配信中だけ入れる
-    @MainActor static var action: (@MainActor (Bool) async -> Void)?
-
-    @Parameter(title: "ミュート")
-    var value: Bool
+    @MainActor static var action: (@MainActor () async -> Void)?
 
     func perform() async throws -> some IntentResult {
-        await Self.action?(value)
+        await Self.action?()
         return .result()
     }
 }

@@ -259,7 +259,7 @@ final class LiveSession: Identifiable {
         tasks = []
         publishing?.cancel()
         outage.stopped()
-        SetMuteIntent.action = nil
+        ToggleMuteIntent.action = nil
         await activity.end()
         await mic.stop()
         #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
@@ -285,7 +285,7 @@ final class LiveSession: Identifiable {
     /// 状態が変わるたびに、ロック画面の表示を合わせる
     private func updateActivity() async {
         await LiveActivityController.removeLeftovers()
-        SetMuteIntent.action = { [weak self] in await self?.setMuteFromLockScreen($0) }
+        ToggleMuteIntent.action = { [weak self] in await self?.toggleMuteFromLockScreen() }
         let states = Observations { [weak self] in self?.activityState }
         for await state in states {
             guard !Task.isCancelled, let state else { return }
@@ -293,10 +293,11 @@ final class LiveSession: Identifiable {
         }
     }
 
-    private func setMuteFromLockScreen(_ value: Bool) async {
-        if connection != .stopped, hasMicrophone, !isEnded { isMuted = value }
-        // 切り替えられなかったときも、ボタンの見た目を実際の状態に戻す
-        await activity.show(activityState, title: live.title, force: true)
+    private func toggleMuteFromLockScreen() async {
+        guard connection != .stopped, hasMicrophone, !isEnded else { return }
+        isMuted.toggle()
+        // 戻る前に表示を変えておかないと、ボタンが古いまま見える
+        await activity.show(activityState, title: live.title)
     }
 
     // MARK: コメント
