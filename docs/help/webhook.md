@@ -40,7 +40,7 @@ Webhook 連携を使用して、配信に関するイベント発生時にリア
     "privacy": "Public",
     "sensitive": false,
     "isPushing": true,
-    "publicUrl": "https://knzk.live/@example/1",
+    "publicUrl": "https://live.knzk.me/@example/1",
     "tenant": {
       "id": 1,
       "slug": "example",

@@ -1,3 +1,4 @@
+import { frontendUrl } from '../../utils/constants';
 import { AuthProvider, ExternalUser, RelationData } from './_base';
 
 type MisskeyApiError = {
@@ -55,7 +56,7 @@ export class AuthMisskey extends AuthProvider {
   </head>
   <body>
     <div class="h-app">
-      <img class="u-logo" src="https://knzk.live/static/surprized_knzk.png" alt="">
+      <img class="u-logo" src="${frontendUrl}/static/surprized_knzk.png" alt="">
       <a class="u-url p-name" href="${this.clientId}">KnzkLive2</a>
     </div>
   </body>
