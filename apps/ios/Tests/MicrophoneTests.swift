@@ -75,12 +75,14 @@ struct MicrophoneGapTests {
         var gap = MicrophoneGap()
         gap.prepare(at: time(100))
         let late = try #require(gap.fill(until: time(102)).last)
-        #expect(!gap.accept(late))
+        let acceptsLate = gap.accept(late)
+        #expect(!acceptsLate)
 
         var other = MicrophoneGap()
         other.prepare(at: time(102))
         let current = try #require(other.fill(until: time(104)).first)
-        #expect(gap.accept(current))
+        let acceptsCurrent = gap.accept(current)
+        #expect(acceptsCurrent)
         // 届き始めたら埋めない
         #expect(gap.fill(until: time(102.9)).isEmpty)
     }

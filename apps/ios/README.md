@@ -42,7 +42,7 @@ swift test                                         # ユニットテスト
 ```
 
 ユニットテストは、iOS の画面や機器を使わない部分だけを Mac の上で動かします。対象のファイルは `Package.swift` に書きます。
-`apps/ios` を変更してプッシュすると、GitHub Actions でも同じ確認と実機向けのビルドが動きます。
+`apps/ios` を変更してプッシュすると（`production` を除く）、GitHub Actions でも同じ確認と実機向けのビルドが動きます。
 
 ## サーバーなしで試す
 
