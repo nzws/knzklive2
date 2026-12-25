@@ -121,16 +121,8 @@ describe('push-serverless', () => {
       low.args[low.args.indexOf('-i') + 1]
     )?.[1];
     const source = `${RTMP}/${id}?token=${internalToken}`;
-    const inputOptions = [
-      '-re',
-      '-preset',
-      'ultrafast',
-      '-tune',
-      'zerolatency',
-      '-i',
-      source,
-      '-y'
-    ];
+    // エンコードの設定は入力側に置くとエラーになる
+    const inputOptions = ['-re', '-i', source, '-y'];
     expect(
       mask(normalize(low.args), { [source]: '<source>', [id]: '<id>' })
     ).toMatchSnapshot(`push-serverless-low`);

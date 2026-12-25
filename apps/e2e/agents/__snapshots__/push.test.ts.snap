@@ -26,10 +26,6 @@ exports[`push-serverless > ブラウザからの映像を ffmpeg へ流す > pus
 exports[`push-serverless > 配信開始で変換を始め、終了で止める > push-serverless-audio 1`] = `
 [
   "-re",
-  "-preset",
-  "ultrafast",
-  "-tune",
-  "zerolatency",
   "-i",
   "<source>",
   "-y",
@@ -55,10 +51,6 @@ exports[`push-serverless > 配信開始で変換を始め、終了で止める >
 exports[`push-serverless > 配信開始で変換を始め、終了で止める > push-serverless-high 1`] = `
 [
   "-re",
-  "-preset",
-  "ultrafast",
-  "-tune",
-  "zerolatency",
   "-i",
   "<source>",
   "-y",
@@ -85,10 +77,6 @@ exports[`push-serverless > 配信開始で変換を始め、終了で止める >
 exports[`push-serverless > 配信開始で変換を始め、終了で止める > push-serverless-low 1`] = `
 [
   "-re",
-  "-preset",
-  "ultrafast",
-  "-tune",
-  "zerolatency",
   "-i",
   "<source>",
   "-y",
@@ -98,6 +86,10 @@ exports[`push-serverless > 配信開始で変換を始め、終了で止める >
   "128k",
   "-vcodec",
   "libx264",
+  "-preset",
+  "ultrafast",
+  "-tune",
+  "zerolatency",
   "-b:v",
   "800k",
   "-f",

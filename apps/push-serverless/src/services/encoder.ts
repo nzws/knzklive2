@@ -11,8 +11,6 @@ if (!ffmpegPath) {
 const ffmpeg = (args: string[], input?: Readable) =>
   new Ffmpeg(ffmpegPath, args, input);
 
-const LIVE_INPUT = ['-re', '-preset', 'ultrafast', '-tune', 'zerolatency'];
-
 type HlsOutput = { time: string; codec: string[]; options?: string[] };
 
 const HLS_OUTPUTS = {
@@ -26,6 +24,10 @@ const HLS_OUTPUTS = {
       '128k',
       '-vcodec',
       'libx264',
+      '-preset',
+      'ultrafast',
+      '-tune',
+      'zerolatency',
       '-b:v',
       '800k'
     ],
@@ -147,7 +149,7 @@ export class Encoder {
       flags.push('append_list');
     }
     const stream = ffmpeg([
-      ...LIVE_INPUT,
+      '-re',
       '-i',
       this.rtmp,
       '-y',
