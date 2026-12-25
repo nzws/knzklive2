@@ -204,7 +204,7 @@ const listener: http.RequestListener = (req, res) => {
     }
 
     const host = /^\/host\/([^/]+)/.exec(url.pathname)?.[1];
-    if (host) {
+    if (host && !url.pathname.startsWith(`/host/${host}/files/`)) {
       return send(...handleFediverse(host, recorded));
     }
 
@@ -234,7 +234,7 @@ const listener: http.RequestListener = (req, res) => {
       return res.end(readFileSync(`${TMP}/media/segment.ts`));
     }
 
-    if (url.pathname.startsWith('/s3/') || url.pathname.startsWith('/files/')) {
+    if (/^\/(s3|files|host\/[^/]+\/files)\//.test(url.pathname)) {
       if (req.method === 'PUT') {
         files.set(url.pathname, raw);
         res.writeHead(200, { ETag: '"etag"' });

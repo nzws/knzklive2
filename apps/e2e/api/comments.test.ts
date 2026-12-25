@@ -79,9 +79,13 @@ describe('コメント', () => {
     await ws.next(
       (m: Message) => m.type === 'comment:hidden' && m.data?.id === fresh.id
     );
-    expect((await api('GET', `/v1/lives/${live.id}/comments`)).body).toEqual([
+    // 非表示のコメントは配信者だけが確認できる
+    const path = `/v1/lives/${live.id}/comments`;
+    expect((await api('GET', path, { token: streamer.token })).body).toEqual([
       { ...fresh, isHidden: true }
     ]);
+    expect((await api('GET', path)).body).toEqual([]);
+    expect((await api('GET', path, { token: viewer.token })).body).toEqual([]);
 
     ws.socket.close();
     resumed.socket.close();
@@ -100,6 +104,38 @@ describe('コメント', () => {
       await ws.next((m: Message) => m.type === 'live:update')
     ).toMatchObject({ data: { id: live.id, title: '変更後' } });
     ws.socket.close();
+  });
+
+  it('公開範囲が変わって見られなくなったら切断する', async () => {
+    const streamer = await loginAsStreamer();
+    const live = await startedLive(streamer);
+    const guest = await watch(live.id);
+    const user = await watch(live.id, `?token=${(await login()).token}`);
+    await guest.next(() => true);
+    await user.next(() => true);
+    await new Promise(r => setTimeout(r, 200));
+    await api('PATCH', `/v1/streams/${live.id}`, {
+      token: streamer.token,
+      body: { privacy: 'Private' }
+    });
+    await until(() => guest.isClosed());
+    await user.next((m: Message) => m.type === 'live:update');
+    expect(user.isClosed()).toBe(false);
+    user.socket.close();
+  });
+
+  it('短時間に続けて投稿できる数を制限する', async () => {
+    const live = await startedLive(await loginAsStreamer());
+    const viewer = await login();
+    const results = await Promise.all(
+      Array.from({ length: 45 }, (_, i) =>
+        comment(live.id, viewer.token, `${i}`)
+      )
+    );
+    const allowed = results.filter(r => r.status === 200).length;
+    // 集計の区切りをまたぐと2回分になる
+    expect([20, 40]).toContain(allowed);
+    expect(results.filter(r => r.status === 429)).toHaveLength(45 - allowed);
   });
 
   it('入力と権限を検証する', async () => {
@@ -221,14 +257,29 @@ describe('オートモデレーション', () => {
     expect(past.isHidden).toBe(false);
 
     await addRule(streamer, 'Text', 'spam');
-    const list = await api('GET', `/v1/lives/${live.id}/comments`);
+    const list = await api('GET', `/v1/lives/${live.id}/comments`, {
+      token: streamer.token
+    });
     expect(list.body[0]).toMatchObject({ id: past.id, isHidden: true });
-    expect(
-      (await comment(live.id, viewer.token, 'spammer')).body.isHidden
-    ).toBe(true);
-    expect((await comment(live.id, viewer.token, 'ok')).body.isHidden).toBe(
-      false
-    );
+
+    const forViewer = await watch(live.id);
+    const forStreamer = await watch(live.id, `?token=${streamer.token}`);
+    await forViewer.next(() => true);
+    await forStreamer.next(() => true);
+    await new Promise(r => setTimeout(r, 200));
+
+    const { body: hidden } = await comment(live.id, viewer.token, 'spammer');
+    expect(hidden.isHidden).toBe(true);
+    const { body: ok } = await comment(live.id, viewer.token, 'ok');
+    expect(ok.isHidden).toBe(false);
+
+    const created = (id: number) => (m: Message) =>
+      m.type === 'comment:created' && JSON.stringify(m.data).includes(`${id}`);
+    await forStreamer.next(created(hidden.id));
+    await forViewer.next(created(ok.id));
+    expect(JSON.stringify(forViewer.messages)).not.toContain('spammer');
+    forViewer.socket.close();
+    forStreamer.socket.close();
   });
 
   it('アカウントとドメインで隠せる', async () => {

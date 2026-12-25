@@ -4,7 +4,10 @@ import {
   api,
   control,
   login,
+  loginUrl,
   recorded,
+  sql,
+  STATE,
   uniqueName
 } from '../support/helpers.ts';
 
@@ -14,10 +17,10 @@ describe('mastodon', () => {
   it('ログイン画面へリダイレクトし、クライアントは1度だけ登録する', async () => {
     const domain = `${uniqueName('m')}.example.com`;
     for (let i = 0; i < 2; i++) {
-      const res = await api('GET', `/v1/auth/mastodon/login?domain=${domain}`);
+      const res = await api('GET', loginUrl('mastodon', domain));
       expect(res.status).toBe(302);
       expect(res.headers.get('location')).toBe(
-        `https://${domain}/oauth/authorize?response_type=code&client_id=client-id&redirect_uri=${SERVER_URL}/v1/auth/mastodon/callback&scope=read:follows+read:accounts+write:statuses`
+        `https://${domain}/oauth/authorize?response_type=code&client_id=client-id&redirect_uri=${encodeURIComponent(`${SERVER_URL}/v1/auth/mastodon/callback/${domain}`)}&scope=read%3Afollows+read%3Aaccounts+write%3Astatuses&state=${STATE}`
       );
     }
 
@@ -26,22 +29,25 @@ describe('mastodon', () => {
       {
         client_name: 'KnzkLive Platform',
         website: 'https://github.com/nzws/knzklive2',
-        redirect_uris: `${SERVER_URL}/v1/auth/mastodon/callback`,
+        redirect_uris: `${SERVER_URL}/v1/auth/mastodon/callback/${domain}`,
         scopes: 'read:follows read:accounts write:statuses'
       }
     ]);
   });
 
   it('コールバックはフロントエンドへ code を渡す', async () => {
-    const res = await api('GET', '/v1/auth/mastodon/callback?code=abc');
+    const res = await api(
+      'GET',
+      `/v1/auth/mastodon/callback/${MASTODON}?code=abc&state=${STATE}`
+    );
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(
-      `${MOCK_URL}/auth/callback?code=abc`
+      `${MOCK_URL}/auth/callback?code=abc&state=${STATE}&domain=${MASTODON}`
     );
   });
 
   it('code をトークンに交換し、プロフィールを保存する', async () => {
-    await api('GET', `/v1/auth/mastodon/login?domain=${MASTODON}`);
+    await api('GET', loginUrl('mastodon', MASTODON));
     const name = uniqueName('Alice');
     const res = await api('POST', '/v1/auth/mastodon/token', {
       body: { domain: MASTODON, code: `code-${name.toLowerCase()}` }
@@ -109,12 +115,70 @@ describe('mastodon', () => {
       (await api('GET', '/v1/users/me', { token: ok.body.liveToken })).body.id
     ).toBe(user.id);
 
-    const unknown = await api('POST', '/v1/auth/mastodon/refresh', {
-      body: { domain: MASTODON, token: 'token-stranger' }
+    // ログインで発行されたもの以外は受け付けない
+    const other = uniqueName();
+    await sql(
+      `INSERT INTO "User" (account, config, "updatedAt") VALUES ($1, '{}', now())`,
+      [`${other}@${MASTODON}`]
+    );
+    for (const name of ['stranger', other]) {
+      const unknown = await api('POST', '/v1/auth/mastodon/refresh', {
+        body: { domain: MASTODON, token: `token-${name}` }
+      });
+      expect(unknown).toMatchObject({
+        status: 403,
+        body: { errorCode: 'user_not_found' }
+      });
+    }
+
+    // ログアウトした後は使えない
+    await api('POST', '/v1/auth/mastodon/revoke', {
+      body: { domain: MASTODON, mastodonToken: `token-${user.name}` }
     });
-    expect(unknown).toMatchObject({
-      status: 403,
-      body: { errorCode: 'user_not_found' }
+    expect(
+      (
+        await api('POST', '/v1/auth/mastodon/refresh', {
+          body: { domain: MASTODON, token: `token-${user.name}` }
+        })
+      ).status
+    ).toBe(403);
+  });
+
+  it('コールバック URL が変わったクライアントは登録し直す', async () => {
+    const domain = `${uniqueName('m')}.example.com`;
+    await sql(
+      `INSERT INTO "AuthProvider" (type, domain, "clientId", "clientSecret") VALUES ('Mastodon', $1, 'old', 'old')`,
+      [domain]
+    );
+    const res = await api('GET', loginUrl('mastodon', domain));
+    expect(res.headers.get('location')).toContain('client_id=client-id');
+    expect(
+      await sql(
+        'SELECT "clientId", "redirectUrl" FROM "AuthProvider" WHERE domain = $1',
+        [domain]
+      )
+    ).toEqual([
+      {
+        clientId: 'client-id',
+        redirectUrl: `${SERVER_URL}/v1/auth/mastodon/callback/${domain}`
+      }
+    ]);
+  });
+
+  it('ユーザー名の形式を検証する', async () => {
+    await api('GET', loginUrl('mastodon', MASTODON));
+    await control('backend', {
+      [`/host/${MASTODON}/api/v1/accounts/verify_credentials`]: {
+        status: 200,
+        body: { username: 'a@other.example.com' }
+      }
+    });
+    const res = await api('POST', '/v1/auth/mastodon/token', {
+      body: { domain: MASTODON, code: 'code-x' }
+    });
+    expect(res).toMatchObject({
+      status: 400,
+      body: { errorCode: 'invalid_response_from_provider' }
     });
   });
 
@@ -141,19 +205,27 @@ describe('mastodon', () => {
 
 describe('misskey', () => {
   it('MiAuth へリダイレクトする', async () => {
-    const res = await api('GET', `/v1/auth/misskey/login?domain=${MISSKEY}`);
+    const res = await api('GET', loginUrl('misskey', MISSKEY));
     expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toMatch(
-      new RegExp(
-        `^https://${MISSKEY}/miauth/[0-9a-f-]{36}\\?name=KnzkLive2&icon=https://knzk.live/static/surprized_knzk.png&callback=${SERVER_URL}/v1/auth/misskey/callback&permission=read:following,read:account,write:notes$`
-      )
+    const url = new URL(res.headers.get('location') || '');
+    expect(url.origin + url.pathname).toMatch(
+      new RegExp(`^https://${MISSKEY}/miauth/[0-9a-f-]{36}$`)
     );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      name: 'KnzkLive2',
+      icon: 'https://knzk.live/static/surprized_knzk.png',
+      callback: `${SERVER_URL}/v1/auth/misskey/callback/${MISSKEY}?state=${STATE}`,
+      permission: 'read:following,read:account,write:notes'
+    });
   });
 
   it('コールバックはフロントエンドへ session を渡す', async () => {
-    const res = await api('GET', '/v1/auth/misskey/callback?session=abc');
+    const res = await api(
+      'GET',
+      `/v1/auth/misskey/callback/${MISSKEY}?session=abc&state=${STATE}`
+    );
     expect(res.headers.get('location')).toBe(
-      `${MOCK_URL}/auth/callback?code=abc`
+      `${MOCK_URL}/auth/callback?code=abc&state=${STATE}&domain=${MISSKEY}`
     );
   });
 
@@ -197,11 +269,13 @@ describe('misskey', () => {
 describe('リクエストの検証', () => {
   it.each([
     ['GET', '/v1/auth/mastodon/login'],
-    ['GET', '/v1/auth/mastodon/login?domain='],
-    ['GET', `/v1/auth/mastodon/login?domain=${MASTODON}&extra=1`],
-    ['GET', '/v1/auth/mastodon/callback'],
+    ['GET', loginUrl('mastodon', '')],
+    ['GET', `${loginUrl('mastodon', MASTODON)}&extra=1`],
+    ['GET', `/v1/auth/mastodon/login?domain=${MASTODON}&state=short`],
+    ['GET', `/v1/auth/mastodon/callback/${MASTODON}`],
+    ['GET', `/v1/auth/mastodon/callback/${MASTODON}?code=abc`],
     ['GET', '/v1/auth/misskey/login'],
-    ['GET', '/v1/auth/misskey/callback'],
+    ['GET', `/v1/auth/misskey/callback/${MISSKEY}`],
     ['POST', '/v1/auth/mastodon/token'],
     ['POST', '/v1/auth/mastodon/refresh'],
     ['POST', '/v1/auth/misskey/token'],

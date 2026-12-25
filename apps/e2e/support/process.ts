@@ -112,7 +112,7 @@ export const startMock = async () => {
   await waitFor(`${MOCK_URL}/__control/requests`);
 };
 
-const hook = path.join(ROOT, 'apps/e2e/support/fetch-hook.cjs');
+export const hook = path.join(ROOT, 'apps/e2e/support/fetch-hook.cjs');
 
 export const serverEnv = (frontend = WEB_URL): Record<string, string> => ({
   NODE_ENV: 'production',

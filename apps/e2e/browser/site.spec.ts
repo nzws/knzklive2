@@ -6,7 +6,7 @@ import {
   sql,
   startedLive
 } from '../support/helpers.ts';
-import { MOCK_URL, PORTS, WEB_URL } from '../support/config.ts';
+import { MASTODON, MOCK_URL, WEB_URL } from '../support/config.ts';
 import { expect, liveUrl, test } from '../support/browser.ts';
 
 test.describe('言語', () => {
@@ -127,15 +127,23 @@ test('デフォルトのサムネイルを生成する', async ({ page, request 
 
   // アバターがある場合は中央に合成される
   const avatar = await page.request.get('/static/thumbnail-background.png');
-  await fetch(`${MOCK_URL}/files/${user.name}.png`, {
+  const file = `/files/${user.name}.png`;
+  await fetch(`${MOCK_URL}/host/${MASTODON}${file}`, {
     method: 'PUT',
     body: new Uint8Array(await avatar.body())
   });
   await sql('UPDATE "User" SET "avatarUrl" = $2 WHERE id = $1', [
     user.id,
-    `http://127.0.0.1:${PORTS.mock}/files/${user.name}.png`
+    `https://${MASTODON}${file}`
   ]);
   expect((await size())[2]).not.toBe(plain);
+
+  // 外部に公開されていないアドレスからは取得しない
+  await sql('UPDATE "User" SET "avatarUrl" = $2 WHERE id = $1', [
+    user.id,
+    `${MOCK_URL}/host/${MASTODON}${file}`
+  ]);
+  expect((await request.get(url)).status()).toBe(500);
 
   expect((await request.get('/api/default-thumbnail.png')).status()).toBe(400);
   expect(

@@ -200,16 +200,39 @@ describe('配信のライフサイクル', () => {
     });
   });
 
+  it('同時に開始しても Webhook は1度だけ送る', async () => {
+    const streamer = await loginAsStreamer();
+    const webhookUrl = `https://hook.example.com/${streamer.slug}`;
+    await api('PATCH', `/v1/tenants/${streamer.tenantId}`, {
+      token: streamer.token,
+      body: { config: { webhookUrl } }
+    });
+    const live = await createLive(streamer, { hashtag: '配信タグ_1' });
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => action(streamer, live.id, 'publish'))
+    );
+    expect(results.map(r => r.status).sort((a, b) => a - b)).toEqual([
+      200, 400, 400, 400, 400
+    ]);
+    await until(
+      async () => (await recorded(`/host/hook.example.com/${streamer.slug}`))[0]
+    );
+    await new Promise(r => setTimeout(r, 300));
+    expect(
+      await recorded(`/host/hook.example.com/${streamer.slug}`)
+    ).toHaveLength(1);
+  });
+
   it('公開設定の配信は開始時に Webhook を送る', async () => {
     const streamer = await loginAsStreamer();
-    const webhookUrl = `${MOCK_URL}/webhook/${streamer.slug}`;
+    const webhookUrl = `https://hook.example.com/${streamer.slug}`;
     await api('PATCH', `/v1/tenants/${streamer.tenantId}`, {
       token: streamer.token,
       body: { config: { webhookUrl } }
     });
     const live = await startedLive(streamer);
     const hook = await until(
-      async () => (await recorded(`/webhook/${streamer.slug}`))[0]
+      async () => (await recorded(`/host/hook.example.com/${streamer.slug}`))[0]
     );
     expect(hook.headers['content-type']).toBe('application/json');
     expect(hook.body).toMatchObject({
@@ -240,6 +263,9 @@ describe('作成・編集の検証', () => {
     [{ description: 'a'.repeat(1001) }],
     [{ privacy: 'Hidden' }],
     [{ unknown: true }],
+    [{ config: { unknown: true } }],
+    [{ hashtag: 'a b' }],
+    [{ hashtag: '@user' }],
     [{ sensitive: undefined }]
   ])('作成: %j は 400', async body => {
     const streamer = await loginAsStreamer();
@@ -348,6 +374,26 @@ describe('公開範囲', () => {
       (await recorded(`/host/${MASTODON}/api/v1/accounts/relationships`))[0]
         .query
     ).toEqual({ id: `internal-${streamer.name}@${MASTODON}` });
+  });
+
+  it('本人のトークンでなければフォロー関係を確認しない', async () => {
+    const streamer = await loginAsStreamer();
+    const live = await startedLive(streamer, {
+      privacy: 'Private',
+      config: { isRequiredFollowing: true }
+    });
+    const [viewer, follower] = [await login(), await login()];
+    await control('relations', {
+      [follower.name]: { following: true, followed_by: false }
+    });
+    const check = await api('POST', `/v1/lives/${live.id}/check-relation`, {
+      token: viewer.token,
+      body: { mastodonToken: `token-${follower.name}` }
+    });
+    expect(check.body).toEqual({ success: false });
+    expect(
+      await recorded(`/host/${MASTODON}/api/v1/accounts/relationships`)
+    ).toEqual([]);
   });
 
   it('Misskey ユーザーのフォロー関係も確認できる', async () => {
@@ -471,7 +517,22 @@ describe('視聴', () => {
     expect((await check({})).body).toEqual({ success: true });
     expect((await check({ pushToken: 'x' })).status).toBe(400);
     expect((await check({ watchToken: 'x' })).status).toBe(400);
-    expect((await check({ liveId: 999999 })).status).toBe(404);
+    expect((await check({ liveId: 999999 })).status).toBe(400);
+    expect(await check({ serverToken: '' })).toMatchObject({ status: 403 });
+
+    // 配信用に発行したトークンだけを受け付ける
+    await push(live.id, { action: 'stream:start' });
+    const play = await api('GET', `/v1/lives/${live.id}/url`, {
+      token: streamer.token
+    });
+    const playToken = new URL(play.body.flvHttp).searchParams.get('token');
+    expect((await check({ pushToken: playToken })).status).toBe(400);
+    const { body: other } = await api(
+      'GET',
+      `/v1/streams/${(await createLive(await loginAsStreamer())).id}/url`,
+      { token: streamer.token }
+    );
+    expect(other).toMatchObject({ errorCode: 'forbidden_live' });
     expect(await check({ serverToken: 'x' })).toMatchObject({
       status: 403,
       body: { errorCode: 'forbidden' }
@@ -512,6 +573,10 @@ describe('視聴', () => {
     expect(await count('192.0.2.1')).toEqual({ current: 1, sum: 1 });
     expect(await count('192.0.2.1')).toEqual({ current: 1, sum: 1 });
     expect(await count('192.0.2.2')).toEqual({ current: 2, sum: 2 });
+    // 同じ回線の IPv6 はまとめて数える
+    expect(await count('2001:db8::1')).toEqual({ current: 3, sum: 3 });
+    expect(await count('2001:db8::2')).toEqual({ current: 3, sum: 3 });
+    redis('hdel', `liveWatching:${live.id}`, '2001:db8:0:0::/64');
 
     // 視聴をやめた扱い
     redis('hset', `liveWatching:${live.id}`, '192.0.2.1', '-1');
@@ -521,6 +586,10 @@ describe('視聴', () => {
     expect((await api('GET', `/v1/lives/${live.id}`)).body).toMatchObject({
       watchingSumCount: 2
     });
+    expect(await count('192.0.2.3')).toEqual({
+      errorCode: 'live_already_ended'
+    });
+    expect(redis('exists', `liveWatching:${live.id}`)).toBe('0');
   });
 
   it('heartbeat の統計が配信者に見える', async () => {

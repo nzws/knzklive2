@@ -49,6 +49,24 @@ describe('テナント作成', () => {
     expect(list.body).toEqual([{ ...invite, usedBy: user.id }]);
   });
 
+  it('同時に使っても、招待コードで作れるのは1つだけ', async () => {
+    const streamer = await loginAsStreamer();
+    const {
+      body: { invite }
+    } = await api('POST', '/v1/invites', { token: streamer.token });
+    const user = await login();
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        api('POST', '/v1/tenants', {
+          token: user.token,
+          body: { inviteCode: invite.inviteId, slug: uniqueName() }
+        })
+      )
+    );
+    expect(results.filter(r => r.status === 200)).toHaveLength(1);
+    expect(results.filter(r => r.status === 400)).toHaveLength(19);
+  });
+
   it('不正な入力はそれぞれの理由で拒否する', async () => {
     const streamer = await loginAsStreamer();
     const {
@@ -83,11 +101,12 @@ describe('招待コード', () => {
     ).toBe('招待コードを作成するには、既に配信者である必要があります。');
 
     const streamer = await loginAsStreamer();
-    for (let i = 0; i < 5; i++) {
-      expect(
-        (await api('POST', '/v1/invites', { token: streamer.token })).status
-      ).toBe(200);
-    }
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        api('POST', '/v1/invites', { token: streamer.token })
+      )
+    );
+    expect(results.filter(r => r.status === 200)).toHaveLength(5);
     expect(
       await api('POST', '/v1/invites', { token: streamer.token })
     ).toMatchObject({

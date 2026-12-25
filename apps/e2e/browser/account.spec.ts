@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { WEB_URL } from '../support/config.ts';
 import {
   api,
   login,
@@ -30,12 +31,12 @@ test('Mastodon でログインし、ログアウトする', async ({ page, conte
   await context.route(
     `https://${DOMAINS.Mastodon}/oauth/authorize**`,
     route => {
-      const redirect = new URL(route.request().url()).searchParams.get(
-        'redirect_uri'
-      );
+      const { searchParams } = new URL(route.request().url());
+      const redirect = searchParams.get('redirect_uri');
+      const state = searchParams.get('state');
       return route.fulfill({
         status: 302,
-        headers: { Location: `${redirect}?code=code-${name}` }
+        headers: { Location: `${redirect}?code=code-${name}&state=${state}` }
       });
     }
   );
@@ -68,7 +69,7 @@ test('Misskey でログインする', async ({ page, context }) => {
     return route.fulfill({
       status: 302,
       headers: {
-        Location: `${url.searchParams.get('callback')}?session=${session}`
+        Location: `${url.searchParams.get('callback')}&session=${session}`
       }
     });
   });
@@ -77,6 +78,43 @@ test('Misskey でログインする', async ({ page, context }) => {
   await expect(page.getByText('ログインしました')).toBeVisible();
   await openUserMenu(page, { id: 0, name: 'misaki', token: '' });
   await expect(page.getByText('👋 misaki display 👋')).toBeVisible();
+});
+
+test('始めたログインと一致しない応答は受け付けない', async ({
+  page,
+  context
+}) => {
+  // 認可画面の代わり。ログインの応答はテストから直接送る
+  let authorizeUrl = '';
+  await context.route(
+    `https://${DOMAINS.Mastodon}/oauth/authorize**`,
+    route => {
+      authorizeUrl = route.request().url();
+      return route.fulfill({
+        status: 302,
+        headers: { Location: `${WEB_URL}/about` }
+      });
+    }
+  );
+  const popupPromise = page.waitForEvent('popup');
+  await (await openLogin(page, 'Mastodon')).click();
+  const popup = await popupPromise;
+  await expect(popup).toHaveURL(`${WEB_URL}/about`, { timeout: 15_000 });
+  const opener = await popup.evaluate(() => window.opener as unknown);
+  expect(opener).toBeNull();
+
+  const { searchParams } = new URL(authorizeUrl);
+  const state = searchParams.get('state') || '';
+  for (const query of [
+    `state=${state}&domain=${DOMAINS.Misskey}`,
+    `state=${'x'.repeat(36)}&domain=${DOMAINS.Mastodon}`
+  ]) {
+    await popup.goto(`${WEB_URL}/auth/callback?code=code-x&${query}`);
+    await expect(popup.getByText('エラーが発生しました')).toBeVisible();
+  }
+  expect(
+    await page.evaluate(() => localStorage.getItem('knzklive-token'))
+  ).toBeNull();
 });
 
 test('不正なドメインではログインを始めない', async ({ page }) => {

@@ -262,6 +262,38 @@ describe('push-serverless', () => {
     await until(() => !isAlive(run.pid));
   });
 
+  it('ブラウザからつなぎ直すと、前の接続を置き換える', async () => {
+    const url = `ws://localhost:${port}/api/externals/websocket/v1/stream-push/78?token=push&watchToken=watch`;
+    const first = await connect(url);
+    await first.next(m => m.type === 'ready');
+    const second = await connect(url);
+    await second.next(m => m.type === 'ready');
+    await until(() => first.isClosed());
+    expect(second.isClosed()).toBe(false);
+    second.socket.close();
+    await until(() => second.isClosed());
+  });
+
+  it('視聴者が切断したら SRS への接続も閉じる', async () => {
+    let isClosed = false;
+    const srs = http.createServer((req, res) => {
+      res.write('FLV');
+      req.on('close', () => (isClosed = true));
+    });
+    await new Promise<void>(resolve => srs.listen(8080, resolve));
+    try {
+      const ws = await connect(
+        `ws://localhost:${port}/api/externals/websocket/v1/stream-watch/6?watchToken=watch&token=ok`
+      );
+      await ws.next(() => true);
+      ws.socket.close();
+      await until(() => isClosed);
+    } finally {
+      srs.closeAllConnections();
+      srs.close();
+    }
+  });
+
   it('stream-watch は SRS の FLV をそのまま中継する', async () => {
     const srs = http.createServer((req, res) => {
       if (req.url !== '/streaming/live/5_watch.flv?token=ok') {

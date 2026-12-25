@@ -2,9 +2,16 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { PORTS, ROOT, SERVER_URL, TMP, WEB_URL } from './config.ts';
+import { MOCK_URL, PORTS, ROOT, SERVER_URL, TMP, WEB_URL } from './config.ts';
 import { realFfmpeg } from './agent.ts';
-import { start, startMock, startServer, stopAll, waitFor } from './process.ts';
+import {
+  hook,
+  start,
+  startMock,
+  startServer,
+  stopAll,
+  waitFor
+} from './process.ts';
 
 /** 再生テスト用の動画 */
 const prepareMedia = () => {
@@ -46,7 +53,14 @@ export default async () => {
   const next = createRequire(path.join(web, 'package.json')).resolve(
     'next/dist/bin/next'
   );
-  start('web', [next, 'start', '-p', String(PORTS.web)], {}, web);
+  start(
+    'web',
+    ['--require', hook, next, 'start', '-p', String(PORTS.web)],
+    {
+      E2E_MOCK_URL: MOCK_URL
+    },
+    web
+  );
   await waitFor(WEB_URL);
 
   return stopAll;

@@ -69,7 +69,7 @@ it('キューのダッシュボードを配信する', async () => {
   const queues = await api('GET', '/admin/queues/api/queues');
   expect(
     queues.body.queues.map((q: { name: string }) => q.name).sort()
-  ).toEqual(['cron', 'webhook']);
+  ).toEqual(['background', 'cron', 'webhook']);
 });
 
 it.each(['0', '-1', 'abc'])('ユーザーID %s は 404', async id => {

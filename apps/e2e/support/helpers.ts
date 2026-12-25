@@ -107,16 +107,22 @@ export const redis = (...args: string[]) =>
     encoding: 'utf8'
   }).trim();
 
+/** ログインを始めたブラウザーが発行する値の代わり */
+export const STATE = 'e2e-state-0123456789';
+
 let counter = 0;
 // 半角英数字のみ（slug にも使うため）
 export const uniqueName = (prefix = 'user') =>
   `${prefix}${Date.now().toString(36)}${(counter++).toString(36)}`;
 
+export const loginUrl = (type: 'mastodon' | 'misskey', domain: string) =>
+  `/v1/auth/${type}/login?domain=${domain}&state=${STATE}`;
+
 export type TestUser = { id: number; name: string; token: string };
 
 /** Mastodon の OAuth を通してログインする */
 export const login = async (name = uniqueName()): Promise<TestUser> => {
-  await api('GET', `/v1/auth/mastodon/login?domain=${MASTODON}`);
+  await api('GET', loginUrl('mastodon', MASTODON));
   const { body } = await api('POST', '/v1/auth/mastodon/token', {
     body: { domain: MASTODON, code: `code-${name}` }
   });
