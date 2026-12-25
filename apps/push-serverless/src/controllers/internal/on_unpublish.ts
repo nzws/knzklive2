@@ -5,7 +5,7 @@ import { Action } from '../../services/action';
 
 export const apiInternalOnUnPublish: Middleware = async ctx => {
   const body = ctx.request.body as SRSUnPublishCallback;
-  console.log('on_unpublish', body);
+  console.log('on_unpublish', body.client_id, body.stream?.split('_')[0]);
   if (body.action !== 'on_unpublish') {
     ctx.status = 400;
     ctx.body = {

@@ -12,6 +12,8 @@ const ffmpeg = (args: string[], input?: Readable) =>
 
 const LIVE_INPUT = ['-re', '-preset', 'ultrafast', '-tune', 'zerolatency'];
 
+const THUMBNAIL_TIMEOUT = 20 * 1000;
+
 export class Encoder {
   private rtmp: string;
   private dir: string;
@@ -314,12 +316,18 @@ export class Encoder {
         '00:00:01',
         `${path}/${file}`
       ]);
+      // 映像が届かない場合に待ち続けないようにする
+      const timeout = setTimeout(
+        () => stream.kill('SIGKILL'),
+        THUMBNAIL_TIMEOUT
+      );
 
       stream.on('start', cmd => {
         console.log('Start Thumbnail', this.liveId, cmd);
       });
 
       stream.on('error', err => {
+        clearTimeout(timeout);
         console.warn('Error Thumbnail', this.liveId, err);
 
         if (err.message.includes('does not contain any stream')) {
@@ -330,6 +338,7 @@ export class Encoder {
       });
 
       stream.on('end', () => {
+        clearTimeout(timeout);
         console.log('End Thumbnail', this.liveId);
 
         resolve(`${path}/${file}`);

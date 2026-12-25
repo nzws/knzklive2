@@ -1,6 +1,7 @@
 import { ChildProcess, spawn } from 'child_process';
 import { EventEmitter } from 'events';
 import { Readable } from 'stream';
+import { redact } from '../utils/redact';
 
 type Events = {
   start: [command: string];
@@ -43,7 +44,7 @@ export class Ffmpeg extends EventEmitter<Events> {
     };
 
     child.on('spawn', () =>
-      this.emit('start', [this.path, ...this.args].join(' '))
+      this.emit('start', redact([this.path, ...this.args].join(' ')))
     );
     child.on('error', settle);
     child.on('close', (code, signal) => {
@@ -82,7 +83,7 @@ export class Ffmpeg extends EventEmitter<Events> {
       if (line.startsWith('frame=')) {
         this.emit('progress', line);
       } else if (line) {
-        this.lastLines = [...this.lastLines, line].slice(-10);
+        this.lastLines = [...this.lastLines, redact(line)].slice(-10);
       }
     }
   }

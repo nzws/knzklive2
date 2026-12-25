@@ -3,6 +3,7 @@ import { Methods } from 'api-types/push/api/externals/v1/thumbnail';
 import { readFile } from 'fs/promises';
 import { Middleware } from 'koa';
 import { sessions } from '../../utils/sessions';
+import { verifyServerToken } from '../../utils/server-token';
 import { validateWithType } from '../../utils/validate';
 
 type Requests = Methods['post']['reqBody'];
@@ -29,7 +30,7 @@ export const apiExternalThumbnail: Middleware = async ctx => {
     return;
   }
 
-  if (body.serverToken !== process.env.SERVER_TOKEN) {
+  if (!verifyServerToken(body.serverToken)) {
     ctx.status = 401;
     ctx.body = {
       code: 401,

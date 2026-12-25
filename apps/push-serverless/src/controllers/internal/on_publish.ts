@@ -5,7 +5,7 @@ import { Action } from '../../services/action';
 
 export const apiInternalOnPublish: Middleware = async ctx => {
   const body = ctx.request.body as SRSPublishCallback;
-  console.log('on_publish', body);
+  console.log('on_publish', body.client_id, body.stream?.split('_')[0]);
   if (body.action !== 'on_publish') {
     ctx.status = 400;
     ctx.body = {

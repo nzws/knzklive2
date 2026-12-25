@@ -1,9 +1,10 @@
 import { Middleware } from 'koa';
+import { verifyServerToken } from '../utils/server-token';
 
 export const middlewareAuthorizeServer: Middleware = async (ctx, next) => {
   const token = (ctx.request.body as Record<string, unknown>)?.serverToken;
 
-  if (typeof token !== 'string' || token !== process.env.SERVER_TOKEN) {
+  if (!verifyServerToken(token)) {
     ctx.status = 403;
     ctx.body = {
       errorCode: 'forbidden'
