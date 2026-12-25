@@ -79,17 +79,7 @@ struct LiveView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(minHeight: 32)
         // 下の配置を動かさないように、重ねて出す
-        .overlay(alignment: .bottomLeading) {
-            ZStack {
-                if session.isReconnecting { ReconnectingBalloon() }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .alignmentGuide(.bottom) { $0[.top] - 2 }
-            .animation(Theme.spring, value: session.isReconnecting)
-        }
-        .onChange(of: session.isReconnecting) { _, isReconnecting in
-            if isReconnecting { AccessibilityNotification.Announcement(ReconnectingBalloon.message).post() }
-        }
+        .overlay(alignment: .bottomLeading) { StatusBalloon(session: session) }
     }
 
     @ViewBuilder
@@ -196,44 +186,6 @@ private struct StatusBadge: View {
         case .connecting: Theme.warning
         case .live: isPublished ? Theme.live : Theme.warning
         }
-    }
-}
-
-/// 状態のバッジから出る吹き出し
-private struct ReconnectingBalloon: View {
-    static let message = "接続が切れたため、再接続しています…"
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ProgressView().tint(Theme.backgroundDeep).controlSize(.small)
-            Text(Self.message).font(.footnote.bold()).foregroundStyle(Theme.backgroundDeep)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .padding(.top, BalloonShape.tail)
-        .background(Theme.warning, in: BalloonShape())
-        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .allowsHitTesting(false)
-        // バッジから開くように見せる
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.95, anchor: .topLeading).combined(with: .opacity))
-    }
-}
-
-/// 左上にしっぽがある角丸の四角
-private struct BalloonShape: Shape {
-    static let tail: CGFloat = 7
-
-    func path(in rect: CGRect) -> Path {
-        let box = CGRect(x: rect.minX, y: rect.minY + Self.tail, width: rect.width, height: rect.height - Self.tail)
-        var path = Path(roundedRect: box, cornerRadius: 12)
-        path.move(to: CGPoint(x: rect.minX + 20, y: box.minY))
-        path.addLine(to: CGPoint(x: rect.minX + 28, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.minX + 36, y: box.minY))
-        path.closeSubpath()
-        return path
     }
 }
 
