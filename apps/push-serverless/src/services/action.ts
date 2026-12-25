@@ -74,12 +74,8 @@ export class Action {
         return;
       }
 
-      Promise.all([
-        encoder.encodeToHighQualityHls(),
-        encoder.encodeToLowQualityHls(),
-        encoder.encodeToAudio(),
-        sendHeartbeat()
-      ]).catch(e => console.warn(describeError(e)));
+      encoder.startHls();
+      sendHeartbeat().catch(e => console.warn(describeError(e)));
 
       // this.startRecording(liveId);
     }, 500);

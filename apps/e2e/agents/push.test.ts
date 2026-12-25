@@ -157,6 +157,14 @@ describe('push-serverless', () => {
       stats
     });
 
+    // 変換が途中で止まったら、同じプレイリストの続きから再開する
+    process.kill(low.pid, 'SIGKILL');
+    const restarted = await fake.waitForRun(`${DIR}/${id}/low/stream.m3u8`, 1);
+    expect(restarted.args[restarted.args.indexOf('-hls_flags') + 1]).toBe(
+      'delete_segments+omit_endlist+append_list'
+    );
+    pids.push(restarted.pid);
+
     // 再生時の認証
     const play = (param: string, stream = id) =>
       call('/api/v1/on_play', { action: 'on_play', stream, param });
