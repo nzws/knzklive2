@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MASTODON, MISSKEY, MOCK_URL, SERVER_URL } from '../support/config.ts';
+import {
+  MASTODON,
+  MISSKEY,
+  MOCK_URL,
+  MYCROBLOG,
+  SERVER_URL
+} from '../support/config.ts';
 import {
   api,
   CODE_VERIFIER,
   control,
   login,
   loginUrl,
+  redis,
   recorded,
   sql,
   STATE,
@@ -60,6 +67,17 @@ describe('mastodon', () => {
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(
       `${MOCK_URL}/auth/callback?error=access_denied`
+    );
+  });
+
+  it('アプリを登録できないサーバーではログインを始めない', async () => {
+    const domain = `${uniqueName('m')}.example.com`;
+    await control('backend', {
+      [`/host/${domain}/api/v1/apps`]: { status: 404, body: {} }
+    });
+    const res = await api('GET', loginUrl('mastodon', domain));
+    expect(res.headers.get('location')).toBe(
+      `${MOCK_URL}/auth/callback?error=unsupported_server`
     );
   });
 
@@ -335,8 +353,177 @@ describe('misskey', () => {
   });
 });
 
+describe('mycroblog', () => {
+  const clientId = `${SERVER_URL}/v1/auth/mycroblog/client/${MYCROBLOG}`;
+  const redirectUri = `${SERVER_URL}/v1/auth/mycroblog/callback/${MYCROBLOG}`;
+  const signIn = async (name: string) => {
+    const { body } = await api('POST', '/v1/auth/mycroblog/token', {
+      body: {
+        domain: MYCROBLOG,
+        code: `code-${name}`,
+        codeVerifier: CODE_VERIFIER
+      }
+    });
+    return body as { mycroblogToken: string; liveToken: string };
+  };
+  const refresh = (token: string) =>
+    api('POST', '/v1/auth/mycroblog/refresh', {
+      body: { domain: MYCROBLOG, token }
+    });
+  const post = (token: string) =>
+    api('POST', '/v1/auth/mycroblog/statuses', {
+      body: {
+        domain: MYCROBLOG,
+        token,
+        text: 'hello #knzk',
+        visibility: 'unlisted'
+      }
+    });
+  const tokenRequests = async () =>
+    (await recorded(`/host/${MYCROBLOG}/oauth/token`)).map(r => r.body);
+
+  it('OAuth の認可画面へリダイレクトする', async () => {
+    const res = await api('GET', loginUrl('mycroblog', MYCROBLOG));
+    expect(res.status).toBe(302);
+    const url = new URL(res.headers.get('location') || '');
+    expect(url.origin + url.pathname).toBe(
+      `https://${MYCROBLOG}/oauth/authorize`
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'read:follows read:accounts write:statuses',
+      state: STATE,
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256'
+    });
+  });
+
+  it('client_id の URL でアプリの情報を返す', async () => {
+    const res = await api('GET', new URL(clientId).pathname);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(res.body).toMatchObject({
+      client_id: clientId,
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: 'none'
+    });
+  });
+
+  it('コールバックは応答したサーバーを確認する', async () => {
+    const path = `/v1/auth/mycroblog/callback/${MYCROBLOG}?state=${STATE}&code=abc`;
+    const res = await api('GET', `${path}&iss=https://${MYCROBLOG}`);
+    expect(res.headers.get('location')).toBe(
+      `${MOCK_URL}/auth/callback?code=abc&state=${STATE}&domain=${MYCROBLOG}`
+    );
+    for (const iss of ['', '&iss=https://other.example.com']) {
+      expect((await api('GET', path + iss)).status).toBe(400);
+    }
+  });
+
+  it('ログインして投稿し、ログアウトすると使えなくなる', async () => {
+    const name = uniqueName();
+    const { mycroblogToken, liveToken } = await signIn(name);
+    // mycroblog のトークンは渡さない
+    expect(mycroblogToken).toMatch(/^[0-9a-f]{96}$/);
+    expect(
+      (await api('GET', '/v1/users/me', { token: liveToken })).body
+    ).toMatchObject({
+      account: `${name}@${MYCROBLOG}`,
+      displayName: `${name} display`,
+      avatarUrl: `https://${MYCROBLOG}/avatars/${name}.png`
+    });
+
+    expect((await post(mycroblogToken)).body).toEqual({ success: true });
+    const [status] = await recorded(`/host/${MYCROBLOG}/api/v1/statuses`);
+    expect(status.headers.authorization).toBe(`Bearer token-${name}`);
+    expect(status.body).toEqual({
+      text: 'hello #knzk',
+      visibility: 'unlisted'
+    });
+    expect((await refresh(mycroblogToken)).status).toBe(200);
+
+    await api('POST', '/v1/auth/mycroblog/revoke', {
+      body: { domain: MYCROBLOG, mycroblogToken, liveToken }
+    });
+    expect(
+      (await recorded(`/host/${MYCROBLOG}/oauth/revoke`))[0].body
+    ).toMatchObject({ token: `refresh-${name}-0` });
+    expect((await post(mycroblogToken)).status).toBe(401);
+    expect((await refresh(mycroblogToken)).status).toBe(403);
+    expect(
+      (await api('GET', '/v1/users/me', { token: liveToken })).status
+    ).toBe(401);
+  });
+
+  it('保存するデータに、そのまま使えるトークンを含めない', async () => {
+    const name = uniqueName();
+    const { mycroblogToken } = await signIn(name);
+    const keys = redis('keys', 'mycroblogSession:*').split('\n');
+    expect(keys.join()).not.toContain(mycroblogToken);
+    for (const key of keys) {
+      const value = Buffer.from(redis('get', key), 'base64').toString();
+      expect(value).not.toContain(name);
+    }
+  });
+
+  it('期限が切れていれば、同時に使われても1回ずつ順に更新する', async () => {
+    const name = uniqueName('short');
+    const { mycroblogToken } = await signIn(name);
+    const results = await Promise.all(
+      Array.from({ length: 3 }, () => post(mycroblogToken))
+    );
+    expect(results.map(r => r.status)).toEqual([200, 200, 200]);
+    // 同じリフレッシュトークンを2回使うと、連携が取り消される
+    expect((await tokenRequests()).slice(1)).toEqual(
+      [0, 1, 2].map(i => ({
+        grant_type: 'refresh_token',
+        refresh_token: `refresh-${name}-${i}`,
+        client_id: clientId
+      }))
+    );
+  });
+
+  it('連携が取り消されていれば、ログインし直してもらう', async () => {
+    const { mycroblogToken } = await signIn(uniqueName('short'));
+    await control('backend', {
+      [`/host/${MYCROBLOG}/oauth/token`]: {
+        status: 400,
+        body: { error: 'invalid_grant' }
+      }
+    });
+    expect(await post(mycroblogToken)).toMatchObject({
+      status: 401,
+      body: { errorCode: 'unauthorized' }
+    });
+    expect(await refresh(mycroblogToken)).toMatchObject({
+      status: 403,
+      body: { errorCode: 'user_not_found' }
+    });
+  });
+
+  it('相手のサーバーが落ちているだけなら、連携を残す', async () => {
+    const { mycroblogToken } = await signIn(uniqueName('short'));
+    await control('backend', {
+      [`/host/${MYCROBLOG}/oauth/token`]: { status: 503, body: {} }
+    });
+    expect(await refresh(mycroblogToken)).toMatchObject({
+      status: 400,
+      body: { errorCode: 'invalid_response_from_provider' }
+    });
+    await control('reset', {});
+    expect((await refresh(mycroblogToken)).status).toBe(200);
+  });
+});
+
 describe('リクエストの検証', () => {
   it.each([
+    ['GET', '/v1/auth/server'],
+    ['GET', '/v1/auth/mycroblog/login'],
+    ['GET', `/v1/auth/mycroblog/callback/${MYCROBLOG}`],
+    ['POST', '/v1/auth/mycroblog/token'],
+    ['POST', '/v1/auth/mycroblog/refresh'],
+    ['POST', '/v1/auth/mycroblog/statuses'],
     ['GET', '/v1/auth/mastodon/login'],
     ['GET', loginUrl('mastodon', '')],
     ['GET', `${loginUrl('mastodon', MASTODON)}&extra=1`],

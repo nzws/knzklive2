@@ -45,6 +45,14 @@ import { v1AuthMisskeyCallback } from './controllers/v1/auth/misskey/callback';
 import { v1AuthMisskeyToken } from './controllers/v1/auth/misskey/token';
 import { v1AuthMisskeyRefresh } from './controllers/v1/auth/misskey/refresh';
 import { v1AuthMisskeyRevoke } from './controllers/v1/auth/misskey/revoke';
+import { getV1AuthServer } from './controllers/v1/auth/server';
+import { v1AuthMycroblogLogin } from './controllers/v1/auth/mycroblog/login';
+import { v1AuthMycroblogClient } from './controllers/v1/auth/mycroblog/client';
+import { v1AuthMycroblogCallback } from './controllers/v1/auth/mycroblog/callback';
+import { v1AuthMycroblogToken } from './controllers/v1/auth/mycroblog/token';
+import { v1AuthMycroblogRefresh } from './controllers/v1/auth/mycroblog/refresh';
+import { v1AuthMycroblogRevoke } from './controllers/v1/auth/mycroblog/revoke';
+import { v1AuthMycroblogStatuses } from './controllers/v1/auth/mycroblog/statuses';
 import { getV1InvitesGetList } from './controllers/v1/invites/get-list';
 import { postV1Invites } from './controllers/v1/invites/create';
 import { postV1Tenants } from './controllers/v1/tenants/create';
@@ -86,6 +94,8 @@ export const router = (): Router => {
 
   route.get('/v1/about', getV1About);
 
+  route.get('/v1/auth/server', getV1AuthServer);
+
   route.get('/v1/auth/mastodon/login', v1AuthMastodonLogin);
   route.get('/v1/auth/mastodon/callback/:domain', v1AuthMastodonCallback);
   route.post('/v1/auth/mastodon/token', v1AuthMastodonToken);
@@ -98,6 +108,14 @@ export const router = (): Router => {
   route.post('/v1/auth/misskey/token', v1AuthMisskeyToken);
   route.post('/v1/auth/misskey/refresh', v1AuthMisskeyRefresh);
   route.post('/v1/auth/misskey/revoke', v1AuthMisskeyRevoke);
+
+  route.get('/v1/auth/mycroblog/login', v1AuthMycroblogLogin);
+  route.get('/v1/auth/mycroblog/client/:domain', v1AuthMycroblogClient);
+  route.get('/v1/auth/mycroblog/callback/:domain', v1AuthMycroblogCallback);
+  route.post('/v1/auth/mycroblog/token', v1AuthMycroblogToken);
+  route.post('/v1/auth/mycroblog/refresh', v1AuthMycroblogRefresh);
+  route.post('/v1/auth/mycroblog/revoke', v1AuthMycroblogRevoke);
+  route.post('/v1/auth/mycroblog/statuses', v1AuthMycroblogStatuses);
 
   route.get('/v1/tenants/find/:key', getV1TenantsOnce);
   route.get('/v1/tenants/find/:key/lives', getV1TenantsLives);

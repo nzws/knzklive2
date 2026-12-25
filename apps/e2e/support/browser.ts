@@ -4,7 +4,13 @@ import {
   type BrowserContext,
   type Page
 } from '@playwright/test';
-import { MASTODON, MISSKEY, MOCK_URL, SERVER_TOKEN } from './config.ts';
+import {
+  MASTODON,
+  MISSKEY,
+  MOCK_URL,
+  MYCROBLOG,
+  SERVER_TOKEN
+} from './config.ts';
 import { api, type TestStreamer, type TestUser } from './helpers.ts';
 
 /** ブラウザから *.example.com への通信をモックへ向ける */
@@ -83,7 +89,11 @@ export const signInAs = (context: BrowserContext, user: TestUser) =>
     [user.name, user.token, MASTODON]
   );
 
-export const DOMAINS = { Mastodon: MASTODON, Misskey: MISSKEY };
+export const DOMAINS = {
+  Mastodon: MASTODON,
+  Misskey: MISSKEY,
+  Mycroblog: MYCROBLOG
+};
 
 /** 配信エージェントからの通知（映像の受信開始・終了、録画） */
 export const pushAction = (

@@ -16,9 +16,27 @@ const errorCodes = [
   'forbidden_live',
   'live_already_ended',
   'live_not_ended',
-  'recording_not_found'
+  'recording_not_found',
+  'too_many_requests',
+  'invalid_domain',
+  'server_not_found',
+  'unsupported_server',
+  'unsupported_server_version',
+  'server_login_disabled'
 ] as const;
 type ErrorCode = (typeof errorCodes)[number];
+
+/** ログインに使うサーバーの種類 */
+export type ServerType = 'mastodon' | 'misskey' | 'mycroblog';
+
+/** ログインできないサーバーだった理由 */
+export type ServerErrorCode = Extract<
+  ErrorCode,
+  | 'server_not_found'
+  | 'unsupported_server'
+  | 'unsupported_server_version'
+  | 'server_login_disabled'
+>;
 
 export interface APIError {
   errorCode: ErrorCode;

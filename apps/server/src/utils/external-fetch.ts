@@ -116,6 +116,7 @@ export const externalFetch = async (
     ok: response.ok,
     status: response.status,
     statusText: response.statusText,
+    headers: response.headers,
     body,
     json: () => JSON.parse(body.toString()) as unknown
   };

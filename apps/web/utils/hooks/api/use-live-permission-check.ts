@@ -14,7 +14,7 @@ export const useLivePermissionCheck = (
   const toast = useToast();
   const intl = useIntl();
   const toastIdRef = useRef<ToastId | undefined>(undefined);
-  const { headers, misskeyToken, mastodonToken, refresh } = useAuth();
+  const { headers, externalAccount, refresh } = useAuth();
   const [allow, setAllow] = useState(initializeData.isAccessible);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
@@ -28,10 +28,9 @@ export const useLivePermissionCheck = (
       const { body } = await client.v1.lives
         ._liveId(liveId)
         .check_relation.post({
-          body: {
-            mastodonToken,
-            misskeyToken
-          },
+          body: externalAccount
+            ? { [`${externalAccount.type}Token`]: externalAccount.token }
+            : {},
           headers
         });
 
@@ -47,7 +46,7 @@ export const useLivePermissionCheck = (
       }
       setError(e);
     }
-  }, [headers, liveId, mastodonToken, misskeyToken, refresh]);
+  }, [headers, liveId, externalAccount, refresh]);
 
   const check = useCallback(async () => {
     try {

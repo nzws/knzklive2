@@ -1,30 +1,31 @@
 import { createHash } from 'node:crypto';
 import type { BrowserContext, Page } from '@playwright/test';
-import { SERVER_URL, WEB_URL } from '../support/config.ts';
+import { OLD_MISSKEY, SERVER_URL, WEB_URL } from '../support/config.ts';
 import {
   api,
   login,
   loginAsStreamer,
   recorded,
   sql,
+  startedLive,
   uniqueName,
   until
 } from '../support/helpers.ts';
 import {
   DOMAINS,
   expect,
+  liveUrl,
   openUserMenu,
   signInAs,
   test
 } from '../support/browser.ts';
 
-const openLogin = async (page: Page, type: keyof typeof DOMAINS) => {
+const openLogin = async (page: Page, domain: string) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'ログイン' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: type }).click();
-  await dialog.getByRole('textbox').fill(DOMAINS[type]);
-  return dialog.getByRole('button', { name: 'ログイン' });
+  await dialog.getByRole('textbox').fill(domain);
+  return dialog.locator('button[type="submit"]');
 };
 
 /**
@@ -57,7 +58,7 @@ test('Mastodon でログインし、ログアウトする', async ({ page, conte
     return `${redirect}?code=code-${name}&state=${searchParams.get('state')}`;
   });
 
-  await (await openLogin(page, 'Mastodon')).click();
+  await (await openLogin(page, DOMAINS.Mastodon)).click();
   await expect(page.getByText('ログインしました')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -88,7 +89,7 @@ test('Misskey でログインする', async ({ page, context }) => {
     return `${redirect}?code=code-${name}&state=${searchParams.get('state')}`;
   });
 
-  await (await openLogin(page, 'Misskey')).click();
+  await (await openLogin(page, DOMAINS.Misskey)).click();
   await expect(page.getByText('ログインしました')).toBeVisible();
   await openUserMenu(page, { id: 0, name, token: '' });
   await expect(page.getByText(`👋 ${name} display 👋`)).toBeVisible();
@@ -103,14 +104,57 @@ test('Misskey でログインする', async ({ page, context }) => {
   ).toBe(challenge);
 });
 
-test('OAuth に対応していない Misskey では理由を表示する', async ({ page }) => {
-  const submit = await openLogin(page, 'Misskey');
-  await page.getByRole('dialog').getByRole('textbox').fill('old.example.com');
-  const popupPromise = page.waitForEvent('popup');
-  await submit.click();
+test('mycroblog でログインし、投稿する', async ({ page, context }) => {
+  const streamer = await loginAsStreamer();
+  const live = await startedLive(streamer, { hashtag: 'knzk' });
+  const name = uniqueName();
+  await answerAuthorize(context, 'Mycroblog', ({ searchParams }) => {
+    const redirect = searchParams.get('redirect_uri');
+    return `${redirect}?code=code-${name}&state=${searchParams.get('state')}&iss=https://${DOMAINS.Mycroblog}`;
+  });
+
+  await (await openLogin(page, DOMAINS.Mycroblog)).click();
+  await expect(page.getByText('ログインしました')).toBeVisible();
+
+  // ハッシュタグ付きの配信では、コメントを自分のアカウントで投稿する
+  await page.goto(liveUrl(streamer, live));
+  const input = page.getByPlaceholder(/コメント/);
+  await input.fill('こんにちは');
+  await input.press('Enter');
+  await until(async () =>
+    (await recorded(`/host/${DOMAINS.Mycroblog}/api/v1/statuses`)).some(
+      r =>
+        r.headers.authorization === `Bearer token-${name}` &&
+        (r.body as { text: string }).text === 'こんにちは #knzk'
+    )
+  );
+});
+
+test('ログインできないサーバーでは、理由を表示して先に進めない', async ({
+  page
+}) => {
+  const submit = await openLogin(page, OLD_MISSKEY);
+  const dialog = page.getByRole('dialog');
+  const input = dialog.getByRole('textbox');
+  await expect(dialog.getByText(/2023\.9\.0 以降/)).toBeVisible();
+  await expect(submit).toBeDisabled();
+
+  await input.fill('unknown.example.com');
   await expect(
-    (await popupPromise).getByText('Misskey 2023.9.0 以降')
+    dialog.getByText(/対応したサーバーではありません/)
   ).toBeVisible();
+  await expect(submit).toBeDisabled();
+
+  await input.fill('localhost');
+  await expect(dialog.getByText('ドメインを確認してください')).toBeVisible();
+  await expect(submit).toBeDisabled();
+
+  await input.fill('');
+  await expect(submit).toBeDisabled();
+
+  await input.fill(`https://${DOMAINS.Misskey}/@user`);
+  await expect(dialog.getByText('Misskey のアカウントで')).toBeVisible();
+  await expect(submit).toBeEnabled();
 });
 
 test('Misskey の認可画面でキャンセルするとウィンドウを閉じる', async ({
@@ -124,7 +168,7 @@ test('Misskey の認可画面でキャンセルするとウィンドウを閉じ
       `${searchParams.get('redirect_uri')}?error=access_denied&state=${searchParams.get('state')}`
   );
   const popupPromise = page.waitForEvent('popup');
-  await (await openLogin(page, 'Misskey')).click();
+  await (await openLogin(page, DOMAINS.Misskey)).click();
   const popup = await popupPromise;
   await expect.poll(() => popup.isClosed()).toBe(true);
   expect(
@@ -143,7 +187,7 @@ test('始めたログインと一致しない応答は受け付けない', async
     return `${WEB_URL}/about`;
   });
   const popupPromise = page.waitForEvent('popup');
-  await (await openLogin(page, 'Mastodon')).click();
+  await (await openLogin(page, DOMAINS.Mastodon)).click();
   const popup = await popupPromise;
   await expect(popup).toHaveURL(`${WEB_URL}/about`, { timeout: 15_000 });
   const opener = await popup.evaluate(() => window.opener as unknown);
@@ -160,18 +204,6 @@ test('始めたログインと一致しない応答は受け付けない', async
   expect(
     await page.evaluate(() => localStorage.getItem('knzklive-token'))
   ).toBeNull();
-});
-
-test('不正なドメインではログインを始めない', async ({ page }) => {
-  const submit = await openLogin(page, 'Mastodon');
-  const input = page.getByRole('dialog').getByRole('textbox');
-  await input.fill('https://example.com/');
-  await submit.click();
-  await expect(page.getByText(/無効なドメインです/)).toBeVisible();
-
-  await input.fill('');
-  await submit.click();
-  await expect(input).toHaveAttribute('aria-invalid', 'true');
 });
 
 test('招待コードでテナントを作り、設定を変更する', async ({

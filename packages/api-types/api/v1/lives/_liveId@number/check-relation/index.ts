@@ -8,6 +8,7 @@ export type Methods = {
       // server type が増えたらここも増やす必要アリ
       mastodonToken?: string;
       misskeyToken?: string;
+      mycroblogToken?: string;
     };
 
     resBody: { success: boolean };

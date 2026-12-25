@@ -4,8 +4,7 @@ import { AuthContext } from '../../utils/contexts/auth';
 export const useAuth = () => {
   const {
     token,
-    mastodonToken,
-    misskeyToken,
+    externalAccount,
     signInCallback,
     signIn,
     refresh,
@@ -30,8 +29,7 @@ export const useAuth = () => {
   return {
     isSignedIn,
     token,
-    mastodonToken,
-    misskeyToken,
+    externalAccount,
     signInCallback,
     signIn,
     refresh,

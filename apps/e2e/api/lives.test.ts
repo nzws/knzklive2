@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   MASTODON,
   MISSKEY,
+  MYCROBLOG,
   MOCK_URL,
   PORTS,
   SERVER_TOKEN
@@ -448,6 +449,29 @@ describe('公開範囲', () => {
     const check = await api('POST', `/v1/lives/${live.id}/check-relation`, {
       token: body.liveToken,
       body: { misskeyToken: body.misskeyToken }
+    });
+    expect(check.body).toEqual({ success: true });
+  });
+
+  it('mycroblog ユーザーのフォロー関係も確認できる', async () => {
+    const streamer = await loginAsStreamer();
+    const live = await startedLive(streamer, {
+      privacy: 'Private',
+      config: { isRequiredFollowing: true }
+    });
+    const { body } = await api('POST', '/v1/auth/mycroblog/token', {
+      body: {
+        domain: MYCROBLOG,
+        code: 'code-myco',
+        codeVerifier: CODE_VERIFIER
+      }
+    });
+    await control('relations', {
+      myco: { following: true, followed_by: false }
+    });
+    const check = await api('POST', `/v1/lives/${live.id}/check-relation`, {
+      token: body.liveToken,
+      body: { mycroblogToken: body.mycroblogToken }
     });
     expect(check.body).toEqual({ success: true });
   });

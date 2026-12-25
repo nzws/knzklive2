@@ -11,6 +11,13 @@ import type { Methods as Methods_rweivk } from './v1/auth/misskey/login';
 import type { Methods as Methods_7ek692 } from './v1/auth/misskey/refresh';
 import type { Methods as Methods_12e73wp } from './v1/auth/misskey/revoke';
 import type { Methods as Methods_oqqrxc } from './v1/auth/misskey/token';
+import type { Methods as Methods_ugx0k } from './v1/auth/mycroblog/callback/_domain@string';
+import type { Methods as Methods_18b7nfv } from './v1/auth/mycroblog/login';
+import type { Methods as Methods_1kb270l } from './v1/auth/mycroblog/refresh';
+import type { Methods as Methods_o04tsc } from './v1/auth/mycroblog/revoke';
+import type { Methods as Methods_6chkro } from './v1/auth/mycroblog/statuses';
+import type { Methods as Methods_mdeuob } from './v1/auth/mycroblog/token';
+import type { Methods as Methods_1xr7ihc } from './v1/auth/server';
 import type { Methods as Methods_1l7izl6 } from './v1/internals/push/action';
 import type { Methods as Methods_jvbbec } from './v1/internals/push/check-token';
 import type { Methods as Methods_1iiv4ik } from './v1/internals/video/check-outdated';
@@ -55,31 +62,38 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
   const PATH8 = '/v1/auth/misskey/refresh';
   const PATH9 = '/v1/auth/misskey/revoke';
   const PATH10 = '/v1/auth/misskey/token';
-  const PATH11 = '/v1/internals/push/action';
-  const PATH12 = '/v1/internals/push/check-token';
-  const PATH13 = '/v1/internals/video/check-outdated';
-  const PATH14 = '/v1/internals/video/signal';
-  const PATH15 = '/v1/invites';
-  const PATH16 = '/v1/lives';
-  const PATH17 = '/check-relation';
-  const PATH18 = '/comments';
-  const PATH19 = '/count';
-  const PATH20 = '/url';
-  const PATH21 = '/v1/lives/explore';
-  const PATH22 = '/v1/lives/find';
-  const PATH23 = '/v1/streams';
-  const PATH24 = '/action';
-  const PATH25 = '/comment-viewer-url';
-  const PATH26 = '/recording';
-  const PATH27 = '/v1/streams/thumbnail';
-  const PATH28 = '/v1/tenants';
-  const PATH29 = '/auto-mod';
-  const PATH30 = '/lives';
-  const PATH31 = '/v1/tenants/find';
-  const PATH32 = '/v1/users';
-  const PATH33 = '/v1/users/me';
-  const PATH34 = '/v1/videos';
-  const PATH35 = '/event';
+  const PATH11 = '/v1/auth/mycroblog/callback';
+  const PATH12 = '/v1/auth/mycroblog/login';
+  const PATH13 = '/v1/auth/mycroblog/refresh';
+  const PATH14 = '/v1/auth/mycroblog/revoke';
+  const PATH15 = '/v1/auth/mycroblog/statuses';
+  const PATH16 = '/v1/auth/mycroblog/token';
+  const PATH17 = '/v1/auth/server';
+  const PATH18 = '/v1/internals/push/action';
+  const PATH19 = '/v1/internals/push/check-token';
+  const PATH20 = '/v1/internals/video/check-outdated';
+  const PATH21 = '/v1/internals/video/signal';
+  const PATH22 = '/v1/invites';
+  const PATH23 = '/v1/lives';
+  const PATH24 = '/check-relation';
+  const PATH25 = '/comments';
+  const PATH26 = '/count';
+  const PATH27 = '/url';
+  const PATH28 = '/v1/lives/explore';
+  const PATH29 = '/v1/lives/find';
+  const PATH30 = '/v1/streams';
+  const PATH31 = '/action';
+  const PATH32 = '/comment-viewer-url';
+  const PATH33 = '/recording';
+  const PATH34 = '/v1/streams/thumbnail';
+  const PATH35 = '/v1/tenants';
+  const PATH36 = '/auto-mod';
+  const PATH37 = '/lives';
+  const PATH38 = '/v1/tenants/find';
+  const PATH39 = '/v1/users';
+  const PATH40 = '/v1/users/me';
+  const PATH41 = '/v1/videos';
+  const PATH42 = '/event';
   const GET = 'GET';
   const POST = 'POST';
   const DELETE = 'DELETE';
@@ -185,93 +199,153 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
             $path: () => `${prefix}${PATH10}`,
           },
         },
+        mycroblog: {
+          callback: {
+            _domain: (val4: string) => {
+              const prefix4 = `${PATH11}/${val4}`;
+
+              return {
+                get: (option: { query: Methods_ugx0k['get']['query'], config?: T | undefined }) =>
+                  fetch<Methods_ugx0k['get']['resBody']>(prefix, prefix4, GET, option).json(),
+                $get: (option: { query: Methods_ugx0k['get']['query'], config?: T | undefined }) =>
+                  fetch<Methods_ugx0k['get']['resBody']>(prefix, prefix4, GET, option).json().then(r => r.body),
+                $path: (option?: { method?: 'get' | undefined; query: Methods_ugx0k['get']['query'] } | undefined) =>
+                  `${prefix}${prefix4}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+              };
+            },
+          },
+          login: {
+            get: (option: { query: Methods_18b7nfv['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_18b7nfv['get']['resBody']>(prefix, PATH12, GET, option).json(),
+            $get: (option: { query: Methods_18b7nfv['get']['query'], config?: T | undefined }) =>
+              fetch<Methods_18b7nfv['get']['resBody']>(prefix, PATH12, GET, option).json().then(r => r.body),
+            $path: (option?: { method?: 'get' | undefined; query: Methods_18b7nfv['get']['query'] } | undefined) =>
+              `${prefix}${PATH12}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+          },
+          refresh: {
+            post: (option: { body: Methods_1kb270l['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1kb270l['post']['resBody']>(prefix, PATH13, POST, option).json(),
+            $post: (option: { body: Methods_1kb270l['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_1kb270l['post']['resBody']>(prefix, PATH13, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH13}`,
+          },
+          revoke: {
+            post: (option: { body: Methods_o04tsc['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_o04tsc['post']['resBody']>(prefix, PATH14, POST, option).json(),
+            $post: (option: { body: Methods_o04tsc['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_o04tsc['post']['resBody']>(prefix, PATH14, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH14}`,
+          },
+          statuses: {
+            post: (option: { body: Methods_6chkro['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_6chkro['post']['resBody']>(prefix, PATH15, POST, option).json(),
+            $post: (option: { body: Methods_6chkro['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_6chkro['post']['resBody']>(prefix, PATH15, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH15}`,
+          },
+          token: {
+            post: (option: { body: Methods_mdeuob['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_mdeuob['post']['resBody']>(prefix, PATH16, POST, option).json(),
+            $post: (option: { body: Methods_mdeuob['post']['reqBody'], config?: T | undefined }) =>
+              fetch<Methods_mdeuob['post']['resBody']>(prefix, PATH16, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH16}`,
+          },
+        },
+        server: {
+          get: (option: { query: Methods_1xr7ihc['get']['query'], config?: T | undefined }) =>
+            fetch<Methods_1xr7ihc['get']['resBody']>(prefix, PATH17, GET, option).json(),
+          $get: (option: { query: Methods_1xr7ihc['get']['query'], config?: T | undefined }) =>
+            fetch<Methods_1xr7ihc['get']['resBody']>(prefix, PATH17, GET, option).json().then(r => r.body),
+          $path: (option?: { method?: 'get' | undefined; query: Methods_1xr7ihc['get']['query'] } | undefined) =>
+            `${prefix}${PATH17}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+        },
       },
       internals: {
         push: {
           action: {
             post: (option: { body: Methods_1l7izl6['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_1l7izl6['post']['resBody']>(prefix, PATH11, POST, option).json(),
+              fetch<Methods_1l7izl6['post']['resBody']>(prefix, PATH18, POST, option).json(),
             $post: (option: { body: Methods_1l7izl6['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_1l7izl6['post']['resBody']>(prefix, PATH11, POST, option).json().then(r => r.body),
-            $path: () => `${prefix}${PATH11}`,
+              fetch<Methods_1l7izl6['post']['resBody']>(prefix, PATH18, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH18}`,
           },
           check_token: {
             post: (option: { body: Methods_jvbbec['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_jvbbec['post']['resBody']>(prefix, PATH12, POST, option).json(),
+              fetch<Methods_jvbbec['post']['resBody']>(prefix, PATH19, POST, option).json(),
             $post: (option: { body: Methods_jvbbec['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_jvbbec['post']['resBody']>(prefix, PATH12, POST, option).json().then(r => r.body),
-            $path: () => `${prefix}${PATH12}`,
+              fetch<Methods_jvbbec['post']['resBody']>(prefix, PATH19, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH19}`,
           },
         },
         video: {
           check_outdated: {
             post: (option: { body: Methods_1iiv4ik['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_1iiv4ik['post']['resBody']>(prefix, PATH13, POST, option).json(),
+              fetch<Methods_1iiv4ik['post']['resBody']>(prefix, PATH20, POST, option).json(),
             $post: (option: { body: Methods_1iiv4ik['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_1iiv4ik['post']['resBody']>(prefix, PATH13, POST, option).json().then(r => r.body),
-            $path: () => `${prefix}${PATH13}`,
+              fetch<Methods_1iiv4ik['post']['resBody']>(prefix, PATH20, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH20}`,
           },
           signal: {
             post: (option: { body: Methods_gu6xh7['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_gu6xh7['post']['resBody']>(prefix, PATH14, POST, option).json(),
+              fetch<Methods_gu6xh7['post']['resBody']>(prefix, PATH21, POST, option).json(),
             $post: (option: { body: Methods_gu6xh7['post']['reqBody'], config?: T | undefined }) =>
-              fetch<Methods_gu6xh7['post']['resBody']>(prefix, PATH14, POST, option).json().then(r => r.body),
-            $path: () => `${prefix}${PATH14}`,
+              fetch<Methods_gu6xh7['post']['resBody']>(prefix, PATH21, POST, option).json().then(r => r.body),
+            $path: () => `${prefix}${PATH21}`,
           },
         },
       },
       invites: {
         get: (option: { headers: Methods_a24e26['get']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_a24e26['get']['resBody']>(prefix, PATH15, GET, option).json(),
+          fetch<Methods_a24e26['get']['resBody']>(prefix, PATH22, GET, option).json(),
         $get: (option: { headers: Methods_a24e26['get']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_a24e26['get']['resBody']>(prefix, PATH15, GET, option).json().then(r => r.body),
+          fetch<Methods_a24e26['get']['resBody']>(prefix, PATH22, GET, option).json().then(r => r.body),
         post: (option: { headers: Methods_a24e26['post']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_a24e26['post']['resBody']>(prefix, PATH15, POST, option).json(),
+          fetch<Methods_a24e26['post']['resBody']>(prefix, PATH22, POST, option).json(),
         $post: (option: { headers: Methods_a24e26['post']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_a24e26['post']['resBody']>(prefix, PATH15, POST, option).json().then(r => r.body),
-        $path: () => `${prefix}${PATH15}`,
+          fetch<Methods_a24e26['post']['resBody']>(prefix, PATH22, POST, option).json().then(r => r.body),
+        $path: () => `${prefix}${PATH22}`,
       },
       lives: {
         _liveId: (val2: number) => {
-          const prefix2 = `${PATH16}/${val2}`;
+          const prefix2 = `${PATH23}/${val2}`;
 
           return {
             check_relation: {
               post: (option: { body: Methods_1xrcwxj['post']['reqBody'], headers?: Methods_1xrcwxj['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
-                fetch<Methods_1xrcwxj['post']['resBody']>(prefix, `${prefix2}${PATH17}`, POST, option).json(),
+                fetch<Methods_1xrcwxj['post']['resBody']>(prefix, `${prefix2}${PATH24}`, POST, option).json(),
               $post: (option: { body: Methods_1xrcwxj['post']['reqBody'], headers?: Methods_1xrcwxj['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
-                fetch<Methods_1xrcwxj['post']['resBody']>(prefix, `${prefix2}${PATH17}`, POST, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH17}`,
+                fetch<Methods_1xrcwxj['post']['resBody']>(prefix, `${prefix2}${PATH24}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH24}`,
             },
             comments: {
               get: (option?: { query?: Methods_1n6zere['get']['query'] | undefined, headers?: Methods_1n6zere['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_1n6zere['get']['resBody']>(prefix, `${prefix2}${PATH18}`, GET, option).json(),
+                fetch<Methods_1n6zere['get']['resBody']>(prefix, `${prefix2}${PATH25}`, GET, option).json(),
               $get: (option?: { query?: Methods_1n6zere['get']['query'] | undefined, headers?: Methods_1n6zere['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_1n6zere['get']['resBody']>(prefix, `${prefix2}${PATH18}`, GET, option).json().then(r => r.body),
+                fetch<Methods_1n6zere['get']['resBody']>(prefix, `${prefix2}${PATH25}`, GET, option).json().then(r => r.body),
               post: (option: { body: Methods_1n6zere['post']['reqBody'], headers: Methods_1n6zere['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1n6zere['post']['resBody']>(prefix, `${prefix2}${PATH18}`, POST, option).json(),
+                fetch<Methods_1n6zere['post']['resBody']>(prefix, `${prefix2}${PATH25}`, POST, option).json(),
               $post: (option: { body: Methods_1n6zere['post']['reqBody'], headers: Methods_1n6zere['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1n6zere['post']['resBody']>(prefix, `${prefix2}${PATH18}`, POST, option).json().then(r => r.body),
+                fetch<Methods_1n6zere['post']['resBody']>(prefix, `${prefix2}${PATH25}`, POST, option).json().then(r => r.body),
               delete: (option: { query: Methods_1n6zere['delete']['query'], headers: Methods_1n6zere['delete']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1n6zere['delete']['resBody']>(prefix, `${prefix2}${PATH18}`, DELETE, option).json(),
+                fetch<Methods_1n6zere['delete']['resBody']>(prefix, `${prefix2}${PATH25}`, DELETE, option).json(),
               $delete: (option: { query: Methods_1n6zere['delete']['query'], headers: Methods_1n6zere['delete']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1n6zere['delete']['resBody']>(prefix, `${prefix2}${PATH18}`, DELETE, option).json().then(r => r.body),
+                fetch<Methods_1n6zere['delete']['resBody']>(prefix, `${prefix2}${PATH25}`, DELETE, option).json().then(r => r.body),
               $path: (option?: { method?: 'get' | undefined; query: Methods_1n6zere['get']['query'] } | { method: 'delete'; query: Methods_1n6zere['delete']['query'] } | undefined) =>
-                `${prefix}${prefix2}${PATH18}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+                `${prefix}${prefix2}${PATH25}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
             },
             count: {
               get: (option?: { headers?: Methods_1lxg5o7['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_1lxg5o7['get']['resBody']>(prefix, `${prefix2}${PATH19}`, GET, option).json(),
+                fetch<Methods_1lxg5o7['get']['resBody']>(prefix, `${prefix2}${PATH26}`, GET, option).json(),
               $get: (option?: { headers?: Methods_1lxg5o7['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_1lxg5o7['get']['resBody']>(prefix, `${prefix2}${PATH19}`, GET, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH19}`,
+                fetch<Methods_1lxg5o7['get']['resBody']>(prefix, `${prefix2}${PATH26}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH26}`,
             },
             url: {
               get: (option?: { headers?: Methods_hchnah['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_hchnah['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json(),
+                fetch<Methods_hchnah['get']['resBody']>(prefix, `${prefix2}${PATH27}`, GET, option).json(),
               $get: (option?: { headers?: Methods_hchnah['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_hchnah['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH20}`,
+                fetch<Methods_hchnah['get']['resBody']>(prefix, `${prefix2}${PATH27}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH27}`,
             },
             get: (option?: { headers?: Methods_l6a9uv['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
               fetch<Methods_l6a9uv['get']['resBody']>(prefix, prefix2, GET, option).json(),
@@ -282,14 +356,14 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
         },
         explore: {
           get: (option?: { headers?: Methods_1ou31sr['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-            fetch<Methods_1ou31sr['get']['resBody']>(prefix, PATH21, GET, option).json(),
+            fetch<Methods_1ou31sr['get']['resBody']>(prefix, PATH28, GET, option).json(),
           $get: (option?: { headers?: Methods_1ou31sr['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-            fetch<Methods_1ou31sr['get']['resBody']>(prefix, PATH21, GET, option).json().then(r => r.body),
-          $path: () => `${prefix}${PATH21}`,
+            fetch<Methods_1ou31sr['get']['resBody']>(prefix, PATH28, GET, option).json().then(r => r.body),
+          $path: () => `${prefix}${PATH28}`,
         },
         find: {
           _slug: (val3: string) => {
-            const prefix3 = `${PATH22}/${val3}`;
+            const prefix3 = `${PATH29}/${val3}`;
 
             return {
               _idInTenant: (val4: number) => {
@@ -309,40 +383,40 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
       },
       streams: {
         _liveId: (val2: number) => {
-          const prefix2 = `${PATH23}/${val2}`;
+          const prefix2 = `${PATH30}/${val2}`;
 
           return {
             action: {
               post: (option: { body: Methods_1rprl8g['post']['reqBody'], headers: Methods_1rprl8g['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1rprl8g['post']['resBody']>(prefix, `${prefix2}${PATH24}`, POST, option).json(),
+                fetch<Methods_1rprl8g['post']['resBody']>(prefix, `${prefix2}${PATH31}`, POST, option).json(),
               $post: (option: { body: Methods_1rprl8g['post']['reqBody'], headers: Methods_1rprl8g['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1rprl8g['post']['resBody']>(prefix, `${prefix2}${PATH24}`, POST, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH24}`,
+                fetch<Methods_1rprl8g['post']['resBody']>(prefix, `${prefix2}${PATH31}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH31}`,
             },
             comment_viewer_url: {
               get: (option: { headers: Methods_xu6x0k['get']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_xu6x0k['get']['resBody']>(prefix, `${prefix2}${PATH25}`, GET, option).json(),
+                fetch<Methods_xu6x0k['get']['resBody']>(prefix, `${prefix2}${PATH32}`, GET, option).json(),
               $get: (option: { headers: Methods_xu6x0k['get']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_xu6x0k['get']['resBody']>(prefix, `${prefix2}${PATH25}`, GET, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH25}`,
+                fetch<Methods_xu6x0k['get']['resBody']>(prefix, `${prefix2}${PATH32}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH32}`,
             },
             recording: {
               post: (option: { headers: Methods_1atwewx['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1atwewx['post']['resBody']>(prefix, `${prefix2}${PATH26}`, POST, option).json(),
+                fetch<Methods_1atwewx['post']['resBody']>(prefix, `${prefix2}${PATH33}`, POST, option).json(),
               $post: (option: { headers: Methods_1atwewx['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1atwewx['post']['resBody']>(prefix, `${prefix2}${PATH26}`, POST, option).json().then(r => r.body),
+                fetch<Methods_1atwewx['post']['resBody']>(prefix, `${prefix2}${PATH33}`, POST, option).json().then(r => r.body),
               delete: (option: { headers: Methods_1atwewx['delete']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1atwewx['delete']['resBody']>(prefix, `${prefix2}${PATH26}`, DELETE, option).json(),
+                fetch<Methods_1atwewx['delete']['resBody']>(prefix, `${prefix2}${PATH33}`, DELETE, option).json(),
               $delete: (option: { headers: Methods_1atwewx['delete']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_1atwewx['delete']['resBody']>(prefix, `${prefix2}${PATH26}`, DELETE, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH26}`,
+                fetch<Methods_1atwewx['delete']['resBody']>(prefix, `${prefix2}${PATH33}`, DELETE, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH33}`,
             },
             url: {
               get: (option: { headers: Methods_dnsr['get']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_dnsr['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json(),
+                fetch<Methods_dnsr['get']['resBody']>(prefix, `${prefix2}${PATH27}`, GET, option).json(),
               $get: (option: { headers: Methods_dnsr['get']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_dnsr['get']['resBody']>(prefix, `${prefix2}${PATH20}`, GET, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH20}`,
+                fetch<Methods_dnsr['get']['resBody']>(prefix, `${prefix2}${PATH27}`, GET, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH27}`,
             },
             patch: (option: { body: Methods_1veam95['patch']['reqBody'], headers: Methods_1veam95['patch']['reqHeaders'], config?: T | undefined }) =>
               fetch<Methods_1veam95['patch']['resBody']>(prefix, prefix2, PATCH, option).json(),
@@ -361,25 +435,25 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
         },
         thumbnail: {
           post: (option: { body: Methods_9qhh6i['post']['reqBody'], headers: Methods_9qhh6i['post']['reqHeaders'], config?: T | undefined }) =>
-            fetch<Methods_9qhh6i['post']['resBody']>(prefix, PATH27, POST, option, 'FormData').json(),
+            fetch<Methods_9qhh6i['post']['resBody']>(prefix, PATH34, POST, option, 'FormData').json(),
           $post: (option: { body: Methods_9qhh6i['post']['reqBody'], headers: Methods_9qhh6i['post']['reqHeaders'], config?: T | undefined }) =>
-            fetch<Methods_9qhh6i['post']['resBody']>(prefix, PATH27, POST, option, 'FormData').json().then(r => r.body),
-          $path: () => `${prefix}${PATH27}`,
+            fetch<Methods_9qhh6i['post']['resBody']>(prefix, PATH34, POST, option, 'FormData').json().then(r => r.body),
+          $path: () => `${prefix}${PATH34}`,
         },
         post: (option: { body: Methods_5gnb9l['post']['reqBody'], headers: Methods_5gnb9l['post']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_5gnb9l['post']['resBody']>(prefix, PATH23, POST, option).json(),
+          fetch<Methods_5gnb9l['post']['resBody']>(prefix, PATH30, POST, option).json(),
         $post: (option: { body: Methods_5gnb9l['post']['reqBody'], headers: Methods_5gnb9l['post']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_5gnb9l['post']['resBody']>(prefix, PATH23, POST, option).json().then(r => r.body),
-        $path: () => `${prefix}${PATH23}`,
+          fetch<Methods_5gnb9l['post']['resBody']>(prefix, PATH30, POST, option).json().then(r => r.body),
+        $path: () => `${prefix}${PATH30}`,
       },
       tenants: {
         _tenantId: (val2: number) => {
-          const prefix2 = `${PATH28}/${val2}`;
+          const prefix2 = `${PATH35}/${val2}`;
 
           return {
             auto_mod: {
               _id: (val4: number) => {
-                const prefix4 = `${prefix2}${PATH29}/${val4}`;
+                const prefix4 = `${prefix2}${PATH36}/${val4}`;
 
                 return {
                   delete: (option: { headers: Methods_bvnwsq['delete']['reqHeaders'], config?: T | undefined }) =>
@@ -390,22 +464,22 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
                 };
               },
               get: (option: { headers: Methods_oshzm6['get']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_oshzm6['get']['resBody']>(prefix, `${prefix2}${PATH29}`, GET, option).json(),
+                fetch<Methods_oshzm6['get']['resBody']>(prefix, `${prefix2}${PATH36}`, GET, option).json(),
               $get: (option: { headers: Methods_oshzm6['get']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_oshzm6['get']['resBody']>(prefix, `${prefix2}${PATH29}`, GET, option).json().then(r => r.body),
+                fetch<Methods_oshzm6['get']['resBody']>(prefix, `${prefix2}${PATH36}`, GET, option).json().then(r => r.body),
               post: (option: { body: Methods_oshzm6['post']['reqBody'], headers: Methods_oshzm6['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_oshzm6['post']['resBody']>(prefix, `${prefix2}${PATH29}`, POST, option).json(),
+                fetch<Methods_oshzm6['post']['resBody']>(prefix, `${prefix2}${PATH36}`, POST, option).json(),
               $post: (option: { body: Methods_oshzm6['post']['reqBody'], headers: Methods_oshzm6['post']['reqHeaders'], config?: T | undefined }) =>
-                fetch<Methods_oshzm6['post']['resBody']>(prefix, `${prefix2}${PATH29}`, POST, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH29}`,
+                fetch<Methods_oshzm6['post']['resBody']>(prefix, `${prefix2}${PATH36}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH36}`,
             },
             lives: {
               get: (option?: { query?: Methods_14fcgzb['get']['query'] | undefined, headers?: Methods_14fcgzb['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_14fcgzb['get']['resBody']>(prefix, `${prefix2}${PATH30}`, GET, option).json(),
+                fetch<Methods_14fcgzb['get']['resBody']>(prefix, `${prefix2}${PATH37}`, GET, option).json(),
               $get: (option?: { query?: Methods_14fcgzb['get']['query'] | undefined, headers?: Methods_14fcgzb['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                fetch<Methods_14fcgzb['get']['resBody']>(prefix, `${prefix2}${PATH30}`, GET, option).json().then(r => r.body),
+                fetch<Methods_14fcgzb['get']['resBody']>(prefix, `${prefix2}${PATH37}`, GET, option).json().then(r => r.body),
               $path: (option?: { method?: 'get' | undefined; query: Methods_14fcgzb['get']['query'] } | undefined) =>
-                `${prefix}${prefix2}${PATH30}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+                `${prefix}${prefix2}${PATH37}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
             },
             patch: (option: { body: Methods_e5218j['patch']['reqBody'], headers: Methods_e5218j['patch']['reqHeaders'], config?: T | undefined }) =>
               fetch<Methods_e5218j['patch']['resBody']>(prefix, prefix2, PATCH, option).json(),
@@ -420,16 +494,16 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
         },
         find: {
           _slugOrId: (val3: number | string) => {
-            const prefix3 = `${PATH31}/${val3}`;
+            const prefix3 = `${PATH38}/${val3}`;
 
             return {
               lives: {
                 get: (option?: { query?: Methods_1dslozc['get']['query'] | undefined, headers?: Methods_1dslozc['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                  fetch<Methods_1dslozc['get']['resBody']>(prefix, `${prefix3}${PATH30}`, GET, option).json(),
+                  fetch<Methods_1dslozc['get']['resBody']>(prefix, `${prefix3}${PATH37}`, GET, option).json(),
                 $get: (option?: { query?: Methods_1dslozc['get']['query'] | undefined, headers?: Methods_1dslozc['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
-                  fetch<Methods_1dslozc['get']['resBody']>(prefix, `${prefix3}${PATH30}`, GET, option).json().then(r => r.body),
+                  fetch<Methods_1dslozc['get']['resBody']>(prefix, `${prefix3}${PATH37}`, GET, option).json().then(r => r.body),
                 $path: (option?: { method?: 'get' | undefined; query: Methods_1dslozc['get']['query'] } | undefined) =>
-                  `${prefix}${prefix3}${PATH30}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
+                  `${prefix}${prefix3}${PATH37}${option && option.query ? `?${dataToURLString(option.query)}` : ''}`,
               },
               get: (option?: { headers?: Methods_15me5i4['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
                 fetch<Methods_15me5i4['get']['resBody']>(prefix, prefix3, GET, option).json(),
@@ -440,18 +514,18 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
           },
         },
         get: (option: { headers: Methods_1jkaejl['get']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_1jkaejl['get']['resBody']>(prefix, PATH28, GET, option).json(),
+          fetch<Methods_1jkaejl['get']['resBody']>(prefix, PATH35, GET, option).json(),
         $get: (option: { headers: Methods_1jkaejl['get']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_1jkaejl['get']['resBody']>(prefix, PATH28, GET, option).json().then(r => r.body),
+          fetch<Methods_1jkaejl['get']['resBody']>(prefix, PATH35, GET, option).json().then(r => r.body),
         post: (option: { body: Methods_1jkaejl['post']['reqBody'], headers: Methods_1jkaejl['post']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_1jkaejl['post']['resBody']>(prefix, PATH28, POST, option).json(),
+          fetch<Methods_1jkaejl['post']['resBody']>(prefix, PATH35, POST, option).json(),
         $post: (option: { body: Methods_1jkaejl['post']['reqBody'], headers: Methods_1jkaejl['post']['reqHeaders'], config?: T | undefined }) =>
-          fetch<Methods_1jkaejl['post']['resBody']>(prefix, PATH28, POST, option).json().then(r => r.body),
-        $path: () => `${prefix}${PATH28}`,
+          fetch<Methods_1jkaejl['post']['resBody']>(prefix, PATH35, POST, option).json().then(r => r.body),
+        $path: () => `${prefix}${PATH35}`,
       },
       users: {
         _userId: (val2: number) => {
-          const prefix2 = `${PATH32}/${val2}`;
+          const prefix2 = `${PATH39}/${val2}`;
 
           return {
             get: (option?: { headers?: Methods_1npqkyd['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
@@ -463,23 +537,23 @@ const api = <T>({ baseURL, fetch }: AspidaClient<T>) => {
         },
         me: {
           get: (option: { headers: Methods_zyr5pb['get']['reqHeaders'], config?: T | undefined }) =>
-            fetch<Methods_zyr5pb['get']['resBody']>(prefix, PATH33, GET, option).json(),
+            fetch<Methods_zyr5pb['get']['resBody']>(prefix, PATH40, GET, option).json(),
           $get: (option: { headers: Methods_zyr5pb['get']['reqHeaders'], config?: T | undefined }) =>
-            fetch<Methods_zyr5pb['get']['resBody']>(prefix, PATH33, GET, option).json().then(r => r.body),
-          $path: () => `${prefix}${PATH33}`,
+            fetch<Methods_zyr5pb['get']['resBody']>(prefix, PATH40, GET, option).json().then(r => r.body),
+          $path: () => `${prefix}${PATH40}`,
         },
       },
       videos: {
         _liveId: (val2: number) => {
-          const prefix2 = `${PATH34}/${val2}`;
+          const prefix2 = `${PATH41}/${val2}`;
 
           return {
             event: {
               post: (option: { body: Methods_117kp4t['post']['reqBody'], headers?: Methods_117kp4t['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
-                fetch<Methods_117kp4t['post']['resBody']>(prefix, `${prefix2}${PATH35}`, POST, option).json(),
+                fetch<Methods_117kp4t['post']['resBody']>(prefix, `${prefix2}${PATH42}`, POST, option).json(),
               $post: (option: { body: Methods_117kp4t['post']['reqBody'], headers?: Methods_117kp4t['post']['reqHeaders'] | undefined, config?: T | undefined }) =>
-                fetch<Methods_117kp4t['post']['resBody']>(prefix, `${prefix2}${PATH35}`, POST, option).json().then(r => r.body),
-              $path: () => `${prefix}${prefix2}${PATH35}`,
+                fetch<Methods_117kp4t['post']['resBody']>(prefix, `${prefix2}${PATH42}`, POST, option).json().then(r => r.body),
+              $path: () => `${prefix}${prefix2}${PATH42}`,
             },
             get: (option?: { headers?: Methods_1g8nz8q['get']['reqHeaders'] | undefined, config?: T | undefined } | undefined) =>
               fetch<Methods_1g8nz8q['get']['resBody']>(prefix, prefix2, GET, option).json(),

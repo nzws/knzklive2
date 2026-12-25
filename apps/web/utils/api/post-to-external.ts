@@ -1,15 +1,10 @@
 import { HTTPError } from '@aspida/fetch';
 import { MastodonStatusVisibility } from 'api-types/external-mastodon/api/v1/statuses';
 import { MisskeyNoteVisibility } from 'api-types/external-misskey/api/notes/create';
-import { SignInType } from '../contexts/auth';
+import type { ExternalAccount } from '../contexts/auth';
+import { client as apiClient } from './client';
 import { getMastodonClient } from './external-mastodon';
 import { getMisskeyClient } from './external-misskey';
-
-interface Account {
-  type: SignInType;
-  domain: string;
-  token: string;
-}
 
 export enum Visibility {
   Public,
@@ -17,13 +12,13 @@ export enum Visibility {
 }
 
 export const postToExternal = async (
-  account: Account,
+  account: ExternalAccount,
   text: string,
   visibility: Visibility
 ) => {
   const { type, domain, token } = account;
 
-  if (type === SignInType.Mastodon) {
+  if (type === 'mastodon') {
     const client = getMastodonClient(domain);
 
     await client.api.v1.statuses.post({
@@ -38,7 +33,7 @@ export const postToExternal = async (
         Authorization: `Bearer ${token}`
       }
     });
-  } else if (type === SignInType.Misskey) {
+  } else if (type === 'misskey') {
     const client = getMisskeyClient(domain);
 
     try {
@@ -68,6 +63,16 @@ export const postToExternal = async (
       }
       throw e;
     }
+  } else {
+    // API がほかのサイトからの呼び出しに対応していないので、サーバーに送ってもらう
+    await apiClient.v1.auth.mycroblog.statuses.$post({
+      body: {
+        domain,
+        token,
+        text,
+        visibility: visibility === Visibility.Public ? 'public' : 'unlisted'
+      }
+    });
   }
 };
 

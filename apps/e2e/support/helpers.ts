@@ -117,9 +117,12 @@ let counter = 0;
 export const uniqueName = (prefix = 'user') =>
   `${prefix}${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-export const loginUrl = (type: 'mastodon' | 'misskey', domain: string) =>
+export const loginUrl = (
+  type: 'mastodon' | 'misskey' | 'mycroblog',
+  domain: string
+) =>
   `/v1/auth/${type}/login?domain=${domain}&state=${STATE}${
-    type === 'misskey' ? `&codeChallenge=${CODE_CHALLENGE}` : ''
+    type !== 'mastodon' ? `&codeChallenge=${CODE_CHALLENGE}` : ''
   }`;
 
 export type TestUser = { id: number; name: string; token: string };

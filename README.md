@@ -19,7 +19,7 @@
 ### Integrate with ActivityPub
 
 - Receive live streaming comments from public posts on ActivityPub. (Not an ActivityPub server, uses Mastodon API)
-- You can log in with Mastodon or Misskey server.
+- You can log in with your Mastodon, Misskey or mycroblog account just by entering the domain of the server.
 
 ### Low latency, watch on any device
 

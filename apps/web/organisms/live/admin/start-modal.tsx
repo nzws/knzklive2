@@ -13,25 +13,14 @@ import {
   FormLabel,
   Textarea,
   Collapse,
-  useToast,
   Alert,
   AlertIcon
 } from '@chakra-ui/react';
 import { FC, useCallback, useEffect, useState } from 'react';
-import { useIntl } from 'react-intl';
-import {
-  MisskeyRequestReSignError,
-  postToExternal,
-  Visibility
-} from '~/utils/api/post-to-external';
-import {
-  MASTODON_DOMAIN_LS,
-  MISSKEY_DOMAIN_LS,
-  SignInType
-} from '~/utils/contexts/auth';
+import { Visibility } from '~/utils/api/post-to-external';
 import { useAPIError } from '~/utils/hooks/api/use-api-error';
+import { usePostToExternal } from '~/utils/hooks/api/use-post-to-external';
 import { useUsersMe } from '~/utils/hooks/api/use-users-me';
-import { useAuth } from '~/utils/hooks/use-auth';
 
 type Props = {
   onPublish: () => Promise<void>;
@@ -50,9 +39,7 @@ export const StartModal: FC<Props> = ({
   onClose,
   isBroadcastViaBrowser
 }) => {
-  const { mastodonToken, misskeyToken } = useAuth();
-  const toast = useToast();
-  const intl = useIntl();
+  const postToExternal = usePostToExternal();
   const [me] = useUsersMe();
   const [isLoading, setIsLoading] = useState(false);
   const [publishPost, setPublishPost] = useState(true);
@@ -82,58 +69,12 @@ export const StartModal: FC<Props> = ({
     }
 
     try {
-      if (mastodonToken) {
-        const domain = localStorage.getItem(MASTODON_DOMAIN_LS);
-        if (!domain) {
-          throw new Error('domain is required');
-        }
-
-        await postToExternal(
-          {
-            type: SignInType.Mastodon,
-            domain,
-            token: mastodonToken
-          },
-          postText,
-          Visibility.Public
-        );
-      } else if (misskeyToken) {
-        const domain = localStorage.getItem(MISSKEY_DOMAIN_LS);
-        if (!domain) {
-          throw new Error('domain is required');
-        }
-
-        try {
-          await postToExternal(
-            {
-              type: SignInType.Misskey,
-              domain,
-              token: misskeyToken
-            },
-            postText,
-            Visibility.Public
-          );
-        } catch (e) {
-          if (e instanceof MisskeyRequestReSignError) {
-            toast({
-              title: intl.formatMessage({
-                id: 'toast.api-error.title'
-              }),
-              description: intl.formatMessage({
-                id: 'live.comment-post.permission-denied'
-              }),
-              status: 'error',
-              duration: 10000,
-              isClosable: true
-            });
-          }
-        }
-      }
+      await postToExternal(postText, Visibility.Public);
     } catch (e) {
       setPostError(e);
       // 投稿が失敗しても throw しない
     }
-  }, [publishPost, postText, mastodonToken, misskeyToken, toast, intl]);
+  }, [publishPost, postText, postToExternal]);
 
   const handleClick = useCallback(() => {
     void (async () => {

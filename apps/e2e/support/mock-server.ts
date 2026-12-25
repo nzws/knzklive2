@@ -1,12 +1,12 @@
 /**
- * 外部サービス（Mastodon / Misskey / S3 / Push / Video / Webhook の受け口）の代役。
+ * 外部サービス（Mastodon / Misskey / mycroblog / S3 / Push / Video / Webhook の受け口）の代役。
  * 受け取ったリクエストを全て記録し、`/__control/*` から参照・操作できる。
  */
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MISSKEY, TMP } from './config.ts';
+import { MASTODON, MISSKEY, MYCROBLOG, OLD_MISSKEY, TMP } from './config.ts';
 
 export type RecordedRequest = {
   method: string;
@@ -24,7 +24,12 @@ let relations: Record<string, Relation> = {};
 let streamingMessages: unknown[] = [];
 let srsStream: unknown;
 let pushedBytes = 0;
-let backend: Record<string, { status: number; body: unknown }> = {};
+let backend: Record<
+  string,
+  { status: number; body: unknown; headers?: Record<string, string> }
+> = {};
+/** 使われたリフレッシュトークン */
+let usedRefreshTokens = new Set<string>();
 const files = new Map<string, Buffer>();
 const sockets = new Set<WebSocket>();
 
@@ -66,16 +71,93 @@ const reset = () => {
   relations = {};
   srsStream = undefined;
   backend = {};
+  usedRefreshTokens = new Set();
   files.clear();
 };
 
 const userFromToken = (authorization?: string) =>
   /^(?:Bearer )?token-([a-z0-9]+)$/.exec(authorization || '')?.[1];
 
+/** mycroblog の API。Mastodon とパスが同じものも、応答の形が違う */
+const handleMycroblog = (
+  host: string,
+  path: string,
+  req: RecordedRequest
+): [number, unknown] | undefined => {
+  const body = (req.body || {}) as Record<string, string>;
+  const user = userFromToken(req.headers.authorization);
+  const issueTokens = (name: string, count: number): [number, unknown] => [
+    200,
+    {
+      access_token: `token-${name}`,
+      refresh_token: `refresh-${name}-${count}`,
+      token_type: 'Bearer',
+      // short から始まる名前は、すぐに期限が切れる
+      expires_in: name.startsWith('short') ? 1 : 3600
+    }
+  ];
+
+  switch (`${req.method} ${path}`) {
+    case 'GET /api/v1/instance':
+      return [200, { domain: host, name: host, version: '0.1.0' }];
+    case 'POST /oauth/token': {
+      const code = /^code-(.+)$/.exec(body.code || '')?.[1];
+      if (code) {
+        return issueTokens(code, 0);
+      }
+      const refresh = /^refresh-(.+)-(\d+)$/.exec(body.refresh_token || '');
+      if (!refresh || usedRefreshTokens.has(body.refresh_token)) {
+        return [400, { error: 'invalid_grant' }];
+      }
+      usedRefreshTokens.add(body.refresh_token);
+      return issueTokens(refresh[1], Number(refresh[2]) + 1);
+    }
+    case 'GET /api/v1/accounts/verify_credentials':
+      return user
+        ? [
+            200,
+            {
+              id: `internal-${user}`,
+              username: user,
+              acct: user,
+              domain: host,
+              display_name: `${user} display`,
+              avatar: {
+                small: { url: `https://${host}/avatars/${user}.png` }
+              },
+              url: `https://${host}/@${user}`
+            }
+          ]
+        : [401, { status: 401, type: '/api/v1/problems/invalid-token' }];
+    case 'GET /api/v1/accounts/relationships': {
+      const relation = relations[user || ''];
+      return [200, { items: [{ id: req.query.id, ...relation }] }];
+    }
+    case 'POST /api/v1/statuses':
+      return user ? [201, { id: '1' }] : [401, { status: 401 }];
+  }
+
+  return undefined;
+};
+
+const SOFTWARE: Record<string, string> = {
+  [MASTODON]: 'mastodon',
+  [MISSKEY]: 'misskey',
+  [OLD_MISSKEY]: 'misskey',
+  [MYCROBLOG]: 'my'
+};
+
 const handleFediverse = (
   host: string,
   req: RecordedRequest
 ): [number, unknown] => {
+  const path = req.path.replace(`/host/${host}`, '');
+  const mycroblog =
+    host === MYCROBLOG ? handleMycroblog(host, path, req) : undefined;
+  if (mycroblog) {
+    return mycroblog;
+  }
+
   const body = (req.body || {}) as Record<string, string>;
   const user = userFromToken(req.headers.authorization);
   const profile = (name: string) => ({
@@ -87,8 +169,29 @@ const handleFediverse = (
     url: `https://${host}/@${name}`
   });
 
-  switch (`${req.method} ${req.path.replace(`/host/${host}`, '')}`) {
+  switch (`${req.method} ${path}`) {
+    case 'GET /.well-known/nodeinfo':
+      return SOFTWARE[host]
+        ? [
+            200,
+            {
+              links: [
+                {
+                  rel: 'http://nodeinfo.diaspora.software/ns/schema/2.0',
+                  href: `https://${host}/nodeinfo/2.0`
+                }
+              ]
+            }
+          ]
+        : [404, { error: 'not found' }];
+    case 'GET /nodeinfo/2.0':
+      return [200, { software: { name: SOFTWARE[host], version: '1.0.0' } }];
+
     // Mastodon
+    case 'GET /api/v1/instance':
+      return host === MASTODON
+        ? [200, { uri: host, title: host, version: '4.6.0' }]
+        : [404, { error: 'not found' }];
     case 'POST /api/v1/apps':
       // 登録のたびに別のクライアントになる
       return [
@@ -132,15 +235,22 @@ const handleFediverse = (
       return [200, { id: '1' }];
 
     // Misskey
+    case 'POST /api/meta':
+      return SOFTWARE[host] === 'misskey'
+        ? [200, { version: '2026.12.0' }]
+        : [404, { error: 'not found' }];
     case 'GET /.well-known/oauth-authorization-server':
-      return host === MISSKEY
+      return host === MISSKEY || host === MYCROBLOG
         ? [
             200,
             {
               issuer: `https://${host}`,
               authorization_endpoint: `https://${host}/oauth/authorize`,
               token_endpoint: `https://${host}/oauth/token`,
-              code_challenge_methods_supported: ['S256']
+              code_challenge_methods_supported: ['S256'],
+              ...(host === MYCROBLOG && {
+                client_id_metadata_document_supported: true
+              })
             }
           ]
         : [404, { error: 'not found' }];
@@ -242,8 +352,13 @@ const listener: http.RequestListener = (req, res) => {
       body,
       bodyBase64: raw.toString('base64')
     };
-    const send = (status: number, data: unknown) => {
+    const send = (
+      status: number,
+      data: unknown,
+      headers?: Record<string, string>
+    ) => {
       res.writeHead(status, {
+        ...headers,
         'Content-Type': 'application/json',
         'Access-Control-Allow-Origin': '*'
       });
@@ -256,8 +371,8 @@ const listener: http.RequestListener = (req, res) => {
     requests.push(recorded);
 
     if (backend[url.pathname]) {
-      const { status, body } = backend[url.pathname];
-      return send(status, body);
+      const { status, body, headers } = backend[url.pathname];
+      return send(status, body, headers);
     }
 
     const host = /^\/host\/([^/]+)/.exec(url.pathname)?.[1];

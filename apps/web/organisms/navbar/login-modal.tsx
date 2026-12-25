@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useState } from 'react';
+import { FC, FormEvent, useCallback, useEffect, useState } from 'react';
 import {
   Modal,
   ModalOverlay,
@@ -9,225 +9,147 @@ import {
   ModalCloseButton,
   Button,
   FormControl,
+  FormErrorMessage,
+  FormHelperText,
   Input,
   FormLabel,
   Stack,
   Text,
   Link,
-  useDisclosure,
-  Spinner,
-  Collapse,
-  useToast
+  Spinner
 } from '@chakra-ui/react';
-import isValidDomain from 'is-valid-domain';
 import { ExternalLinkIcon } from '@chakra-ui/icons';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { getDocsUrl } from '~/utils/constants';
+import { getLastDomain } from '~/utils/contexts/auth';
+import { useLoginServer } from '~/utils/hooks/api/use-login-server';
 import { useAuth } from '~/utils/hooks/use-auth';
-import {
-  MASTODON_DOMAIN_LS,
-  MISSKEY_DOMAIN_LS,
-  SignInType
-} from '~/utils/contexts/auth';
 
 type Props = {
   isOpen: boolean;
   onClose: () => void;
 };
 
-const mastodonHelpDocs = getDocsUrl('help/mastodon-account-integration');
+const helpDocs = getDocsUrl('help/mastodon-account-integration');
 
-enum ServerType {
-  Mastodon = 'Mastodon',
-  Misskey = 'Misskey'
-}
+export const LoginModal: FC<Props> = ({ isOpen, onClose }) => (
+  <Modal isOpen={isOpen} onClose={onClose} isCentered>
+    <ModalOverlay />
+    <ModalContent>
+      <ModalHeader>
+        <FormattedMessage id="navbar.login.modal.title" />
+      </ModalHeader>
+      <ModalCloseButton />
 
-const placeholderDomain: Record<ServerType, string> = {
-  [ServerType.Mastodon]: 'knzk.me',
-  [ServerType.Misskey]: 'misskey.io'
-};
+      {/* 閉じると、入力や確認の結果も捨てる */}
+      <LoginForm onClose={onClose} />
+    </ModalContent>
+  </Modal>
+);
 
-export const LoginModal: FC<Props> = ({ isOpen, onClose }) => {
+const LoginForm: FC<Pick<Props, 'onClose'>> = ({ onClose }) => {
   const { signIn } = useAuth();
   const intl = useIntl();
-  const toast = useToast();
-  const {
-    isOpen: isOpeningSignIn,
-    onOpen: onOpenSignIn,
-    onClose: onCloseSignIn
-  } = useDisclosure();
-  const [serverType, setServerType] = useState<ServerType>();
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [domain, setDomain] = useState('');
-  const [hasNotDomain, setHasNotDomain] = useState(false);
+  const { server, errorCode, isChecking } = useLoginServer(domain);
 
-  const handleLogin = useCallback(() => {
-    void (async () => {
-      if (!signIn) {
-        return;
-      }
-      if (!domain) {
-        setHasNotDomain(true);
-        return;
-      }
-      if (!isValidDomain(domain)) {
-        toast({
-          title: intl.formatMessage({ id: 'auth.toast.invalid-domain' }),
-          status: 'error',
-          isClosable: true
-        });
+  useEffect(() => {
+    setDomain(getLastDomain());
+  }, []);
+
+  const handleLogin = useCallback(
+    (e: FormEvent) => {
+      e.preventDefault();
+      if (!signIn || !server) {
         return;
       }
 
-      onOpenSignIn();
-      if (serverType === ServerType.Mastodon) {
-        await signIn(SignInType.Mastodon, domain);
-      } else if (serverType === ServerType.Misskey) {
-        await signIn(SignInType.Misskey, domain);
-      }
-      onClose();
-    })();
-  }, [signIn, domain, onOpenSignIn, serverType, onClose, toast, intl]);
+      void (async () => {
+        setIsSigningIn(true);
+        try {
+          await signIn(server.type, server.domain);
+        } finally {
+          onClose();
+        }
+      })();
+    },
+    [signIn, server, onClose]
+  );
 
-  useEffect(() => {
-    if (!isOpen) {
-      onCloseSignIn();
-    }
-  }, [isOpen, onCloseSignIn]);
+  if (isSigningIn) {
+    return (
+      <ModalBody paddingBottom={8}>
+        <Stack spacing={12} align="center" textAlign="center">
+          <Text>
+            <FormattedMessage id="navbar.login.modal.continue" />
+          </Text>
 
-  useEffect(() => {
-    if (serverType === ServerType.Mastodon) {
-      const domain = localStorage.getItem(MASTODON_DOMAIN_LS);
-      if (domain) {
-        setDomain(domain);
-      }
-    } else if (serverType === ServerType.Misskey) {
-      const prev = localStorage.getItem(MISSKEY_DOMAIN_LS);
-      if (prev) {
-        setDomain(prev);
-      }
-    }
-  }, [serverType]);
-
-  useEffect(() => {
-    if (domain) {
-      setHasNotDomain(false);
-    }
-  }, [domain]);
-
-  useEffect(() => {
-    setServerType(undefined);
-    setDomain('');
-    setHasNotDomain(false);
-  }, [isOpen]);
+          <Spinner size="xl" />
+        </Stack>
+      </ModalBody>
+    );
+  }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} isCentered>
-      <ModalOverlay />
-      <ModalContent>
-        <ModalHeader>
-          <FormattedMessage id="navbar.login.modal.title" />
-        </ModalHeader>
-        <ModalCloseButton />
+    <form onSubmit={handleLogin} noValidate>
+      <ModalBody>
+        <Stack spacing={4}>
+          <Text>
+            <FormattedMessage id="navbar.login.modal.body" />
+          </Text>
 
-        <Collapse in={!serverType} animateOpacity>
-          <ModalBody>
-            <Stack spacing={4} align="center" textAlign="center">
-              <Text>
-                <FormattedMessage id="navbar.login.modal.welcome" />
-              </Text>
+          <FormControl isInvalid={!!errorCode}>
+            <FormLabel>
+              <FormattedMessage id="navbar.login.modal.domain" />
+            </FormLabel>
 
-              <Button
-                colorScheme="blue"
-                onClick={() => setServerType(ServerType.Mastodon)}
-                width="100%"
-              >
-                Mastodon
-              </Button>
+            <Input
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={intl.formatMessage({
+                id: 'navbar.login.modal.domain.placeholder'
+              })}
+              value={domain}
+              onChange={e => setDomain(e.target.value)}
+            />
 
-              <Button
-                colorScheme="blue"
-                onClick={() => setServerType(ServerType.Misskey)}
-                width="100%"
-              >
-                Misskey
-              </Button>
-            </Stack>
-          </ModalBody>
+            {/* 結果が出てもボタンの位置が動かないように、1行分は空けておく */}
+            <FormHelperText minHeight="1.25rem" hidden={!!errorCode}>
+              {isChecking && <FormattedMessage id="auth.server.checking" />}
+              {server && <FormattedMessage id={`auth.server.${server.type}`} />}
+            </FormHelperText>
+            {errorCode && (
+              <FormErrorMessage>
+                <FormattedMessage id={`api-error.${errorCode}`} />
+              </FormErrorMessage>
+            )}
+          </FormControl>
 
-          <ModalFooter />
-        </Collapse>
+          <Link href={helpDocs} isExternal>
+            <Text fontSize="xs">
+              <FormattedMessage id="navbar.login.modal.help" />
+              <ExternalLinkIcon mx="2px" />
+            </Text>
+          </Link>
+        </Stack>
+      </ModalBody>
 
-        <Collapse in={!!(!isOpeningSignIn && serverType)} animateOpacity>
-          <ModalBody>
-            <Stack spacing={4}>
-              <Text>
-                <FormattedMessage
-                  id="navbar.login.modal.body"
-                  values={{
-                    serverType: serverType,
-                    placeholderDomain: serverType
-                      ? placeholderDomain[serverType]
-                      : '?'
-                  }}
-                />
-              </Text>
-
-              <FormControl isInvalid={hasNotDomain}>
-                <FormLabel>
-                  <FormattedMessage id="navbar.login.modal.domain" />
-                </FormLabel>
-
-                <Input
-                  placeholder={intl.formatMessage(
-                    {
-                      id: 'navbar.login.modal.domain.placeholder'
-                    },
-                    {
-                      placeholderDomain: serverType
-                        ? placeholderDomain[serverType]
-                        : '?'
-                    }
-                  )}
-                  value={domain}
-                  onChange={e => setDomain(e.target.value)}
-                />
-              </FormControl>
-
-              <Link href={mastodonHelpDocs} isExternal>
-                <Text fontSize="xs">
-                  <FormattedMessage
-                    id="navbar.login.modal.help"
-                    values={{
-                      serverType
-                    }}
-                  />
-                  <ExternalLinkIcon mx="2px" />
-                </Text>
-              </Link>
-            </Stack>
-          </ModalBody>
-
-          <ModalFooter>
-            <Button colorScheme="blue" onClick={handleLogin} width="100%">
-              <FormattedMessage id="navbar.login" />
-            </Button>
-          </ModalFooter>
-        </Collapse>
-
-        <Collapse in={!!(isOpeningSignIn && serverType)} animateOpacity>
-          <ModalBody>
-            <Stack spacing={12} align="center" textAlign="center">
-              <Text>
-                <FormattedMessage id="navbar.login.modal.continue" />
-              </Text>
-
-              <Spinner size="xl" />
-            </Stack>
-          </ModalBody>
-
-          <ModalFooter />
-        </Collapse>
-      </ModalContent>
-    </Modal>
+      <ModalFooter>
+        <Button
+          type="submit"
+          colorScheme="blue"
+          width="100%"
+          isLoading={isChecking}
+          isDisabled={!server}
+        >
+          <FormattedMessage id="navbar.login" />
+        </Button>
+      </ModalFooter>
+    </form>
   );
 };

@@ -22,6 +22,9 @@ export const MOCK_URL = `http://127.0.0.1:${PORTS.mock}`;
 export const SERVER_TOKEN = 'e2e-server-token';
 export const MASTODON = 'mastodon.example.com';
 export const MISSKEY = 'misskey.example.com';
+export const MYCROBLOG = 'mycroblog.example.com';
+/** OAuth に対応する前の Misskey */
+export const OLD_MISSKEY = 'old.example.com';
 
 // このデータベースは実行のたびに作り直されるので、開発用とは必ず分けること
 export const DATABASE_URL =

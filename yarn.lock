@@ -9252,7 +9252,6 @@ __metadata:
     aspida: "npm:1.14.0"
     framer-motion: "npm:15.0.3"
     hls.js: "npm:1.7.5"
-    is-valid-domain: "npm:0.1.6"
     jose: "npm:6.3.1"
     jsdom: "npm:31.3.0"
     mpegts.js: "npm:1.8.2"

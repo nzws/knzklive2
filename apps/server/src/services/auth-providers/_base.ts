@@ -15,6 +15,13 @@ export interface RelationData {
   follower: boolean;
 }
 
+type OAuthMetadata = {
+  authorization_endpoint?: string;
+  token_endpoint?: string;
+  code_challenge_methods_supported?: string[];
+  client_id_metadata_document_supported?: boolean;
+};
+
 const endpoint = process.env.SERVER_ENDPOINT || '';
 
 export abstract class AuthProvider {
@@ -32,11 +39,38 @@ export abstract class AuthProvider {
   }
 
   protected async request(path: string, init: RequestInit) {
-    const url = `https://${this.domain}${path}`;
+    const url = this.getUrl(path);
     const response = await externalFetch(url, init);
     console.log(`[${this.constructor.name}]`, url, response.status);
 
     return response;
+  }
+
+  protected getUrl(path: string): string {
+    return `https://${this.domain}${path}`;
+  }
+
+  /** PKCE を使う OAuth に対応していれば、その情報を返す (RFC 8414) */
+  protected async getOAuthMetadata(): Promise<OAuthMetadata | undefined> {
+    try {
+      const response = await this.request(
+        '/.well-known/oauth-authorization-server',
+        { method: 'GET' }
+      );
+      if (!response.ok) {
+        return undefined;
+      }
+      const body = response.json() as OAuthMetadata | null;
+
+      return body?.authorization_endpoint === this.getUrl('/oauth/authorize') &&
+        body.token_endpoint === this.getUrl('/oauth/token') &&
+        body.code_challenge_methods_supported?.includes('S256')
+        ? body
+        : undefined;
+    } catch (e) {
+      console.warn(e);
+      return undefined;
+    }
   }
 
   protected getAccount(username: string): string {

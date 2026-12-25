@@ -5,12 +5,6 @@ type MisskeyApiError = {
   error: unknown;
 };
 
-type MisskeyOauthMetadata = {
-  authorization_endpoint?: string;
-  token_endpoint?: string;
-  code_challenge_methods_supported?: string[];
-};
-
 type MisskeyOauthToken = {
   access_token?: string;
 };
@@ -65,25 +59,7 @@ export class AuthMisskey extends AuthProvider {
   }
 
   async isSupported(): Promise<boolean> {
-    try {
-      const response = await this.request(
-        '/.well-known/oauth-authorization-server',
-        { method: 'GET' }
-      );
-      if (!response.ok) {
-        return false;
-      }
-      const body = response.json() as MisskeyOauthMetadata | null;
-
-      return (
-        body?.authorization_endpoint === this.getUrl('/oauth/authorize') &&
-        body.token_endpoint === this.getUrl('/oauth/token') &&
-        !!body.code_challenge_methods_supported?.includes('S256')
-      );
-    } catch (e) {
-      console.warn(e);
-      return false;
-    }
+    return !!(await this.getOAuthMetadata());
   }
 
   getAuthUrl(state: string, codeChallenge: string): string {
@@ -202,9 +178,5 @@ export class AuthMisskey extends AuthProvider {
       following: body.isFollowing,
       follower: body.isFollowed
     };
-  }
-
-  private getUrl(path: string): string {
-    return `https://${this.domain}${path}`;
   }
 }
