@@ -107,7 +107,7 @@ final class CaptureOutput: NSObject, SCStreamOutput, @unchecked Sendable {
         info: [SCStreamFrameInfo: Any],
         pixelBuffer: CVPixelBuffer
     ) -> CGImagePropertyOrientation {
-        let attached = info[.videoOrientation]
+        let attached: Any? = info[.videoOrientation]
             ?? CMGetAttachment(
                 sampleBuffer,
                 key: SCStreamFrameInfo.videoOrientation.rawValue as CFString,

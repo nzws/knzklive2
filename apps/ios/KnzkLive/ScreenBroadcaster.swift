@@ -1,6 +1,7 @@
 #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
 import AVFoundation
 import HaishinKit
+import Network
 import RTMPHaishinKit
 import ScreenCaptureKit
 import UIKit
@@ -36,6 +37,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
     private var starting: Task<Void, Never>?
     private var publishing: Task<Void, Never>?
     private var monitoring: Task<Void, Never>?
+    private var pathMonitor: NWPathMonitor?
 
     override init() {
         super.init()
@@ -138,6 +140,7 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             log.write("取り込み開始 (マイク: \(useMicrophone ? "オン" : "オフ"))")
             state = .connecting
             startMonitoring()
+            startPathMonitoring()
             publishing = Task { [weak self] in
                 await self?.publishLoop(url: publishURL, settings: settings, encoder: encoder, mixer: mixer)
             }
@@ -183,6 +186,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
 
         monitoring?.cancel()
         monitoring = nil
+        pathMonitor?.cancel()
+        pathMonitor = nil
 
         let currentStream = stream
         stream = nil
@@ -316,12 +321,17 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         var audio = await rtmp.audioSettings
         audio.bitRate = BroadcastSettings.audioBitRate
         try await rtmp.setAudioSettings(audio)
+        let disconnected = AsyncStream<Void>.makeStream()
+        let log = self.log
         await rtmp.setBitRateStrategy(NetworkBitRateStrategy(
             encoder: encoder,
-            maximumVideoBitRate: settings.videoBitRate
+            maximumVideoBitRate: settings.videoBitRate,
+            onStalled: {
+                Task { @MainActor in log.write("⚠️ 送信が進まないのでつなぎ直します") }
+                disconnected.continuation.finish()
+            }
         ))
 
-        let disconnected = AsyncStream<Void>.makeStream()
         do {
             try await session.connect { disconnected.continuation.finish() }
             await mixer.addOutput(rtmp)
@@ -408,6 +418,23 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
                 }
             }
         }
+    }
+
+    /// 途切れたときに原因を調べられるよう、回線の変化を残す
+    private func startPathMonitoring() {
+        let log = self.log
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { path in
+            let kinds: [(NWInterface.InterfaceType, String)] = [
+                (.wifi, "Wi-Fi"), (.cellular, "モバイル通信"), (.wiredEthernet, "有線")
+            ]
+            let names = kinds.filter { path.usesInterfaceType($0.0) }.map(\.1)
+            let kind = names.isEmpty ? "不明" : names.joined(separator: "・")
+            let message = path.status == .satisfied ? "回線: \(kind)" : "⚠️ 回線がありません"
+            Task { @MainActor in log.write(message) }
+        }
+        monitor.start(queue: DispatchQueue(label: "me.knzk.live.network"))
+        pathMonitor = monitor
     }
 
     @objc private func didEnterBackground() {
