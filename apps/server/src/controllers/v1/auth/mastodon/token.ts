@@ -5,6 +5,7 @@ import type { ExternalUser } from '../../../../services/auth-providers/_base';
 import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
 import type { Methods } from 'api-types/api/v1/auth/mastodon/token';
+import { requestBotFollow } from '../../../../services/queues/bot-follow';
 import { UserToken } from '../../../../services/redis/user-token';
 import { ProviderToken } from '../../../../services/redis/provider-token';
 
@@ -79,6 +80,7 @@ export const v1AuthMastodonToken: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
+  await requestBotFollow(currentUser);
 
   await providerToken.save(query.domain, mastodonToken, currentUser.id);
   const liveToken = await userToken.create(currentUser.id);

@@ -1,6 +1,7 @@
 import type { JSONSchemaType } from 'ajv';
 import type { Methods } from 'api-types/api/v1/auth/mastodon/refresh';
 import { users } from '../../../../models';
+import { requestBotFollow } from '../../../../services/queues/bot-follow';
 import { UserToken } from '../../../../services/redis/user-token';
 import { ProviderToken } from '../../../../services/redis/provider-token';
 import { AuthMastodon } from '../../../../services/auth-providers/mastodon';
@@ -92,6 +93,7 @@ export const v1AuthMastodonRefresh: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
+  await requestBotFollow(currentUser);
 
   const liveToken = await userToken.create(currentUser.id);
 

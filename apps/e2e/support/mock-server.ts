@@ -218,6 +218,17 @@ const handleFediverse = (
       return user ? [200, profile(user)] : [401, { error: 'unauthorized' }];
     case 'GET /api/v1/accounts/lookup':
       return [200, { ...profile('x'), id: `internal-${req.query.acct}` }];
+    // bot でのフォロー。完全に一致するもの以外も返す
+    case 'GET /api/v1/accounts/search': {
+      const [username, domain] = req.query.q.split('@');
+      const remote = (name: string) => ({
+        ...profile(name),
+        id: `internal-${name}@${domain}`,
+        acct: `${name}@${domain}`,
+        url: `https://${domain}/@${name}`
+      });
+      return [200, [remote(`${username}2`), remote(username)]];
+    }
     case 'GET /api/v1/accounts/relationships':
       return [
         200,
@@ -289,6 +300,9 @@ const handleFediverse = (
     }
     case 'POST /api/notes/create':
       return [200, { createdNote: { id: '1' } }];
+  }
+  if (req.method === 'POST' && /^\/api\/v1\/accounts\/.+\/follow$/.test(path)) {
+    return [200, { following: true, requested: false }];
   }
 
   return [404, { error: 'not found' }];

@@ -180,6 +180,7 @@ export class MastodonStreaming {
       const payload = JSON.parse(data.payload) as {
         id: string;
         content: string;
+        visibility: string;
         account: {
           acct: string;
           username: string;
@@ -192,7 +193,11 @@ export class MastodonStreaming {
         }[];
         url: string;
       };
-      if (!payload.tags?.length) {
+      // 配信のコメントは誰でも見られるので、フォロワー限定などの投稿は使わない
+      if (
+        !['public', 'unlisted'].includes(payload.visibility) ||
+        !payload.tags?.length
+      ) {
         return;
       }
 

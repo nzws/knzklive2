@@ -128,6 +128,7 @@ export const serverEnv = (frontend = WEB_URL): Record<string, string> => ({
   MASTODON_DOMAIN: MASTODON,
   MASTODON_STREAMING_DOMAIN: `localhost:${PORTS.mockTls}`,
   MASTODON_ACCESS_TOKEN: 'streaming-token',
+  ENABLE_BOT_FOLLOW: 'true',
   SERVER_TOKEN,
   ALLOW_ANONYMOUS_INVITE: 'true',
   ENABLE_QUEUE_DASHBOARD_YOU_HAVE_TO_PROTECT_IT: 'true',

@@ -37,6 +37,7 @@
   "navbar.login.modal.body": "KnzkLive へようこそ 👋 Mastodon や Misskey、mycroblog のアカウントでログインできます。アカウントがあるサーバーのドメインを入力してください。",
   "navbar.login.modal.domain": "サーバーのドメイン",
   "navbar.login.modal.domain.placeholder": "例: mastodon.social、misskey.io",
+  "navbar.login.modal.bot": "配信のハッシュタグを付けた投稿をコメントとして受け取るため、KnzkLive の bot があなたをフォローすることがあります。",
   "navbar.login.modal.help": "アカウントから取得する情報について",
   "navbar.login.modal.continue": "新しいウインドウでログインを続行してください...",
   "navbar.menu.hello": "👋 {displayName} 👋",

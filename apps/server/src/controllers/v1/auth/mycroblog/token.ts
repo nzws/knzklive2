@@ -5,6 +5,7 @@ import type { APIRoute } from '../../../../utils/types';
 import { CODE_VERIFIER_PATTERN } from '../../../../utils/constants';
 import { validateWithType } from '../../../../utils/validate';
 import type { Methods } from 'api-types/api/v1/auth/mycroblog/token';
+import { requestBotFollow } from '../../../../services/queues/bot-follow';
 import { UserToken } from '../../../../services/redis/user-token';
 import { ProviderToken } from '../../../../services/redis/provider-token';
 import { MycroblogSession } from '../../../../services/redis/mycroblog-session';
@@ -88,6 +89,7 @@ export const v1AuthMycroblogToken: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
+  await requestBotFollow(currentUser);
 
   const mycroblogToken = await new MycroblogSession(query.domain).create(
     tokens

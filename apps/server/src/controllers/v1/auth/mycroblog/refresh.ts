@@ -1,6 +1,7 @@
 import type { JSONSchemaType } from 'ajv';
 import type { Methods } from 'api-types/api/v1/auth/mycroblog/refresh';
 import { users } from '../../../../models';
+import { requestBotFollow } from '../../../../services/queues/bot-follow';
 import { UserToken } from '../../../../services/redis/user-token';
 import { ProviderToken } from '../../../../services/redis/provider-token';
 import type { ExternalUser } from '../../../../services/auth-providers/_base';
@@ -106,6 +107,7 @@ export const v1AuthMycroblogRefresh: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
+  await requestBotFollow(currentUser);
 
   const liveToken = await userToken.create(currentUser.id);
 

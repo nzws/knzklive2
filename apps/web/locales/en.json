@@ -37,6 +37,7 @@
   "navbar.login.modal.body": "Welcome to KnzkLive 👋 You can log in with your Mastodon, Misskey or mycroblog account. Enter the domain of the server where you have an account.",
   "navbar.login.modal.domain": "Server domain",
   "navbar.login.modal.domain.placeholder": "e.g. mastodon.social, misskey.io",
+  "navbar.login.modal.bot": "The KnzkLive bot may follow you so that your posts with the hashtag of a live can show up as comments.",
   "navbar.login.modal.help": "What data do we get from your account?",
   "navbar.login.modal.continue": "Please continue to login in a new window...",
   "navbar.menu.hello": "👋 {displayName} 👋",

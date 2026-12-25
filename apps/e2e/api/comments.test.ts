@@ -328,6 +328,7 @@ describe('Mastodon ストリーミング', () => {
       id,
       content: '<p>こんにちは <a href="#">#tag</a></p>',
       url: `https://remote.example.com/@bob/${id}`,
+      visibility: 'public',
       tags: [{ name: tag, url: '' }],
       account: {
         acct: 'bob@remote.example.com',
@@ -355,6 +356,10 @@ describe('Mastodon ストリーミング', () => {
 
     const ws = await watch(live.id);
     await ws.next(() => true);
+    // 公開されていない投稿はコメントにしない
+    for (const visibility of ['private', 'direct']) {
+      await send('update', status(tag, uniqueName('0'), { visibility }));
+    }
     const id = uniqueName('1');
     await send('update', status(tag, id));
     const { data } = await ws.next((m: Message) => !!m.data?.[0]);

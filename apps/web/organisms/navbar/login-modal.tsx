@@ -135,6 +135,10 @@ const LoginForm: FC<Pick<Props, 'onClose'>> = ({ onClose }) => {
             )}
           </FormControl>
 
+          <Text fontSize="xs">
+            <FormattedMessage id="navbar.login.modal.bot" />
+          </Text>
+
           <Link href={helpDocs} isExternal>
             <Text fontSize="xs">
               <FormattedMessage id="navbar.login.modal.help" />
