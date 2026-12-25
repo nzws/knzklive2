@@ -13,6 +13,8 @@ export class Action {
     originalVideoUrl: string,
     originalBytes: string
   ) {
+    const path = `/home/node/recordings/${liveId}_${watchToken}.mp4`;
+
     try {
       // 完了の通知より後に届かないように待つ
       await client.v1.internals.video.signal
@@ -26,7 +28,6 @@ export class Action {
         .catch(e => console.warn(describeError(e)));
 
       await mkdir(`/home/node/recordings`, { recursive: true });
-      const path = `/home/node/recordings/${liveId}_${watchToken}.mp4`;
       await download(originalVideoUrl, path);
       const { size } = await stat(path, { bigint: true });
       if (size.toString() !== originalBytes) {
@@ -90,6 +91,10 @@ export class Action {
       void Action.checkQuota();
     } catch (e) {
       console.warn(describeError(e));
+      // 途中まで保存したものを残さない
+      await rm(path, { force: true }).catch(e =>
+        console.warn(describeError(e))
+      );
 
       void client.v1.internals.video.signal.$post({
         body: {

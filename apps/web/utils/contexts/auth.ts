@@ -71,13 +71,32 @@ export const useAuthInProvider = (): Returns => {
   const [userError] = useAPIError(error);
 
   const handleForceUpdateToken = useCallback(() => {
-    const token = localStorage.getItem(TOKEN_LS);
-    setToken(token || undefined);
-    setMastodonToken(localStorage.getItem(MASTODON_LS) || undefined);
-    setMisskeyToken(localStorage.getItem(MISSKEY_LS) || undefined);
+    // undefined を渡しても状態は変わらないので、なくなったものは remove で消す
+    const sync = (
+      key: string,
+      set: (value: string) => void,
+      remove: () => void
+    ) => {
+      const value = localStorage.getItem(key);
+      if (value) {
+        set(value);
+      } else {
+        remove();
+      }
+      return !!value;
+    };
+    sync(MASTODON_LS, setMastodonToken, removeMastodonToken);
+    sync(MISSKEY_LS, setMisskeyToken, removeMisskeyToken);
 
-    return !!token;
-  }, [setToken, setMastodonToken, setMisskeyToken]);
+    return sync(TOKEN_LS, setToken, removeToken);
+  }, [
+    setToken,
+    setMastodonToken,
+    setMisskeyToken,
+    removeToken,
+    removeMastodonToken,
+    removeMisskeyToken
+  ]);
 
   const signIn = useCallback(
     async (type: SignInType, domain?: string) => {

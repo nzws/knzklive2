@@ -4,6 +4,9 @@ const MAX_ATTEMPTS = 3;
 
 const queues = new Map<number, Promise<void>>();
 
+/** 送信中、または再送を待っている通知があるか */
+export const isNotifying = () => queues.size > 0;
+
 const send = async (liveId: number, action: 'stream:start' | 'stream:stop') => {
   for (let attempt = 1; ; attempt++) {
     try {

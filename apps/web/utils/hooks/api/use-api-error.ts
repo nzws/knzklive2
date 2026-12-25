@@ -16,7 +16,7 @@ export const getAPIError = async (
   const response = error.response;
 
   try {
-    return (await response.json()) as APIError;
+    return (await response.clone().json()) as APIError;
   } catch (e) {
     console.warn(e);
     return undefined;

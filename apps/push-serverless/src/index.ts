@@ -10,6 +10,7 @@ import { apiInternalOnUnPublish } from './controllers/internal/on_unpublish';
 import { Streaming } from './streaming';
 import * as Sentry from '@sentry/node';
 import { isServerIdling } from './utils/sessions';
+import { isNotifying } from './services/notify';
 import { describeError, withoutQuery } from './utils/redact';
 
 // 完了を待たない処理（通知の送信など）の失敗はログに残して続行する
@@ -77,7 +78,7 @@ const server = app.listen(port);
 console.log(`Listening on port ${port}`);
 
 const autoSleep = setInterval(() => {
-  if (isServerIdling() && !process.env.DISABLE_AUTO_SLEEP) {
+  if (isServerIdling() && !isNotifying() && !process.env.DISABLE_AUTO_SLEEP) {
     console.log('all lives ended, stopping server');
     clearInterval(autoSleep);
     server.close();

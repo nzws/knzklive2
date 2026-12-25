@@ -9,4 +9,8 @@ const fetchConfig = {
   throwHttpErrors: true
 };
 
-export const client = api(aspida(fetch, fetchConfig));
+// 応答がないまま、後の処理を待たせ続けないようにする
+const fetchWithTimeout: typeof fetch = (input, init) =>
+  fetch(input, { signal: AbortSignal.timeout(30 * 1000), ...init });
+
+export const client = api(aspida(fetchWithTimeout, fetchConfig));

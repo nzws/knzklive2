@@ -2,7 +2,7 @@ import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/push/api/externals/v1/thumbnail';
 import { readFile } from 'fs/promises';
 import { Middleware } from 'koa';
-import { sessions } from '../../utils/sessions';
+import { sessions, waitForClosing } from '../../utils/sessions';
 import { verifyServerToken } from '../../utils/server-token';
 import { validateWithType } from '../../utils/validate';
 
@@ -39,6 +39,8 @@ export const apiExternalThumbnail: Middleware = async ctx => {
     return;
   }
 
+  // 前の接続の後片付けで、生成した画像が消えないようにする
+  await waitForClosing(body.liveId);
   const session = sessions.get(body.liveId);
   if (!session) {
     ctx.status = 404;

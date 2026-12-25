@@ -12,7 +12,11 @@ export class UserToken {
     return token;
   }
 
-  async get(token: string) {
+  async get(token?: string) {
+    if (!token) {
+      return;
+    }
+
     const userId = await redis.get(this.getKey(token));
 
     if (!userId) {

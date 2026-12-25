@@ -169,7 +169,7 @@ export const usePushViaBrowser = (liveId?: number) => {
 
         recorder = new MediaRecorder(stream);
         recorder.ondataavailable = event => {
-          if (event.data.size > 0) {
+          if (event.data.size > 0 && !isDisposed) {
             webSocketRef.current?.send(event.data);
           }
         };

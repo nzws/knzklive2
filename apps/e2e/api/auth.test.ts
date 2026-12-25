@@ -371,6 +371,9 @@ describe('リクエストの検証', () => {
       status: 401,
       body: { errorCode: 'invalid_authorization_type' }
     });
+    expect(
+      await api('GET', '/v1/about', { headers: { Authorization: 'Bearer' } })
+    ).toMatchObject({ status: 401, body: { errorCode: 'unauthorized' } });
     expect(await api('GET', '/v1/about', { token: 'unknown' })).toMatchObject({
       status: 401,
       body: { errorCode: 'unauthorized' }

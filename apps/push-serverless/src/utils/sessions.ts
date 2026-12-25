@@ -31,7 +31,7 @@ export const waitForClosing = async (liveId: number) => {
 
 export const isServerIdling = () => {
   console.log('sessions', sessions.size, 'lives', lives.size);
-  return sessions.size === 0 && lives.size === 0;
+  return sessions.size === 0 && lives.size === 0 && closing.size === 0;
 };
 
 export const rejectSession = async (liveId: number) => {
