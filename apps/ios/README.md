@@ -23,6 +23,12 @@
 
 2. `KnzkLive.xcodeproj` を開き、iPhone を選んで実行する
 
+ログイン画面の一番下に、バージョンとビルド番号が出ます。コミットも表示するには、ビルド時に渡します。
+
+```sh
+xcodebuild ... CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD) BUILD_COMMIT=$(git rev-parse --short HEAD)
+```
+
 ## サーバーなしで試す
 
 1. Mac で配信サーバーを立てる

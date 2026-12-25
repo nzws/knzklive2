@@ -9,6 +9,13 @@ enum AppConfig {
     static let apiURL = URL(string: "https://api.knzk.live")!
 
     static var isLocal: Bool { apiURL.scheme == "http" }
+
+    /// 例: `1.0 (123) 9ca6c7c`。コミットはビルド時に渡されたときだけ付く
+    static let version: String = {
+        func value(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
+        return "\(value("CFBundleShortVersionString")) (\(value("CFBundleVersion"))) \(value("BuildCommit"))"
+            .trimmingCharacters(in: .whitespaces)
+    }()
 }
 
 enum Provider: String, Codable, CaseIterable, Identifiable {

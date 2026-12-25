@@ -3,9 +3,12 @@ import SwiftUI
 
 struct SignInView: View {
     @Environment(AccountStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @AppStorage("mastodonServer") private var mastodonServer = ""
     @AppStorage("misskeyServer") private var misskeyServer = ""
+    /// はじめはロゴだけを中央に出し、そのあとボタンを出す
+    @State private var isRevealed = false
     /// ドメインを聞いている相手
     @State private var asking: Provider?
     @State private var loading: Provider?
@@ -16,26 +19,47 @@ struct SignInView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer()
             Logo().frame(height: 176)
-            Text("KnzkLive: Streamers")
-                .font(.headline)
-                .foregroundStyle(Color(hex: 0x5A6880))
-                .padding(.top, 28)
-            VStack(spacing: 12) {
-                ForEach(Provider.allCases) { button($0) }
+            // 増えた分だけロゴが上へ動き、全体が中央に揃う
+            if isRevealed {
+                Text("KnzkLive: Streamers")
+                    .font(.headline)
+                    .foregroundStyle(Color(hex: 0x5A6880))
+                    .padding(.top, 28)
+                    .transition(Self.reveal(delay: 0.2))
+                VStack(spacing: 12) {
+                    ForEach(Provider.allCases) { button($0) }
+                }
+                .padding(.top, 48)
+                .transition(Self.reveal(delay: 0.3))
             }
-            .padding(.top, 48)
-            Spacer()
-            #if DEBUG
-            Button("サーバーなしで試す (開発用)") { showsDemo = true }
-                .font(.footnote)
-                .padding(.bottom, 12)
-            #endif
+        }
+        .frame(maxHeight: .infinity)
+        .overlay(alignment: .bottom) {
+            if isRevealed {
+                VStack(spacing: 12) {
+                    #if DEBUG
+                    Button("サーバーなしで試す (開発用)") { showsDemo = true }.font(.footnote)
+                    #endif
+                    Text(AppConfig.version)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(Color(hex: 0x5A6880))
+                }
+                .padding(.bottom, 8)
+                .transition(Self.reveal(delay: 0.4))
+            }
         }
         .frame(maxWidth: 360)
         .padding(.horizontal, 32)
         .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+        // 待たずに進みたい人は、どこかに触れれば先へ進める
+        .onTapGesture(perform: showControls)
+        .task {
+            // ロゴが出そろってから、ひと呼吸おく
+            try? await Task.sleep(for: .seconds(reduceMotion ? 0.3 : 1.5))
+            showControls()
+        }
         .alert(
             "\(asking?.name ?? "") のサーバー",
             isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
@@ -54,6 +78,15 @@ struct SignInView: View {
         #if DEBUG
         .sheet(isPresented: $showsDemo) { DemoSettingsView() }
         #endif
+    }
+
+    private func showControls() {
+        guard !isRevealed else { return }
+        withAnimation(.spring(duration: 0.7, bounce: 0)) { isRevealed = true }
+    }
+
+    private static func reveal(delay: Double) -> AnyTransition {
+        .opacity.combined(with: .offset(y: 12)).animation(.spring(duration: 0.5, bounce: 0).delay(delay))
     }
 
     private func button(_ provider: Provider) -> some View {

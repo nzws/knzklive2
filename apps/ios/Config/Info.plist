@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BuildCommit</key>
+	<string>$(BUILD_COMMIT)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>配信のサムネイル画像を撮影するために使います。</string>
 	<key>NSLocalNetworkUsageDescription</key>
@@ -17,5 +19,10 @@
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 </dict>
 </plist>
