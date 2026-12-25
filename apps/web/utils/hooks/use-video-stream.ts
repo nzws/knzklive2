@@ -99,6 +99,12 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     const video = videoTagRef.current;
     if (liveBufferRef.current) {
       liveBufferRef.current.seekToLive();
+    } else if (video && hlsPlayerRef.current?.config.liveSyncDuration) {
+      // 溜めた分を使い切らない位置まで。すでに最新に近いときは動かさない
+      const position = hlsPlayerRef.current.liveSyncPosition;
+      if (position && position - video.currentTime > 1) {
+        video.currentTime = position;
+      }
     } else if (video?.buffered.length) {
       video.currentTime = video.buffered.end(video.buffered.length - 1) - 2;
     }
@@ -194,6 +200,14 @@ export const useVideoStream = <T extends 'live' | 'video'>(
                 liveSyncDuration: 0,
                 liveMaxLatencyDuration: 5,
                 highBufferWatchdogPeriod: 1
+              };
+            } else {
+              // 遅い回線でも止まりにくいように、少し溜めてから再生する
+              hlsConfig = {
+                ...hlsConfig,
+                liveSyncDuration: 4,
+                liveMaxLatencyDuration: 10,
+                maxLiveSyncPlaybackRate: 1.1
               };
             }
 

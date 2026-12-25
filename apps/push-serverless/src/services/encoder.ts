@@ -11,12 +11,18 @@ if (!ffmpegPath) {
 const ffmpeg = (args: string[], input?: Readable) =>
   new Ffmpeg(ffmpegPath, args, input);
 
-type HlsOutput = { time: string; codec: string[]; options?: string[] };
+type HlsOutput = {
+  codec: string[];
+  /** 残しておくセグメントの数。1つは約1秒 */
+  listSize: string;
+  options?: string[];
+};
 
 const HLS_OUTPUTS = {
-  high: { time: '1', codec: ['-acodec', 'copy', '-vcodec', 'copy'] },
+  high: { listSize: '10', codec: ['-acodec', 'copy', '-vcodec', 'copy'] },
   low: {
-    time: '2',
+    // 不安定な回線で遅れても続きを読めるように、長めに残す
+    listSize: '20',
     codec: [
       '-acodec',
       'aac',
@@ -33,7 +39,7 @@ const HLS_OUTPUTS = {
     ],
     options: ['-filter:v', 'fps=30']
   },
-  audio: { time: '1', codec: ['-acodec', 'copy', '-vn'] }
+  audio: { listSize: '10', codec: ['-acodec', 'copy', '-vn'] }
 } satisfies Record<string, HlsOutput>;
 type HlsType = keyof typeof HLS_OUTPUTS;
 
@@ -142,7 +148,7 @@ export class Encoder {
       return;
     }
 
-    const { time, codec, options = [] }: HlsOutput = HLS_OUTPUTS[type];
+    const { listSize, codec, options = [] }: HlsOutput = HLS_OUTPUTS[type];
     const idx = Math.round(startedAt / 1000);
     const flags = ['delete_segments', 'omit_endlist'];
     if (isRestart) {
@@ -159,9 +165,9 @@ export class Encoder {
       '-g',
       '30',
       '-hls_time',
-      time,
+      '1',
       '-hls_list_size',
-      '10',
+      listSize,
       '-hls_flags',
       flags.join('+'),
       '-hls_segment_filename',
