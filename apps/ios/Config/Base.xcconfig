@@ -1,0 +1,3 @@
+// 署名などの個人設定は Local.xcconfig に書く (git には含めない)
+// 例: DEVELOPMENT_TEAM = ABCDE12345
+#include? "Local.xcconfig"
