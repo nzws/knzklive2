@@ -363,6 +363,14 @@ test.describe('再生', () => {
 
     await page.locator('video').hover();
     await page.getByRole('button', { name: 'ソース画質' }).click();
+    await expect(
+      page.getByRole('menuitemradio', { name: /FLV-HTTP/ })
+    ).toBeChecked();
+    await page.getByRole('menuitemradio', { name: /FLV-WS/ }).click();
+    await expectPlaying(page);
+
+    await page.locator('video').hover();
+    await page.getByRole('button', { name: 'ソース画質' }).click();
     await page.getByRole('menuitemradio', { name: /低画質/ }).click();
     await expect(page.getByRole('button', { name: '低画質' })).toBeVisible();
     await expectPlaying(page);

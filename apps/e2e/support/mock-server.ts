@@ -258,6 +258,15 @@ const listener: http.RequestListener = (req, res) => {
       return res.end(readFileSync(`${TMP}/media/segment.ts`));
     }
 
+    // FLV。配信中のように、送り終えても接続は開いたままにする
+    if (/^\/streaming\/live\/.+\.flv$/.test(url.pathname)) {
+      res.writeHead(200, {
+        'Content-Type': 'video/x-flv',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.write(readFileSync(`${TMP}/media/stream.flv`));
+    }
+
     if (/^\/(s3|files|host\/[^/]+\/files)\//.test(url.pathname)) {
       if (req.method === 'PUT') {
         files.set(url.pathname, raw);

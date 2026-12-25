@@ -9,8 +9,8 @@ import { useLocalStorage } from 'react-use';
 import { attachLiveBuffer } from '../live-buffer';
 
 export enum LivePlayType {
-  FlvWs = 'flvWs',
   FlvHttp = 'flvHttp',
+  FlvWs = 'flvWs',
   HlsHq = 'hlsHq',
   HlsLq = 'hlsLq',
   Audio = 'audio'
@@ -64,7 +64,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     entityType === 'live' ? liveFallback : undefined
   );
   const defaultPlayType = (
-    entityType === 'live' ? LivePlayType.FlvWs : VideoPlayType.HlsHq
+    entityType === 'live' ? LivePlayType.FlvHttp : VideoPlayType.HlsHq
   ) as PlayType<T>;
   const playType =
     (fallback as PlayType<T> | undefined) ??

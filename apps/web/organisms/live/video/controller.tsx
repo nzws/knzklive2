@@ -309,12 +309,12 @@ const Container = styled.div`
 
 const livePlayTypes: { id: LivePlayType; badge?: string }[] = [
   {
-    id: LivePlayType.FlvWs,
-    badge: 'FLV-WS'
-  },
-  {
     id: LivePlayType.FlvHttp,
     badge: 'FLV-HTTP'
+  },
+  {
+    id: LivePlayType.FlvWs,
+    badge: 'FLV-WS'
   },
   {
     id: LivePlayType.HlsHq,

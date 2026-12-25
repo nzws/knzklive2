@@ -58,15 +58,15 @@ beforeEach(() => {
 
 test('何も選んでいなければ FLV で再生し、保存はしない', async () => {
   const { mount } = await openPage();
-  expect(mount().current.playType).toBe('flvWs');
-  await waitFor(() => expect(flv.created).toEqual(['flv-ws']));
+  expect(mount().current.playType).toBe('flvHttp');
+  await waitFor(() => expect(flv.created).toEqual(['flv-http']));
   expect(localStorage.getItem(KEY)).toBeNull();
 });
 
 test('以前の保存先に残った HLS は引き継がない', async () => {
   localStorage.setItem('knzklive-live-play-type', '"hlsHq"');
   const { mount } = await openPage();
-  expect(mount().current.playType).toBe('flvWs');
+  expect(mount().current.playType).toBe('flvHttp');
 });
 
 test('FLV に対応していなければ HLS で再生し、保存はしない', async () => {
@@ -80,7 +80,7 @@ test('FLV に対応していなければ HLS で再生し、保存はしない',
 
   // ブラウザが対応したら FLV に戻る
   flv.supported = true;
-  expect((await openPage()).mount().current.playType).toBe('flvWs');
+  expect((await openPage()).mount().current.playType).toBe('flvHttp');
 });
 
 test('自動で下げた画質は再マウントでは保ち、開き直すと戻る', async () => {
@@ -98,7 +98,7 @@ test('選んだ方式は、自動で下げた画質より優先し、次回も�
   const { mount, LivePlayType } = await openPage();
   const result = mount();
   act(() => void result.current.handleToLowerQuality());
-  expect(result.current.playType).toBe('flvHttp');
+  expect(result.current.playType).toBe('flvWs');
   act(() => result.current.setPlayType(LivePlayType.Audio));
   expect(result.current.playType).toBe('audio');
 
@@ -108,5 +108,5 @@ test('選んだ方式は、自動で下げた画質より優先し、次回も�
 test('保存された値が不正なら標準に戻す', async () => {
   localStorage.setItem(KEY, '"unknown"');
   const { mount } = await openPage();
-  expect(mount().current.playType).toBe('flvWs');
+  expect(mount().current.playType).toBe('flvHttp');
 });
