@@ -81,7 +81,7 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
     isVoiceMuted,
     setIsVoiceMuted,
     connect
-  } = usePushViaBrowser(live?.id);
+  } = usePushViaBrowser(live?.id, !!live?.endedAt);
   const [count] = useLiveRealtimeCount(!live?.endedAt ? live?.id : undefined);
   const {
     comments,
@@ -151,6 +151,13 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
     [live?.id, token, router]
   );
 
+  const handleConnect = useCallback(async () => {
+    // 接続できなかったときに、開始の投稿をしないようにする
+    if (!(await connect())) {
+      throw new Error('failed to connect');
+    }
+  }, [connect]);
+
   const handleShare = useCallback(() => {
     if (!live) {
       return;
@@ -187,7 +194,12 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
   }, [live, toast]);
 
   useEffect(() => {
-    if (!isConnectedWs || live?.startedAt || !live?.isPushing) {
+    if (
+      !isConnectedWs ||
+      live?.startedAt ||
+      live?.endedAt ||
+      !live?.isPushing
+    ) {
       return;
     }
 
@@ -216,11 +228,11 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
 
       <StartedNote />
 
-      {live && (
+      {live && !live.endedAt && (
         <StartModal
           isOpen={isOpenStart}
           onClose={onCloseStart}
-          onPublish={connect}
+          onPublish={handleConnect}
           url={live.publicUrl}
           hashtag={live.hashtag}
           isBroadcastViaBrowser={true}
@@ -297,7 +309,9 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
             {live && <CommentPost liveId={live.id} hashtag={live.hashtag} />}
 
             <Flex gap={4} p={2}>
-              {live?.startedAt ? (
+              {live?.endedAt ? (
+                <Button isDisabled>配信は終了しました</Button>
+              ) : live?.startedAt ? (
                 live.isPushing ? (
                   isVoiceMuted ? (
                     <Button
@@ -385,7 +399,7 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
                 </Stack>
               )}
 
-              {live?.startedAt && (
+              {live?.startedAt && !live.endedAt && (
                 <Button colorScheme="red" width="100%" onClick={onOpenStop}>
                   配信を終了
                 </Button>

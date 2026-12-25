@@ -3,7 +3,7 @@ import { client } from '~/utils/api/client';
 import { useAuth } from '../use-auth';
 import { useAPIError } from './use-api-error';
 
-export const usePushViaBrowser = (liveId?: number) => {
+export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
   const { token } = useAuth();
   const [isConnectingWs, setIsConnectingWs] = useState(false);
   const [isConnectedWs, setIsConnectedWs] = useState(false);
@@ -40,6 +40,15 @@ export const usePushViaBrowser = (liveId?: number) => {
   // 別の配信に移ったときや、画面を離れたときに切断する
   useEffect(() => disconnect, [disconnect, liveId]);
 
+  // 別の端末などで配信が終了したら、マイクの送信と再接続を止める
+  const isEndedRef = useRef(isEnded);
+  useEffect(() => {
+    isEndedRef.current = isEnded;
+    if (isEnded) {
+      disconnect();
+    }
+  }, [disconnect, isEnded, liveId]);
+
   const getPushUrl = useCallback(async () => {
     if (!liveId || !token) {
       throw new Error('liveId/token is required');
@@ -54,10 +63,11 @@ export const usePushViaBrowser = (liveId?: number) => {
     return body.websocket.url;
   }, [liveId, token]);
 
-  const connect = useCallback(async () => {
+  /** 接続を始められたら true を返す */
+  const connect = useCallback(async (): Promise<boolean> => {
     disconnect();
-    if (!liveId) {
-      return;
+    if (!liveId || isEndedRef.current) {
+      return false;
     }
     const generation = generationRef.current;
     const isCurrent = () => generationRef.current === generation;
@@ -65,7 +75,7 @@ export const usePushViaBrowser = (liveId?: number) => {
     try {
       const url = await getPushUrl();
       if (!isCurrent()) {
-        return;
+        return false;
       }
       const ws = new WebSocket(url);
       webSocketRef.current = ws;
@@ -112,11 +122,14 @@ export const usePushViaBrowser = (liveId?: number) => {
           timeoutRef.current = setTimeout(() => void connect(), 1000);
         }
       };
+
+      return true;
     } catch (e) {
       console.warn(e);
       if (isCurrent()) {
         setError(e);
       }
+      return false;
     }
   }, [liveId, disconnect, getPushUrl]);
 

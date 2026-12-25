@@ -138,6 +138,10 @@ describe('配信のライフサイクル', () => {
       status: 400,
       body: { message: '配信は終了済みです' }
     });
+    expect(await action(streamer, live.id, 'publish')).toMatchObject({
+      status: 400,
+      body: { message: '配信は終了済みです' }
+    });
     await until(async () =>
       (await recorded('/api/externals/v1/action')).some(
         r =>

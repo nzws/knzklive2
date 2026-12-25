@@ -435,6 +435,54 @@ test('ブラウザのマイクから配信する', async ({ page, context }) => 
   );
 });
 
+test('別の端末で終了したら、ブラウザからの配信も止まる', async ({
+  page,
+  context
+}) => {
+  const streamer = await loginAsStreamer();
+  const live = await createLive(streamer);
+  await signInAs(context, streamer);
+  // マイクが止まったかを確かめるため、取得したトラックを覚えておく
+  await page.addInitScript(() => {
+    const tracks: MediaStreamTrack[] = [];
+    Object.assign(window, { micTracks: tracks });
+    const devices = navigator.mediaDevices;
+    const original = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async constraints => {
+      const media = await original(constraints);
+      tracks.push(...media.getTracks());
+      return media;
+    };
+  });
+  const micStates = () =>
+    page.evaluate(() =>
+      (window as unknown as { micTracks: MediaStreamTrack[] }).micTracks.map(
+        track => track.readyState
+      )
+    );
+  const before = (await control('pushed-bytes')) as number;
+
+  await page.goto(`${liveUrl(streamer, live)}/broadcast-via-browser`);
+  await page.getByRole('button', { name: '閉じる' }).click();
+  await page.getByRole('button', { name: '配信を始める' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^配信を開始/ })
+    .click();
+  await until(
+    async () => ((await control('pushed-bytes')) as number) > before + 1000
+  );
+  await pushAction(live.id, 'stream:start');
+  await expect(page.getByRole('button', { name: 'ミュート' })).toBeVisible();
+  expect(await micStates()).toEqual(['live']);
+
+  await action(streamer, live.id, 'end');
+  await expect(
+    page.getByRole('button', { name: '配信は終了しました' })
+  ).toBeVisible();
+  await expect.poll(micStates).toEqual(['ended']);
+});
+
 test.describe('スマートフォン', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

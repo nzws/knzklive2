@@ -301,18 +301,20 @@ export const Lives = (client: PrismaClient['live']) =>
         throw new Error('Live is not ready');
       }
 
-      const data = await client.update({
+      // 取得してから更新するまでの間に、終了していないかも確認する
+      const { count } = await client.updateMany({
         where: {
-          id: live.id
+          id: live.id,
+          endedAt: null
         },
         data: {
           isPushing: true
-        },
-        include: {
-          thumbnail: true,
-          tenant: true
         }
       });
+      const data = await lives.get(live.id);
+      if (count !== 1 || !data) {
+        throw new Error('Live is not ready');
+      }
 
       await liveStreamProgresses.start(live.id);
 
@@ -365,11 +367,12 @@ export const Lives = (client: PrismaClient['live']) =>
       return data;
     },
     startLive: async (live: Live) => {
-      // 同時にリクエストされても、開始の処理は1度だけ行う
+      // 同時にリクエストされても、開始の処理は1度だけ行う。終了した配信は開始しない
       const { count } = await client.updateMany({
         where: {
           id: live.id,
-          startedAt: null
+          startedAt: null,
+          endedAt: null
         },
         data: {
           startedAt: new Date()

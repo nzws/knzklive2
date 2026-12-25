@@ -51,10 +51,11 @@ export const postV1StreamsAction: APIRoute<
   if (body.command === 'publish') {
     newLive = await lives.startLive(ctx.state.live);
     if (!newLive) {
+      const current = await lives.get(ctx.state.live.id);
       ctx.status = 400;
       ctx.body = {
         errorCode: 'invalid_request',
-        message: '配信は開始済みです'
+        message: current?.endedAt ? '配信は終了済みです' : '配信は開始済みです'
       };
       return;
     }
