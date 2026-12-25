@@ -1,24 +1,30 @@
 {
   "fill": {
-    "linear-gradient": [
-      "srgb:0.51765,0.36863,0.76078,1.00000",
-      "srgb:0.00000,0.78824,0.65490,1.00000"
-    ],
-    "orientation": {
-      "start": {
-        "x": 0,
-        "y": 1
-      },
-      "stop": {
-        "x": 1,
-        "y": 0
-      }
-    }
+    "solid": "srgb:0.10196,0.12549,0.17255,1.00000"
   },
   "groups": [
     {
       "layers": [
         {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
           "glass": false,
           "image-name": "wordmark.svg",
           "name": "wordmark"
