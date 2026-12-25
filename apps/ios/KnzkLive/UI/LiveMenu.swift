@@ -2,7 +2,6 @@ import SwiftUI
 
 struct LiveMenu: View {
     let session: LiveSession
-    let onLeave: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsEnd = false
@@ -51,9 +50,6 @@ struct LiveMenu: View {
                         Button("配信を終了", role: .destructive, action: end)
                     } message: {
                         Text("終了した配信は再開できません。")
-                    }
-                    if session.connection == .stopped {
-                        Button("終了せずにホームへ戻る", action: onLeave)
                     }
                 }
             }

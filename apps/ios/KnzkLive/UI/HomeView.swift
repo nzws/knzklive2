@@ -1,15 +1,14 @@
 import SwiftUI
 
+/// ログイン後の画面。終わっていない配信があればその画面、なければ配信の作成を開く。
 struct HomeView: View {
     let service: any LiveService
 
     @Environment(AccountStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @State private var entries: [TenantEntry]?
     @State private var tenantId: Int?
-    @State private var isCreating = false
     @State private var session: LiveSession?
-    /// 作成画面が閉じきってから開く。閉じる途中で開くと表示されないことがある
-    @State private var pending: LiveSession?
     @State private var errorMessage: String?
 
     private var entry: TenantEntry? {
@@ -17,89 +16,57 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    if let entries, entries.isEmpty {
-                        ContentUnavailableView {
-                            Label("配信ページがありません", systemImage: "person.crop.rectangle.badge.plus")
-                        } description: {
-                            Text("Web で配信ページを作ると、ここから配信できます。")
-                        } actions: {
-                            Link("Web を開く", destination: AppConfig.webURL)
-                        }
-                    } else {
-                        if let live = entry?.recentLive, live.endedAt == nil { resumeCard(live) }
-                        startCard
-                    }
+        ZStack {
+            if let session {
+                LiveView(session: session, onClose: close)
+                    .id(session.id)
+                    .transition(.opacity)
+            } else {
+                NavigationStack {
+                    content
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.backdrop)
+                        .toolbar { menu }
                 }
-                .padding(20)
+                .transition(.opacity)
             }
-            .background(Theme.backdrop)
-            .navigationTitle("KnzkLive")
-            .toolbar { menu }
-            .refreshable { await load() }
         }
+        .animation(Theme.spring, value: session?.id)
         .task { await load() }
-        .sheet(isPresented: $isCreating, onDismiss: openPending) { createSheet }
-        .fullScreenCover(item: $session, onDismiss: { Task { await load() } }) { LiveView(session: $0) }
-        .errorAlert($errorMessage)
-    }
-
-    private var startCard: some View {
-        Button { isCreating = true } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 34, weight: .semibold))
-                    .foregroundStyle(Theme.backgroundDeep)
-                    .frame(width: 76, height: 76)
-                    .background(Theme.accent, in: .circle)
-                Spacer(minLength: 56)
-                Text("配信を始める").font(.title.bold()).foregroundStyle(.white)
-                Text("声とコメントで気軽に。画面の共有は、始めたあとからでも切り替えられます")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.75))
-                    .padding(.top, 6)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
-            .background(
-                LinearGradient(
-                    colors: [Color(hex: 0x2C5282), Color(hex: 0x2A4365)], startPoint: .topLeading, endPoint: .bottomTrailing
-                ),
-                in: .rect(cornerRadius: 28)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Theme.border))
-            .contentShape(.rect(cornerRadius: 28))
+        .onChange(of: tenantId) { openUnfinished() }
+        .onChange(of: scenePhase) { _, phase in
+            // Web など別の場所で配信を始めていたら、その配信を開く
+            if phase == .active, session == nil, entries != nil { Task { await load() } }
         }
-        .buttonStyle(PressableStyle())
-        .disabled(entry == nil)
-    }
-
-    private func resumeCard(_ live: Live) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(live.startedAt == nil ? "まだ始めていない配信" : "終了していない配信")
-                    .font(.footnote.bold())
-                    .foregroundStyle(Theme.warning)
-                Text(live.title).font(.headline).lineLimit(2)
-            }
-            Button("配信を再開") { open(LiveSession(live: live, service: service)) }
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(Theme.backgroundDeep)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .card()
     }
 
     @ViewBuilder
-    private var createSheet: some View {
+    private var content: some View {
         if let tenant = entry?.tenant {
             CreateLiveView(tenant: tenant, service: service) { live, announcement in
-                pending = LiveSession(live: live, service: service, announcement: announcement)
-                isCreating = false
+                let session = LiveSession(live: live, service: service, announcement: announcement)
+                open(session)
+                Task { await session.start() }
             }
+        } else if entries != nil {
+            ContentUnavailableView {
+                Label("配信ページがありません", systemImage: "person.crop.rectangle.badge.plus")
+            } description: {
+                Text("Web で配信ページを作ると、ここから配信できます。")
+            } actions: {
+                Link("Web を開く", destination: AppConfig.webURL)
+                Button("読み込み直す") { Task { await load() } }
+            }
+        } else if let errorMessage {
+            ContentUnavailableView {
+                Label("読み込めませんでした", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(errorMessage)
+            } actions: {
+                Button("もう一度試す") { Task { await load() } }
+            }
+        } else {
+            ProgressView()
         }
     }
 
@@ -125,20 +92,32 @@ struct HomeView: View {
         }
     }
 
-    private func openPending() {
-        guard let pending else { return }
-        self.pending = nil
-        open(pending)
+    private func open(_ new: LiveSession) {
+        if let session { Task { await session.close() } }
+        session = new
     }
 
-    private func open(_ session: LiveSession) {
-        self.session = session
-        Task { await session.start() }
+    /// 開くだけで、送信は始めない。アプリを開いただけで声が流れるのを防ぐ
+    private func openUnfinished() {
+        guard session == nil, let live = entry?.recentLive, live.endedAt == nil else { return }
+        open(LiveSession(live: live, service: service))
+    }
+
+    private func close() {
+        session = nil
+        entries = nil
+        Task { await load() }
     }
 
     private func load() async {
+        errorMessage = nil
         do {
-            entries = try await service.tenants()
+            let entries = try await service.tenants()
+            self.entries = entries
+            if tenantId == nil {
+                tenantId = entries.first { $0.recentLive != nil && $0.recentLive?.endedAt == nil }?.tenant.id
+            }
+            openUnfinished()
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {

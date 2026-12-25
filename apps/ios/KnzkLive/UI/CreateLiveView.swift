@@ -5,7 +5,6 @@ struct CreateLiveView: View {
     let service: any LiveService
     let onCreate: (Live, _ announcement: String?) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     // よく使う設定は次の配信にも引き継ぐ
     @AppStorage("lastTitle") private var title = ""
     @AppStorage("lastHashtag") private var hashtag = ""
@@ -30,89 +29,83 @@ struct CreateLiveView: View {
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { scroll in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        titleField.id(Self.titleID)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    titleField.id(Self.titleID)
 
-                        section("サムネイル画像") {
-                            ThumbnailButton(image: thumbnail, url: nil) { thumbnail = $0 }
-                        }
+                    section("サムネイル画像") {
+                        ThumbnailButton(image: thumbnail, url: nil) { thumbnail = $0 }
+                    }
 
-                        VStack(spacing: 0) {
-                            row {
-                                LabeledContent("公開範囲") {
-                                    Picker("公開範囲", selection: $privacy) {
-                                        Text("だれでも").tag(LivePrivacy.everyone)
-                                        Text("ログインした人").tag(LivePrivacy.signedIn)
-                                    }
+                    VStack(spacing: 0) {
+                        row {
+                            LabeledContent("公開範囲") {
+                                Picker("公開範囲", selection: $privacy) {
+                                    Text("だれでも").tag(LivePrivacy.everyone)
+                                    Text("ログインした人").tag(LivePrivacy.signedIn)
                                 }
                             }
-                            if privacy == .signedIn {
-                                Divider()
-                                row { Toggle("自分のフォロワーだけ", isOn: $requiresFollowing) }
-                                Divider()
-                                row { Toggle("自分がフォローしている人だけ", isOn: $requiresFollower) }
+                        }
+                        if privacy == .signedIn {
+                            Divider()
+                            row { Toggle("自分のフォロワーだけ", isOn: $requiresFollowing) }
+                            Divider()
+                            row { Toggle("自分がフォローしている人だけ", isOn: $requiresFollower) }
+                        }
+                        Divider()
+                        row { Toggle("始めたら公開で投稿する", isOn: $announces) }
+                        if announces {
+                            TextField("投稿文", text: $announcement, axis: .vertical)
+                                .font(.subheadline)
+                                .padding([.horizontal, .bottom], 16)
+                        }
+                    }
+                    .card()
+
+                    DisclosureGroup("くわしい設定", isExpanded: $showsDetails) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            row { TextField("説明文", text: $description, axis: .vertical).lineLimit(2...6) }
+                            Divider()
+                            row {
+                                TextField("コメント用ハッシュタグ", text: $hashtag)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
                             }
                             Divider()
-                            row { Toggle("始めたら公開で投稿する", isOn: $announces) }
-                            if announces {
-                                TextField("投稿文", text: $announcement, axis: .vertical)
-                                    .font(.subheadline)
-                                    .padding([.horizontal, .bottom], 16)
-                            }
+                            row { Toggle("センシティブな内容を含む", isOn: $sensitive) }
                         }
                         .card()
-
-                        DisclosureGroup("くわしい設定", isExpanded: $showsDetails) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                row { TextField("説明文", text: $description, axis: .vertical).lineLimit(2...6) }
-                                Divider()
-                                row {
-                                    TextField("コメント用ハッシュタグ", text: $hashtag)
-                                        .textInputAutocapitalization(.never)
-                                        .autocorrectionDisabled()
-                                }
-                                Divider()
-                                row { Toggle("センシティブな内容を含む", isOn: $sensitive) }
-                            }
-                            .card()
-                            .padding(.top, 12)
-                        }
-                        .foregroundStyle(.white)
+                        .padding(.top, 12)
                     }
-                    .padding(20)
-                    .animation(Theme.spring, value: privacy)
-                    .animation(Theme.spring, value: announces)
+                    .foregroundStyle(.white)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .safeAreaInset(edge: .bottom) {
-                    // タイトルが空でも押せるようにして、何が足りないかを伝える
-                    Button {
-                        guard trimmedTitle.isEmpty else { return create() }
-                        withAnimation(Theme.spring) {
-                            isTitleMissing = true
-                            scroll.scrollTo(Self.titleID, anchor: .top)
-                        }
-                        isTitleFocused = true
-                    } label: {
-                        if isCreating { ProgressView().tint(Theme.backgroundDeep) } else { Text("配信を始める") }
-                    }
-                    .buttonStyle(PrimaryStyle())
-                    .disabled(isCreating)
-                    .padding(20)
-                    .background(Theme.backgroundDeep)
-                }
+                .padding(20)
+                .animation(Theme.spring, value: privacy)
+                .animation(Theme.spring, value: announces)
             }
-            .background(Theme.backdrop)
-            .navigationTitle("配信の準備")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                // タイトルが空でも押せるようにして、何が足りないかを伝える
+                Button {
+                    guard trimmedTitle.isEmpty else { return create() }
+                    withAnimation(Theme.spring) {
+                        isTitleMissing = true
+                        scroll.scrollTo(Self.titleID, anchor: .top)
+                    }
+                    isTitleFocused = true
+                } label: {
+                    if isCreating { ProgressView().tint(Theme.backgroundDeep) } else { Text("配信を始める") }
+                }
+                .buttonStyle(PrimaryStyle())
+                .disabled(isCreating)
+                .padding(20)
+                .background(Theme.backgroundDeep)
             }
         }
-        .interactiveDismissDisabled(isCreating)
+        .background(Theme.backdrop)
+        .navigationTitle("配信の準備")
+        .navigationBarTitleDisplayMode(.inline)
         .errorAlert($errorMessage)
         .sensoryFeedback(.error, trigger: isTitleMissing) { _, isMissing in isMissing }
     }

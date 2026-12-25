@@ -3,8 +3,8 @@ import SwiftUI
 /// 配信中の画面。上にサムネイル、中央にコメント、下に操作を置く。
 struct LiveView: View {
     @Bindable var session: LiveSession
+    let onClose: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsMenu = false
@@ -16,8 +16,7 @@ struct LiveView: View {
             if session.isEnded { ended } else { content }
         }
         .animation(Theme.spring, value: session.isEnded)
-        .interactiveDismissDisabled()
-        .sheet(isPresented: $showsMenu) { LiveMenu(session: session, onLeave: leave) }
+        .sheet(isPresented: $showsMenu) { LiveMenu(session: session) }
         .errorAlert($session.errorMessage)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { session.mic.resumeIfNeeded() }
@@ -76,10 +75,15 @@ struct LiveView: View {
     @ViewBuilder
     private var banner: some View {
         if session.connection == .stopped {
-            Button { Task { await session.start() } } label: {
-                Label("マイクで配信を再開", systemImage: "arrow.clockwise")
+            VStack(spacing: 8) {
+                if isLiveElsewhere {
+                    Text("ほかの端末から配信中です。このままコメントを見られます。")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondary)
+                }
+                Button { Task { await session.start() } } label: { Label(startTitle, systemImage: "mic.fill") }
+                    .buttonStyle(PrimaryStyle())
             }
-            .buttonStyle(PrimaryStyle())
         } else if session.needsPublish {
             Button("もう一度公開する", action: session.publishIfNeeded).buttonStyle(PrimaryStyle())
         } else if session.mic.isInterrupted {
@@ -88,6 +92,13 @@ struct LiveView: View {
                 .foregroundStyle(Theme.warning)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var isLiveElsewhere: Bool { session.live.isPushing && !session.hasStarted }
+
+    private var startTitle: String {
+        if isLiveElsewhere { return "この iPhone のマイクに切り替える" }
+        return session.live.startedAt == nil ? "マイクで配信を始める" : "マイクで配信を再開"
     }
 
     private var controls: some View {
@@ -131,18 +142,10 @@ struct LiveView: View {
                 Text("のべ \(sum.formatted()) 人が視聴").foregroundStyle(Theme.secondary)
             }
             Spacer()
-            Button("閉じる") { dismiss() }.buttonStyle(PrimaryStyle())
+            Button("新しい配信へ", action: onClose).buttonStyle(PrimaryStyle())
         }
         .padding(20)
         .transition(.opacity)
-    }
-
-    private func leave() {
-        showsMenu = false
-        Task {
-            await session.close()
-            dismiss()
-        }
     }
 }
 

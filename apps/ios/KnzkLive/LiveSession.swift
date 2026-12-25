@@ -36,6 +36,8 @@ final class LiveSession: Identifiable {
     private(set) var isReceivingComments = false
     private(set) var isUploadingThumbnail = false
     private(set) var isEnded = false
+    /// この端末から送ったことがある
+    private(set) var hasStarted = false
     /// サーバーにはつながったが、視聴者に公開できていない
     private(set) var needsPublish = false
     var errorMessage: String?
@@ -92,6 +94,7 @@ final class LiveSession: Identifiable {
     func start() async {
         guard !isEnded else { return }
         errorMessage = nil
+        hasStarted = true
         source = .microphone
         hasMicrophone = true
         // 効くのはこのアプリが表にいる間だけ
