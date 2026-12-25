@@ -1,7 +1,3 @@
-/**
- * push と push-serverless は同じ HTTP / WebSocket インターフェースを持つので、
- * 共通の挙動は両方に対して同じテストを実行する。
- */
 import { existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,60 +57,30 @@ const signals = async (liveId: number) =>
 const waitForSignal = (liveId: number, action: string) =>
   until(async () => (await signals(liveId)).find(s => s.action === action));
 
-type Agent = {
-  name: string;
-  entry: string;
-  port: number;
-  rtmp: string;
-  dir: string;
-  env: (ffmpeg: string) => Record<string, string>;
-};
+const RTMP = 'rtmp://localhost:1935/live';
+const DIR = '/tmp/knzklive/static/live';
+const port = PORTS.pushServerless;
 
-const agents: Agent[] = [
-  {
-    name: 'push',
-    entry: 'apps/push/dist',
-    port: PORTS.push,
-    rtmp: 'rtmp://srs:1935/live',
-    dir: '/home/node/static/live',
-    env: ffmpeg => ({
-      FFMPEG_BIN: ffmpeg,
-      VIDEO_STORAGE_S3_ID: 'id',
-      VIDEO_STORAGE_S3_SECRET: 'secret',
-      VIDEO_STORAGE_S3_BUCKET: 'video-bucket',
-      VIDEO_STORAGE_S3_ENDPOINT: `${MOCK_URL}/s3`,
-      VIDEO_STORAGE_S3_REGION: 'auto'
-    })
-  },
-  {
-    name: 'push-serverless',
-    entry: 'apps/push-serverless/dist',
-    port: PORTS.pushServerless,
-    rtmp: 'rtmp://localhost:1935/live',
-    dir: '/tmp/knzklive/static/live',
-    env: ffmpeg => ({
-      FFMPEG_PATH: ffmpeg,
-      FFPROBE_PATH: '/usr/bin/ffprobe',
-      SRS_ENDPOINT: MOCK_URL,
-      DISABLE_AUTO_SLEEP: 'true'
-    })
-  }
-];
-
-describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
-  const fake = createFakeFfmpeg(name);
+describe('push-serverless', () => {
+  const fake = createFakeFfmpeg('push-serverless');
   const base = `http://localhost:${port}`;
   const call = (path: string, body: unknown) =>
     request(base, 'POST', path, { body });
-  const isServerless = name === 'push-serverless';
 
   beforeAll(async () => {
     await control('reset', {});
     await control('srs-stream', stats);
-    await startAgent(name, `${entry}/index.js`, port, {
-      ...env(fake.path),
-      ...fake.env
-    });
+    await startAgent(
+      'push-serverless',
+      'apps/push-serverless/dist/index.js',
+      port,
+      {
+        FFMPEG_PATH: fake.path,
+        SRS_ENDPOINT: MOCK_URL,
+        DISABLE_AUTO_SLEEP: 'true',
+        ...fake.env
+      }
+    );
   });
 
   const publish = (id: number, watchToken: string, token: string) =>
@@ -145,11 +111,11 @@ describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
     });
     await waitForSignal(liveId, 'stream:start');
 
-    const low = await fake.waitForRun(`${dir}/${id}/low/stream.m3u8`);
+    const low = await fake.waitForRun(`${DIR}/${id}/low/stream.m3u8`);
     const internalToken = /token=(\w{64})$/.exec(
       low.args[low.args.indexOf('-i') + 1]
     )?.[1];
-    const source = `${rtmp}/${id}?token=${internalToken}`;
+    const source = `${RTMP}/${id}?token=${internalToken}`;
     const inputOptions = [
       '-re',
       '-preset',
@@ -162,31 +128,29 @@ describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
     ];
     expect(
       mask(normalize(low.args), { [source]: '<source>', [id]: '<id>' })
-    ).toMatchSnapshot(`${name}-low`);
+    ).toMatchSnapshot(`push-serverless-low`);
     expect(low.args.slice(0, inputOptions.length)).toEqual(inputOptions);
 
-    const audio = await fake.waitForRun(`${dir}/${id}/audio/stream.m3u8`);
+    const audio = await fake.waitForRun(`${DIR}/${id}/audio/stream.m3u8`);
     expect(
       mask(normalize(audio.args), {
         [source]: '<source>',
         [id]: '<id>'
       })
-    ).toMatchSnapshot(`${name}-audio`);
+    ).toMatchSnapshot(`push-serverless-audio`);
     const pids = [low.pid, audio.pid];
 
-    if (isServerless) {
-      const high = await fake.waitForRun(`${dir}/${id}/high/stream.m3u8`);
-      expect(
-        mask(normalize(high.args), {
-          [source]: '<source>',
-          [id]: '<id>'
-        })
-      ).toMatchSnapshot(`${name}-high`);
-      pids.push(high.pid);
-      expect(await waitForSignal(liveId, 'stream:heartbeat')).toMatchObject({
-        stats
-      });
-    }
+    const high = await fake.waitForRun(`${DIR}/${id}/high/stream.m3u8`);
+    expect(
+      mask(normalize(high.args), {
+        [source]: '<source>',
+        [id]: '<id>'
+      })
+    ).toMatchSnapshot(`push-serverless-high`);
+    pids.push(high.pid);
+    expect(await waitForSignal(liveId, 'stream:heartbeat')).toMatchObject({
+      stats
+    });
 
     // 再生時の認証
     const play = (param: string, stream = id) =>
@@ -198,7 +162,7 @@ describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
     expect((await play(`?token=${token}`, '999999_x')).status).toBe(404);
 
     // サムネイル
-    const put = `/files/${name}.png`;
+    const put = `/files/push-serverless.png`;
     expect(
       await call('/api/externals/v1/thumbnail', {
         liveId,
@@ -217,7 +181,7 @@ describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
         [source]: '<source>',
         [id]: '<id>'
       })
-    ).toMatchSnapshot(`${name}-thumbnail`);
+    ).toMatchSnapshot(`push-serverless-thumbnail`);
 
     await call('/api/v1/on_unpublish', {
       action: 'on_unpublish',
@@ -226,12 +190,10 @@ describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
     });
     await waitForSignal(liveId, 'stream:stop');
     await until(() => !pids.some(isAlive));
-    await until(() => !existsSync(`${dir}/${id}`));
-    if (isServerless) {
-      expect(await recorded('/api/v1/clients/client1')).toMatchObject([
-        { method: 'DELETE' }
-      ]);
-    }
+    await until(() => !existsSync(`${DIR}/${id}`));
+    expect(await recorded('/api/v1/clients/client1')).toMatchObject([
+      { method: 'DELETE' }
+    ]);
   });
 
   it('server に拒否されたトークンでは配信できない', async () => {
@@ -287,7 +249,7 @@ describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
     const ws = await connect(`${path}/77?token=push&watchToken=watch`);
     await ws.next(m => m.type === 'ready');
     const run = await fake.waitForRun('pipe:0');
-    expect(mask(run.args, {})).toMatchSnapshot(`${name}-browser`);
+    expect(mask(run.args, {})).toMatchSnapshot(`push-serverless-browser`);
 
     ws.socket.send(Buffer.from('first-'));
     ws.socket.send(Buffer.from('second'));
@@ -300,102 +262,30 @@ describe.each(agents)('$name', ({ name, entry, port, rtmp, dir, env }) => {
     await until(() => !isAlive(run.pid));
   });
 
-  if (isServerless) {
-    it('stream-watch は SRS の FLV をそのまま中継する', async () => {
-      const srs = http.createServer((req, res) => {
-        if (req.url !== '/streaming/live/5_watch.flv?token=ok') {
-          res.writeHead(401);
-          return res.end();
-        }
-        res.write('FLV-1');
-        setTimeout(() => res.end('FLV-2'), 100);
-      });
-      await new Promise<void>(resolve => srs.listen(8080, resolve));
-      try {
-        const path = `ws://localhost:${port}/api/externals/websocket/v1/stream-watch/5?watchToken=watch`;
-        const ok = await connect(`${path}&token=ok`);
-        await until(() => ok.isClosed());
-        expect(ok.messages.join('')).toBe('FLV-1FLV-2');
-
-        const ng = await connect(`${path}&token=ng`);
-        expect(await ng.next(() => true)).toEqual({
-          error: 'Failed to connect: 401'
-        });
-      } finally {
-        srs.close();
+  it('stream-watch は SRS の FLV をそのまま中継する', async () => {
+    const srs = http.createServer((req, res) => {
+      if (req.url !== '/streaming/live/5_watch.flv?token=ok') {
+        res.writeHead(401);
+        return res.end();
       }
+      res.write('FLV-1');
+      setTimeout(() => res.end('FLV-2'), 100);
     });
-  } else {
-    it('録画を結合してアップロードし、結果を server に伝える', async () => {
-      const { liveId, watchToken, token } = await issueToken();
-      const id = `${liveId}_${watchToken}`;
-      const act = (action: string, extra = {}) =>
-        call('/api/externals/v1/action', {
-          liveId,
-          action,
-          serverToken: SERVER_TOKEN,
-          ...extra
-        });
-      const chunk = `/home/node/persistent/${id}/chunks/`;
+    await new Promise<void>(resolve => srs.listen(8080, resolve));
+    try {
+      const path = `ws://localhost:${port}/api/externals/websocket/v1/stream-watch/5?watchToken=watch`;
+      const ok = await connect(`${path}&token=ok`);
+      await until(() => ok.isClosed());
+      expect(ok.messages.join('')).toBe('FLV-1FLV-2');
 
-      await act('start', { isRecording: true });
-      for (let i = 0; i < 2; i++) {
-        await publish(liveId, watchToken, token);
-        const run = await fake.waitForRun(chunk, i);
-        const source = run.args[run.args.indexOf('-i') + 1];
-        const seconds = run.args[run.args.indexOf('-t') + 1];
-        expect(Number(seconds)).toBeGreaterThan(3590);
-        expect(
-          mask(
-            normalize(run.args.map(a => (a === seconds ? '<seconds>' : a))),
-            {
-              [source]: '<source>',
-              [id]: '<id>'
-            }
-          )
-        ).toMatchSnapshot('push-recording');
-        await until(() => existsSync(run.args.at(-1)!));
-        // ダミーの mp4 を書き終えるのを待つ
-        await new Promise(r => setTimeout(r, 1500));
-        if (i === 0) {
-          await call('/api/v1/on_unpublish', {
-            action: 'on_unpublish',
-            stream: id,
-            param: ''
-          });
-          await until(() => !isAlive(run.pid));
-        }
-      }
-
-      await act('end');
-      await waitForSignal(liveId, 'record:processing');
-      const done = (await waitForSignal(liveId, 'record:done')) as unknown as {
-        recordingKey: string;
-        fileSize: string;
-      };
-      expect(done.recordingKey).toMatch(
-        new RegExp(`^video_original/${liveId}_[0-9a-f]{64}/recording\\.mp4$`)
-      );
-      const [put] = await recorded(`/s3/video-bucket/${done.recordingKey}`);
-      expect(put.headers).toMatchObject({
-        'content-type': 'video/mp4',
-        'x-amz-acl': 'private',
-        'content-length': done.fileSize
+      const ng = await connect(`${path}&token=ng`);
+      expect(await ng.next(() => true)).toEqual({
+        error: 'Failed to connect: 401'
       });
-      expect(put.headers).not.toHaveProperty('content-encoding');
-      const file = Buffer.from(put.bodyBase64, 'base64');
-      expect(file.length).toBe(Number(done.fileSize));
-      expect(file.subarray(4, 8).toString()).toBe('ftyp');
-
-      const merge = await fake.waitForRun(`${id}/recording.mp4`);
-      expect(
-        mask(normalize(merge.args), {
-          [id]: '<id>'
-        })
-      ).toMatchSnapshot('push-merge');
-      await until(() => !existsSync(`/home/node/persistent/${id}`));
-    });
-  }
+    } finally {
+      srs.close();
+    }
+  });
 });
 
 afterAll(stopAll);

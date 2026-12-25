@@ -38,7 +38,7 @@ For create the development environment, Please see [docs/dev/create-development.
 
 - apps
   - [video](./apps/video/README.md) - KnzkLive Video Agent (KnzkVideo): A server that convert and provide recorded video.
-  - [push](./apps/push/README.md) - KnzkLive Push Agent: A server that manage video authentication and convert video.
+  - [push-serverless](./apps/push-serverless/README.md) - KnzkLive Push Agent: A server that manage video authentication and convert video.
   - [server](./apps/server/README.md) - KnzkLive Server: A server that provides API.
   - [web](./apps/web/README.md) - KnzkLive Web: A web client built with Next.js.
 - packages

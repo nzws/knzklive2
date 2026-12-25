@@ -40,15 +40,6 @@ jobs:
       - run: echo $GHCR_TOKEN | docker login ghcr.io -u $GHCR_USER --password-stdin
       - run: docker push ghcr.io/nzws/knzklive2-server:$TAG-arm64
 
-  push-build-and-publish:
-    executor: arm
-    steps:
-      - attach_workspace:
-          at: ~/project
-      - run: docker build -t ghcr.io/nzws/knzklive2-push:$TAG-arm64 -f ./apps/push/Dockerfile .
-      - run: echo $GHCR_TOKEN | docker login ghcr.io -u $GHCR_USER --password-stdin
-      - run: docker push ghcr.io/nzws/knzklive2-push:$TAG-arm64
-
   video-build-and-publish:
     executor: arm
     steps:
@@ -72,12 +63,6 @@ workflows:
           requires:
             - setup
 
-      - push-build-and-publish:
-          pre-steps:
-            - run: echo 'export TAG=staging' >> "$BASH_ENV"
-          requires:
-            - setup
-
       - video-build-and-publish:
           pre-steps:
             - run: echo 'export TAG=staging' >> "$BASH_ENV"
@@ -92,12 +77,6 @@ workflows:
               only: production
 
       - server-build-and-publish:
-          pre-steps:
-            - run: echo 'export TAG=latest' >> "$BASH_ENV"
-          requires:
-            - setup
-
-      - push-build-and-publish:
           pre-steps:
             - run: echo 'export TAG=latest' >> "$BASH_ENV"
           requires:

@@ -11,7 +11,6 @@ export const PORTS = {
   web: port('E2E_WEB_PORT', 13000),
   mock: port('E2E_MOCK_PORT', 18090),
   mockTls: port('E2E_MOCK_TLS_PORT', 18443),
-  push: port('E2E_PUSH_PORT', 18000),
   pushServerless: port('E2E_PUSH_SERVERLESS_PORT', 18001),
   video: port('E2E_VIDEO_PORT', 18002)
 };

@@ -8139,32 +8139,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"push@workspace:apps/push":
-  version: 0.0.0-use.local
-  resolution: "push@workspace:apps/push"
-  dependencies:
-    "@aspida/fetch": "npm:1.14.0"
-    "@aws-sdk/client-s3": "npm:3.1197.0"
-    "@koa/bodyparser": "npm:6.1.0"
-    "@koa/router": "npm:16.0.0"
-    "@sentry/node": "npm:11.29.0"
-    "@tsconfig/node26": "npm:26.0.2"
-    "@types/koa": "npm:3.0.6"
-    "@types/koa-logger": "npm:3.1.5"
-    "@types/node": "npm:26.6.12"
-    "@types/ws": "npm:8.18.2"
-    ajv: "npm:8.20.0"
-    api-types: "workspace:^"
-    aspida: "npm:1.14.0"
-    ffmpeg-static: "npm:5.3.0"
-    jose: "npm:6.3.1"
-    koa: "npm:3.3.1"
-    koa-logger: "npm:4.0.0"
-    typescript: "npm:7.1.2"
-    ws: "npm:8.23.4"
-  languageName: unknown
-  linkType: soft
-
 "qs@npm:^6.5.2":
   version: 6.11.1
   resolution: "qs@npm:6.11.1"
