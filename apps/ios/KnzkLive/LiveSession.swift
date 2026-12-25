@@ -33,8 +33,10 @@ final class LiveSession: Identifiable {
     private(set) var users: [Int: User] = [:]
     private(set) var viewers: ViewerCount?
     private(set) var connection = Connection.stopped {
-        didSet { alertOutage(from: oldValue) }
+        didSet { noticeOutage(from: oldValue) }
     }
+    /// 配信できていたのに切れて、つなぎ直している
+    private(set) var isReconnecting = false
     private(set) var isReceivingComments = false
     private(set) var isUploadingThumbnail = false
     private(set) var isEnded = false
@@ -180,12 +182,13 @@ final class LiveSession: Identifiable {
         if connection == .live { publishIfNeeded() }
     }
 
-    private func alertOutage(from old: Connection) {
+    private func noticeOutage(from old: Connection) {
         guard connection != old else { return }
+        // 自分で切り替えている間は、途切れても知らせない
+        isReconnecting = connection == .connecting && old == .live && !isSwitching
         switch connection {
         case .live: outage.recovered()
-        // 自分で切り替えている間は、途切れても知らせない
-        case .connecting: if old == .live, !isSwitching { outage.disconnected() }
+        case .connecting: if isReconnecting { outage.disconnected() }
         case .stopped: outage.stopped()
         }
     }
