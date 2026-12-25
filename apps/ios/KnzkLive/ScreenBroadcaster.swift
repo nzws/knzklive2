@@ -255,12 +255,27 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
                 for await sample in output.video.stream { encoder.encode(sample) }
             },
             Task.detached(priority: .userInitiated) {
-                for await sample in output.appAudio.stream { await mixer.append(sample, track: 0) }
+                await Self.mix(output.appAudio.stream, into: mixer, track: 0)
             },
             Task.detached(priority: .userInitiated) {
-                for await sample in output.microphone.stream { await mixer.append(sample, track: 1) }
+                await Self.mix(output.microphone.stream, into: mixer, track: 1)
             }
         ]
+    }
+
+    private nonisolated static func mix(
+        _ samples: AsyncStream<CMSampleBuffer>,
+        into mixer: MediaMixer,
+        track: UInt8
+    ) async {
+        let interleaver = AudioInterleaver()
+        for await sample in samples {
+            if let audio = interleaver.convert(sample) {
+                await mixer.append(audio.buffer, when: audio.time, track: track)
+            } else {
+                await mixer.append(sample, track: track)
+            }
+        }
     }
 
     // MARK: 送信
