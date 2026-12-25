@@ -87,6 +87,10 @@ struct HomeView: View {
             #if DEBUG
             if store.account == nil { Button("開発用を終わる") { store.endDemo() } }
             #endif
+            Section {
+                // ただのバージョン表示に見せておく
+                Button(AppConfig.version) { Task { try? await switchHiddenIcon() } }
+            }
         } label: {
             Label("アカウント", systemImage: "person.crop.circle")
         }

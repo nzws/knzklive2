@@ -97,15 +97,9 @@ struct SignInView: View {
         withAnimation(.spring(duration: 0.7, bounce: 0)) { isRevealed = true }
     }
 
-    /// 隠し機能。ロゴに触れるたびに、アイコンをいつものロゴとキャラクターで入れ替える
     private func switchIcon() {
-        let application = UIApplication.shared
-        guard application.supportsAlternateIcons else { return }
-        let name = application.alternateIconName == nil ? "AppIconCharacter" : nil
         Task {
-            do {
-                try await application.setAlternateIconName(name)
-            } catch {
+            do { try await switchHiddenIcon() } catch {
                 errorMessage = "アイコンを変更できませんでした: \(error.localizedDescription)"
             }
         }
