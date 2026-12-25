@@ -6,6 +6,7 @@ import { useAPIError } from './api/use-api-error';
 import { VideoUrls } from 'api-types/api/v1/videos/_liveId@number';
 import type { HlsConfig } from 'hls.js';
 import { useLocalStorage } from 'react-use';
+import { attachLiveBuffer } from '../live-buffer';
 
 export enum LivePlayType {
   FlvWs = 'flvWs',
@@ -41,6 +42,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
   url?: UrlType<T>
 ) => {
   const mpegtsPlayerRef = useRef<Mpegts.Player | undefined>(undefined);
+  const liveBufferRef = useRef<ReturnType<typeof attachLiveBuffer>>(undefined);
   const hlsPlayerRef = useRef<Hls | undefined>(undefined);
   const [playType, setPlayType] = useLocalStorage<PlayType<T>>(
     `knzklive-${entityType}-play-type`
@@ -56,16 +58,30 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     }
   }, [videoTagRef]);
 
+  /** 最新の位置まで飛ばす */
+  const seekToLive = useCallback(() => {
+    const video = videoTagRef.current;
+    if (liveBufferRef.current) {
+      liveBufferRef.current.seekToLive();
+    } else if (video?.buffered.length) {
+      video.currentTime = video.buffered.end(video.buffered.length - 1) - 2;
+    }
+  }, [videoTagRef]);
+
+  const destroyFlv = useCallback(() => {
+    liveBufferRef.current?.destroy();
+    liveBufferRef.current = undefined;
+    mpegtsPlayerRef.current?.destroy();
+    mpegtsPlayerRef.current = undefined;
+  }, []);
+
   const handleFlv = useCallback(
     async (playType: LivePlayType, url: string) => {
       if (!videoTagRef.current) {
         return;
       }
 
-      if (mpegtsPlayerRef.current) {
-        mpegtsPlayerRef.current.destroy();
-        mpegtsPlayerRef.current = undefined;
-      }
+      destroyFlv();
 
       try {
         const Mpegts = mpegtsInterface || (await import('mpegts.js')).default;
@@ -75,25 +91,13 @@ export const useVideoStream = <T extends 'live' | 'video'>(
           throw new FlvNotSupportedError();
         }
 
-        let flvConfig: Partial<Mpegts.Config> = {
+        // 遅れの調整は attachLiveBuffer で行うので、mpegts.js 側の機能は使わない
+        const flvConfig: Partial<Mpegts.Config> = {
           enableWorker: true,
-          autoCleanupSourceBuffer: true,
-          liveBufferLatencyChasing: true,
-          liveBufferLatencyMinRemain: 0.2,
           enableWorkerForMSE: true,
-          liveBufferLatencyChasingOnPaused: true,
-          liveSync: true
+          enableStashBuffer: false,
+          autoCleanupSourceBuffer: true
         };
-
-        const isLowLatency = LowLatency.includes(playType);
-        if (isLowLatency) {
-          flvConfig = {
-            ...flvConfig,
-            enableStashBuffer: false,
-            liveBufferLatencyMaxLatency: 3,
-            liveSyncTargetLatency: 0.5
-          };
-        }
 
         const player = Mpegts.createPlayer(
           {
@@ -107,6 +111,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
 
         player.attachMediaElement(videoTagRef.current);
         player.load();
+        liveBufferRef.current = attachLiveBuffer(videoTagRef.current);
       } catch (e) {
         if (e instanceof FlvNotSupportedError) {
           throw e;
@@ -115,7 +120,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
         setError(e);
       }
     },
-    [videoTagRef]
+    [videoTagRef, destroyFlv]
   );
 
   const handleHls = useCallback(
@@ -282,10 +287,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     }
 
     return () => {
-      if (mpegtsPlayerRef.current) {
-        mpegtsPlayerRef.current.destroy();
-        mpegtsPlayerRef.current = undefined;
-      }
+      destroyFlv();
       if (hlsPlayerRef.current) {
         hlsPlayerRef.current.destroy();
         hlsPlayerRef.current = undefined;
@@ -299,6 +301,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     videoTagRef,
     url,
     playType,
+    destroyFlv,
     handleFlv,
     handleHls,
     entityType,
@@ -309,6 +312,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     playType,
     setPlayType,
     play,
+    seekToLive,
     handleToLowerQuality
   } as const;
 };
