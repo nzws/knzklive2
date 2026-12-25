@@ -71,6 +71,17 @@ test('応答を読み込み、リダイレクトは追わない', async () => {
   });
 });
 
+test('maxBytes が 0 なら本文を読まない', async () => {
+  stub(() => new undici.Response('x'.repeat(11)));
+  const res = await externalFetch(
+    'https://example.com/',
+    { redirect: 'follow' },
+    { maxBytes: 0 }
+  );
+  expect(res).toMatchObject({ ok: true, body: Buffer.alloc(0) });
+  expect(fetch.mock.lastCall?.[1]).toMatchObject({ redirect: 'follow' });
+});
+
 test('大きすぎる応答は途中で打ち切る', async () => {
   stub(() => new undici.Response('x'.repeat(11)));
   await expect(

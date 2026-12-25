@@ -39,7 +39,7 @@ const api = async (req: NextApiRequest, res: NextApiResponse) => {
     if (user.avatarUrl) {
       const { ok, body } = await externalFetch(
         user.avatarUrl,
-        {},
+        { redirect: 'follow' },
         { maxBytes: 1024 * 1024 * 5 }
       );
       if (!ok) {

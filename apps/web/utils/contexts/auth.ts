@@ -100,7 +100,8 @@ export const useAuthInProvider = (): Returns => {
       );
       try {
         // ポップアップブロックを避けるため、クリックされたらすぐに開く
-        const signInWindow = new NewWindow('sign-in-window');
+        // 前回のウィンドウが残っていても、今回の情報を引き継ぐ新しいものにする
+        const signInWindow = new NewWindow(`sign-in-${state}`);
         signInWindow.navigate(
           type === SignInType.Mastodon
             ? client.v1.auth.mastodon.login.$path({ query: { domain, state } })

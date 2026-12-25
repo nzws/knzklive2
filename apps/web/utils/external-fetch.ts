@@ -90,19 +90,27 @@ const readBody = async (response: Response, maxBytes: number) => {
   return Buffer.concat(chunks);
 };
 
-/** 利用者が指定した外部のサーバーへのリクエスト */
+/**
+ * 利用者が指定した外部のサーバーへのリクエスト
+ *
+ * リダイレクト先にも同じ接続先の確認が行われる。maxBytes が 0 のときは本文を読まない
+ */
 export const externalFetch = async (
   url: string,
   init: RequestInit = {},
   { timeout = TIMEOUT, maxBytes = MAX_BYTES } = {}
 ) => {
   const response = await fetch(url, {
-    ...init,
     redirect: 'error',
+    ...init,
     signal: AbortSignal.timeout(timeout),
     dispatcher
   });
-  const body = await readBody(response, maxBytes);
+  if (maxBytes === 0) {
+    await response.body?.cancel();
+  }
+  const body =
+    maxBytes === 0 ? Buffer.alloc(0) : await readBody(response, maxBytes);
 
   return {
     ok: response.ok,

@@ -391,7 +391,10 @@ describe('公開範囲', () => {
       token: viewer.token,
       body: { mastodonToken: `token-${follower.name}` }
     });
-    expect(check.body).toEqual({ success: false });
+    expect(check).toMatchObject({
+      status: 401,
+      body: { errorCode: 'unauthorized' }
+    });
     expect(
       await recorded(`/host/${MASTODON}/api/v1/accounts/relationships`)
     ).toEqual([]);

@@ -118,11 +118,12 @@ export const postV1LivesCheckRelation: APIRoute<
 
     const domain = user.account.split('@')[1];
 
-    // 本人がログインしたときのトークンでなければ、リレーションを確認できない
+    // 本人がログインしたときのトークンでなければ、ログインし直してもらう
     const token = mastodonToken || misskeyToken;
     if (token && (await providerToken.getUserId(domain, token)) !== user.id) {
+      ctx.status = 401;
       ctx.body = {
-        success: false
+        errorCode: 'unauthorized'
       };
       return;
     }

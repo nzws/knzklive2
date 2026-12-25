@@ -33,8 +33,11 @@ const run = async () => {
         account: values.account,
         createTenant: values['create-tenant']
       });
-    default:
+    case undefined:
       console.log(usage);
+      return;
+    default:
+      throw new Error(`Unknown command: ${positionals[0]}\n\n${usage}`);
   }
 };
 

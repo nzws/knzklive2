@@ -36,6 +36,33 @@ describe('mastodon', () => {
     ]);
   });
 
+  it('同時にログインを始めても、同じクライアントを使う', async () => {
+    const domain = `${uniqueName('m')}.example.com`;
+    const start = async () => {
+      const res = await api('GET', loginUrl('mastodon', domain));
+      return new URL(res.headers.get('location') || '').searchParams.get(
+        'client_id'
+      );
+    };
+    const ids = await Promise.all([start(), start(), start()]);
+    const [{ clientId }] = await sql(
+      'SELECT "clientId" FROM "AuthProvider" WHERE domain = $1',
+      [domain]
+    );
+    expect(ids).toEqual([clientId, clientId, clientId]);
+  });
+
+  it('認可画面で拒否した場合はフロントエンドへ知らせる', async () => {
+    const res = await api(
+      'GET',
+      `/v1/auth/mastodon/callback/${MASTODON}?error=access_denied&error_description=denied&state=${STATE}`
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(
+      `${MOCK_URL}/auth/callback?error=access_denied`
+    );
+  });
+
   it('コールバックはフロントエンドへ code を渡す', async () => {
     const res = await api(
       'GET',

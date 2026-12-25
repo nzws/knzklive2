@@ -11,15 +11,19 @@ const schema: JSONSchemaType<Params> = {
   properties: {
     code: {
       type: 'string',
-      minLength: 1
+      minLength: 1,
+      nullable: true
+    },
+    error: {
+      type: 'string',
+      nullable: true
     },
     state: {
       type: 'string',
       pattern: STATE_PATTERN
     }
   },
-  required: ['code', 'state'],
-  additionalProperties: false
+  required: ['state']
 };
 
 export const v1AuthMastodonCallback: APIRoute<'domain', Params> = ctx => {
@@ -29,6 +33,12 @@ export const v1AuthMastodonCallback: APIRoute<'domain', Params> = ctx => {
     ctx.body = {
       errorCode: 'invalid_request'
     };
+    return;
+  }
+
+  if (!query.code) {
+    // 認可画面で拒否した場合など
+    ctx.redirect(`${frontendUrl}/auth/callback?error=access_denied`);
     return;
   }
 

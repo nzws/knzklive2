@@ -218,13 +218,11 @@ export class AuthMastodon extends AuthProvider {
 
     console.log(`Created client for ${this.domain}`);
 
-    await authProviders.createClient(
+    return authProviders.createClient(
       this.domain,
       body.client_id,
       body.client_secret,
       this.redirectUrl
     );
-
-    return { clientId: body.client_id, clientSecret: body.client_secret };
   }
 }

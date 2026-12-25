@@ -333,6 +333,20 @@ test.describe('視聴制限', () => {
     await expect(heading).toBeVisible();
     await expect(page.getByText(/ログインが必要 \(/)).toBeVisible();
   });
+
+  test('サーバーのトークンが使えないときはログインし直してもらう', async ({
+    page,
+    context
+  }) => {
+    const streamer = await loginAsStreamer();
+    const live = await startedLive(streamer, {
+      privacy: 'Private',
+      config: { isRequiredFollowing: true }
+    });
+    await signInAs(context, { ...(await login()), name: 'unknown' });
+    await page.goto(liveUrl(streamer, live));
+    await expect(page.getByText('ログアウトしました')).toBeVisible();
+  });
 });
 
 test.describe('再生', () => {

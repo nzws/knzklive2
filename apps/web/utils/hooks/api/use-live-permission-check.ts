@@ -1,10 +1,11 @@
+import { HTTPError } from '@aspida/fetch';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ToastId, useToast } from '@chakra-ui/react';
 import { useIntl } from 'react-intl';
 import { LiveInitializePublicProps } from 'api-types/api/v1/lives/find/_slug@string/_idInTenant@number';
 import { client } from '~/utils/api/client';
 import { useAuth } from '../use-auth';
-import { useAPIError } from './use-api-error';
+import { getAPIError, useAPIError } from './use-api-error';
 
 export const useLivePermissionCheck = (
   liveId: number | undefined,
@@ -13,7 +14,7 @@ export const useLivePermissionCheck = (
   const toast = useToast();
   const intl = useIntl();
   const toastIdRef = useRef<ToastId | undefined>(undefined);
-  const { headers, misskeyToken, mastodonToken } = useAuth();
+  const { headers, misskeyToken, mastodonToken, refresh } = useAuth();
   const [allow, setAllow] = useState(initializeData.isAccessible);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
@@ -36,9 +37,17 @@ export const useLivePermissionCheck = (
 
       return body.success;
     } catch (e) {
+      if (
+        e instanceof HTTPError &&
+        e.response.status === 401 &&
+        (await getAPIError(e))?.errorCode === 'unauthorized'
+      ) {
+        await refresh?.();
+        return false;
+      }
       setError(e);
     }
-  }, [headers, liveId, mastodonToken, misskeyToken]);
+  }, [headers, liveId, mastodonToken, misskeyToken, refresh]);
 
   const check = useCallback(async () => {
     try {

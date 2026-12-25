@@ -1,7 +1,8 @@
 export type Methods = {
   get: {
     query: {
-      code: string;
+      code?: string;
+      error?: string;
       state: string;
     };
 

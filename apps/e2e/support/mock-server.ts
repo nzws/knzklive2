@@ -57,7 +57,19 @@ const handleFediverse = (
   switch (`${req.method} ${req.path.replace(`/host/${host}`, '')}`) {
     // Mastodon
     case 'POST /api/v1/apps':
-      return [200, { client_id: 'client-id', client_secret: 'client-secret' }];
+      // 登録のたびに別のクライアントになる
+      return [
+        200,
+        {
+          client_id: [
+            'client-id',
+            requests.filter(r => r.path === req.path).length
+          ]
+            .filter(v => v !== 1)
+            .join('-'),
+          client_secret: 'client-secret'
+        }
+      ];
     case 'POST /oauth/token': {
       const name = /^code-(.+)$/.exec(body.code || '')?.[1];
       return name

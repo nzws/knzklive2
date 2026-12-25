@@ -53,7 +53,11 @@ const post = async (
 
   // user: は配信者が URL を指定したもの
   return name.startsWith('user:')
-    ? externalFetch(url, init, { timeout })
+    ? externalFetch(
+        url,
+        { ...init, redirect: 'follow' },
+        { timeout, maxBytes: 0 }
+      )
     : fetch(url, { ...init, signal: AbortSignal.timeout(timeout) });
 };
 
