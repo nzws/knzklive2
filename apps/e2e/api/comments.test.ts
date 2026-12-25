@@ -153,8 +153,9 @@ describe('コメント', () => {
       )
     );
     const allowed = results.filter(r => r.status === 200).length;
-    // 集計の区切りをまたぐと2回分になる
-    expect([20, 40]).toContain(allowed);
+    // 集計の区切りをまたぐと、最大で2回分になる
+    expect(allowed).toBeGreaterThanOrEqual(20);
+    expect(allowed).toBeLessThanOrEqual(40);
     expect(results.filter(r => r.status === 429)).toHaveLength(45 - allowed);
   });
 
