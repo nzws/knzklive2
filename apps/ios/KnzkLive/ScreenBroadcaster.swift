@@ -4,6 +4,7 @@ import HaishinKit
 import RTMPHaishinKit
 import ScreenCaptureKit
 import UIKit
+import UserNotifications
 import VideoToolbox
 
 /// 画面の取り込みから RTMP 送信までをまとめて受け持つ。
@@ -54,11 +55,19 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             errorMessage = "サーバーの URL とストリームキーを確認してください。"
             return
         }
-        let picker = SCContentSharingPicker.shared
         self.settings = settings
         publishURL = url
         state = .picking
+        Task {
+            // 裏で配信が終わったことを知らせるため。断られても配信はできる
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            guard state == .picking else { return }
+            presentPicker()
+        }
+    }
 
+    private func presentPicker() {
+        let picker = SCContentSharingPicker.shared
         var configuration = SCContentSharingPickerConfiguration()
         configuration.showsMicrophoneControl = true
         picker.defaultConfiguration = configuration
@@ -117,6 +126,8 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
             try await stream.startCapture()
             guard state == .starting else { return }
 
+            // 効くのはこのアプリが表にいる間だけ。裏での自動ロックは端末の設定に従う
+            UIApplication.shared.isIdleTimerDisabled = true
             log.write("取り込み開始 (マイク: \(useMicrophone ? "オン" : "オフ"))")
             state = .connecting
             startMonitoring()
@@ -133,11 +144,25 @@ final class ScreenBroadcaster: NSObject, ObservableObject {
         errorMessage = message
         log.write(message)
         guard state != .idle, state != .stopping else { return }
+        notifyEnded(message)
         state = .stopping
         Task { await tearDown() }
     }
 
+    /// 他のアプリを使っている間やロック中に配信が終わったことを知らせる
+    private func notifyEnded(_ message: String) {
+        guard UIApplication.shared.applicationState != .active else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "配信を終了しました"
+        content.body = message
+        content.sound = .default
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: "broadcast-ended", content: content, trigger: nil)
+        )
+    }
+
     private func tearDown() async {
+        UIApplication.shared.isIdleTimerDisabled = false
         let picker = SCContentSharingPicker.shared
         picker.remove(self)
         picker.isActive = false
@@ -414,7 +439,8 @@ extension ScreenBroadcaster: SCContentSharingPickerObserver, SCStreamDelegate {
             guard let current = self.stream, ObjectIdentifier(current) == identifier else { return }
             self.stream = nil
             if code == SCStreamError.Code.userStopped.rawValue {
-                self.stop()
+                // ロックしたときも、iOS の画面から止めたときも、同じ番号で届く
+                self.fail("画面がロックされたか、iOS の画面から停止されました。")
             } else {
                 self.fail("取り込みが止まりました (\(code)): \(error.localizedDescription)")
             }
