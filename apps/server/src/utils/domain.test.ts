@@ -5,6 +5,7 @@ test.each([
   ['example.com', 'example.com'],
   [' Example.COM ', 'example.com'],
   ['example.com.', 'example.com'],
+  ['example.com。', 'example.com'],
   ['https://example.com/@user?a=b', 'example.com'],
   ['@user@example.com', 'example.com'],
   ['user@example.com', 'example.com'],

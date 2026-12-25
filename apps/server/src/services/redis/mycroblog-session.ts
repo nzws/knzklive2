@@ -63,9 +63,15 @@ export class MycroblogSession {
   }
 
   async revoke(secret: string) {
-    const tokens = await this.load(secret);
-    await redis.del(this.getKey(secret));
-    await this.auth.revokeToken(tokens.refreshToken);
+    // 更新と重なっても、どちらかが最後のトークンを取り消せるように、読み込みと削除を同時に行う
+    const key = this.getKey(secret);
+    const [[, data] = []] =
+      (await redis.multi().get(key).del(key).exec()) || [];
+    if (typeof data !== 'string') {
+      return;
+    }
+
+    await this.auth.revokeToken(this.decrypt(secret, data).refreshToken);
   }
 
   private async refresh(secret: string) {
@@ -77,14 +83,18 @@ export class MycroblogSession {
 
     try {
       const tokens = await this.auth.refreshTokens(current.refreshToken);
-      // 更新中にログアウトしていたら、保存し直さない
-      await redis.set(
+      const saved = await redis.set(
         this.getKey(secret),
         this.encrypt(secret, tokens),
         'EX',
         sessionExpire,
         'XX'
       );
+      if (!saved) {
+        // 更新中にログアウトしたので、新しいトークンも取り消す
+        await this.auth.revokeToken(tokens.refreshToken);
+        throw new ReauthorizationRequiredError();
+      }
 
       return tokens.accessToken;
     } catch (e) {

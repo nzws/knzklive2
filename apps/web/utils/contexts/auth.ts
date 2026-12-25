@@ -13,7 +13,7 @@ import { ServerType, UserPrivate } from 'api-types/common/types';
 import { NewWindow } from '../../utils/new-window';
 import { client } from '../api/client';
 import { createCodeVerifier, getCodeChallenge } from '../pkce';
-import { useAPIError } from '../hooks/api/use-api-error';
+import { getAPIError, useAPIError } from '../hooks/api/use-api-error';
 
 type SignInResponse = { code: string; state: string; domain: string };
 
@@ -328,7 +328,24 @@ export const useAuthInProvider = (): Returns => {
       }
     } catch (e) {
       console.warn(e);
+      const errorCode = (await getAPIError(e))?.errorCode;
       if (discardIfChanged()) {
+        return;
+      }
+      // 相手のサーバーが一時的に落ちているだけなら連携は残し、次に開いたときに試し直す
+      if (
+        externalAccount?.type === 'mycroblog' &&
+        errorCode !== 'user_not_found'
+      ) {
+        setRequiredRefresh(false);
+        toast({
+          title: intl.formatMessage({ id: 'toast.api-error.title' }),
+          description: intl.formatMessage({
+            id: 'auth.toast.server-unavailable'
+          }),
+          status: 'error',
+          isClosable: true
+        });
         return;
       }
     }
@@ -341,7 +358,9 @@ export const useAuthInProvider = (): Returns => {
     misskeyToken,
     mycroblogToken,
     setToken,
-    handleForceUpdateToken
+    handleForceUpdateToken,
+    toast,
+    intl
   ]);
 
   useEffect(() => {

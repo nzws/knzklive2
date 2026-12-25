@@ -48,10 +48,16 @@ const Page: NextPage = () => {
     }
   }, [query.error]);
 
-  if (query.error === 'unsupported_server') {
+  const errorMessage =
+    query.error === 'unsupported_server'
+      ? 'auth.unsupported-server'
+      : query.error === 'server_not_found'
+        ? 'api-error.server_not_found'
+        : undefined;
+  if (errorMessage) {
     return (
       <Center width="100vw" height="100vh" padding={6}>
-        <Text>{intl.formatMessage({ id: 'auth.unsupported-server' })}</Text>
+        <Text>{intl.formatMessage({ id: errorMessage })}</Text>
       </Center>
     );
   }

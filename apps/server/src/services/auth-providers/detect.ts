@@ -58,8 +58,9 @@ const getNodeInfo = async (domain: string) => {
   const response = await fetchJson(url);
   const links = (response?.body as NodeInfoLinks)?.links;
   const href = Array.isArray(links)
-    ? links.find(link => link?.rel?.includes('nodeinfo.diaspora.software/ns/'))
-        ?.href
+    ? links.find(link =>
+        String(link?.rel).includes('nodeinfo.diaspora.software/ns/')
+      )?.href
     : undefined;
   const host = getHost(href || response?.location, url);
 

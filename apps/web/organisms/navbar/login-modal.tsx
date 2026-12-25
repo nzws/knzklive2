@@ -52,7 +52,7 @@ const LoginForm: FC<Pick<Props, 'onClose'>> = ({ onClose }) => {
   const intl = useIntl();
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [domain, setDomain] = useState('');
-  const { server, errorCode, isChecking } = useLoginServer(domain);
+  const { server, errorCode, isChecking, retry } = useLoginServer(domain);
 
   useEffect(() => {
     setDomain(getLastDomain());
@@ -127,6 +127,11 @@ const LoginForm: FC<Pick<Props, 'onClose'>> = ({ onClose }) => {
               <FormErrorMessage>
                 <FormattedMessage id={`api-error.${errorCode}`} />
               </FormErrorMessage>
+            )}
+            {errorCode && errorCode !== 'invalid_domain' && (
+              <Button variant="link" size="sm" marginTop={2} onClick={retry}>
+                <FormattedMessage id="auth.server.retry" />
+              </Button>
             )}
           </FormControl>
 

@@ -81,6 +81,17 @@ describe('mastodon', () => {
     );
   });
 
+  it('相手のサーバーが落ちているだけなら、対応していないとは言わない', async () => {
+    const domain = `${uniqueName('m')}.example.com`;
+    await control('backend', {
+      [`/host/${domain}/api/v1/apps`]: { status: 503, body: {} }
+    });
+    const res = await api('GET', loginUrl('mastodon', domain));
+    expect(res.headers.get('location')).toBe(
+      `${MOCK_URL}/auth/callback?error=server_not_found`
+    );
+  });
+
   it('コールバックはフロントエンドへ code を渡す', async () => {
     const res = await api(
       'GET',

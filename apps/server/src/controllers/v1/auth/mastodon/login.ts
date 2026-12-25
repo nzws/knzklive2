@@ -1,6 +1,9 @@
 import type { JSONSchemaType } from 'ajv';
 import type { Methods } from 'api-types/api/v1/auth/mastodon/login';
-import { AuthMastodon } from '../../../../services/auth-providers/mastodon';
+import {
+  AuthMastodon,
+  UnsupportedServerError
+} from '../../../../services/auth-providers/mastodon';
 import { STATE_PATTERN, frontendUrl } from '../../../../utils/constants';
 import type { APIRoute } from '../../../../utils/types';
 import { validateWithType } from '../../../../utils/validate';
@@ -45,7 +48,12 @@ export const v1AuthMastodonLogin: APIRoute<
     url = await provider.getAuthUrl(query.state);
   } catch (e) {
     console.warn(e);
-    ctx.redirect(`${frontendUrl}/auth/callback?error=unsupported_server`);
+    // 相手のサーバーが一時的に落ちているだけなら、対応していないとは言わない
+    const error =
+      e instanceof UnsupportedServerError
+        ? 'unsupported_server'
+        : 'server_not_found';
+    ctx.redirect(`${frontendUrl}/auth/callback?error=${error}`);
     return;
   }
 

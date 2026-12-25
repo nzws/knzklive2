@@ -3,6 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { OLD_MISSKEY, SERVER_URL, WEB_URL } from '../support/config.ts';
 import {
   api,
+  control,
   login,
   loginAsStreamer,
   recorded,
@@ -128,6 +129,22 @@ test('mycroblog でログインし、投稿する', async ({ page, context }) =>
         (r.body as { text: string }).text === 'こんにちは #knzk'
     )
   );
+
+  // KnzkLive のトークンが切れたときに相手のサーバーが落ちていても、連携は残す
+  const verify = `/host/${DOMAINS.Mycroblog}/api/v1/accounts/verify_credentials`;
+  await control('backend', { [verify]: { status: 503, body: {} } });
+  await page.evaluate(() => localStorage.setItem('knzklive-token', 'expired'));
+  await page.reload();
+  await expect(page.getByText(/ログインを確認できませんでした/)).toBeVisible();
+
+  await control('backend', { [verify]: null });
+  await page.reload();
+  await until(() =>
+    page.evaluate(() => localStorage.getItem('knzklive-token') !== 'expired')
+  );
+  expect(
+    await page.evaluate(() => localStorage.getItem('knzklive-mycroblog-token'))
+  ).toBeTruthy();
 });
 
 test('ログインできないサーバーでは、理由を表示して先に進めない', async ({
@@ -144,6 +161,25 @@ test('ログインできないサーバーでは、理由を表示して先に�
     dialog.getByText(/対応したサーバーではありません/)
   ).toBeVisible();
   await expect(submit).toBeDisabled();
+
+  // 相手のサーバーが直れば、同じ入力のまま確認し直せる
+  const domain = `${uniqueName('m')}.example.com`;
+  const apis = ['.well-known/nodeinfo', 'api/v1/instance'].map(
+    path => `/host/${domain}/${path}`
+  );
+  await control(
+    'backend',
+    Object.fromEntries(apis.map(path => [path, { status: 503, body: {} }]))
+  );
+  await input.fill(domain);
+  await expect(dialog.getByText(/サーバーが見つからないか/)).toBeVisible();
+  await control('backend', {
+    [apis[1]]: { status: 200, body: { uri: domain, version: '4.0.0' } }
+  });
+  await expect(async () => {
+    await dialog.getByRole('button', { name: 'もう一度確認する' }).click();
+    await expect(submit).toBeEnabled({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
 
   await input.fill('localhost');
   await expect(dialog.getByText('ドメインを確認してください')).toBeVisible();

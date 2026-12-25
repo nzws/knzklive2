@@ -1,5 +1,5 @@
 import type { APIError, ServerType } from 'api-types/common/types';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { client } from '~/utils/api/client';
 import { getAPIError } from './use-api-error';
 
@@ -15,6 +15,8 @@ type Result = {
 export const useLoginServer = (value: string) => {
   const input = value.trim();
   const [result, setResult] = useState<Result>();
+  const [retryCount, setRetryCount] = useState(0);
+  const retry = useCallback(() => setRetryCount(count => count + 1), []);
 
   useEffect(() => {
     if (!input) {
@@ -50,13 +52,14 @@ export const useLoginServer = (value: string) => {
       clearTimeout(timer);
       setResult(undefined);
     };
-  }, [input]);
+  }, [input, retryCount]);
 
   const current = result?.input === input ? result : undefined;
 
   return {
     server: current?.server,
     errorCode: current?.errorCode,
-    isChecking: !!input && !current
+    isChecking: !!input && !current,
+    retry
   };
 };

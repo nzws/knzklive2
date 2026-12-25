@@ -42,6 +42,9 @@ type MastodonApiV1AccountsRelationships = {
 
 const scopes = ['read:follows', 'read:accounts', 'write:statuses'];
 
+/** アプリを登録できないので、待ってもログインできない */
+export class UnsupportedServerError extends Error {}
+
 // docs: https://docs.joinmastodon.org/methods/apps/oauth/
 export class AuthMastodon extends AuthProvider {
   constructor(domain: string) {
@@ -206,10 +209,16 @@ export class AuthMastodon extends AuthProvider {
       })
     });
 
-    const body = response.json() as MastodonApiV1Apps | MastodonApiError;
-    if (!response.ok || 'error' in body) {
-      console.warn(body);
+    if (response.status === 429 || response.status >= 500) {
       throw new Error('Failed to create client');
+    }
+    if (!response.ok) {
+      throw new UnsupportedServerError('Failed to create client');
+    }
+    const body = response.json() as MastodonApiV1Apps | MastodonApiError;
+    if ('error' in body) {
+      console.warn(body);
+      throw new UnsupportedServerError('Failed to create client');
     }
     if (!body.client_id || !body.client_secret) {
       console.warn(body);

@@ -14,10 +14,11 @@ export const parseDomain = (input: string) => {
     .split(/[/?#\\]/)[0]
     .split('@')
     .slice(-1)[0]
-    .trim()
-    .replace(/\.$/, '');
+    .trim();
   // ポート番号などは domainToASCII が読み飛ばすことがある
-  const domain = /[:\s%]/.test(host) ? '' : domainToASCII(host);
+  const domain = /[:\s%]/.test(host)
+    ? ''
+    : domainToASCII(host).replace(/\.$/, '');
 
   return isValidDomain(domain) ? domain : undefined;
 };
