@@ -19,7 +19,10 @@ struct SignInView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Logo().frame(height: 176)
+            Logo()
+                .frame(height: 176)
+                .contentShape(.rect)
+                .onTapGesture { if isRevealed { switchIcon() } else { showControls() } }
             // 増えた分だけロゴが上へ動き、全体が中央に揃う
             if isRevealed {
                 Text("KnzkLive: Streamers")
@@ -92,6 +95,20 @@ struct SignInView: View {
     private func showControls() {
         guard !isRevealed else { return }
         withAnimation(.spring(duration: 0.7, bounce: 0)) { isRevealed = true }
+    }
+
+    /// 隠し機能。ロゴに触れるたびに、アイコンをキャラクターとガラスのロゴで入れ替える
+    private func switchIcon() {
+        let application = UIApplication.shared
+        guard application.supportsAlternateIcons else { return }
+        let name = application.alternateIconName == nil ? "AppIconGlass" : nil
+        Task {
+            do {
+                try await application.setAlternateIconName(name)
+            } catch {
+                errorMessage = "アイコンを変更できませんでした: \(error.localizedDescription)"
+            }
+        }
     }
 
     private static func reveal(delay: Double) -> AnyTransition {
