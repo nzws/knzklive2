@@ -19,7 +19,13 @@ const nextConfig = {
   transpilePackages: ['api-types'],
   turbopack: {
     root: path.resolve(__dirname, '../..')
-  }
+  },
+  rewrites: () => [
+    {
+      source: '/.well-known/apple-app-site-association',
+      destination: '/api/apple-app-site-association'
+    }
+  ]
 };
 
 module.exports = withBundleAnalyzer(nextConfig);

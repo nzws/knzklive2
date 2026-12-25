@@ -6,6 +6,7 @@
   "trailingComma": "none",
   "sortPackageJson": false,
   "ignorePatterns": [
+    ".claude/skills",
     "apps/web/public/static/vendor",
     "apps/server/src/generated",
     "packages/api-types/**/$api.ts",
