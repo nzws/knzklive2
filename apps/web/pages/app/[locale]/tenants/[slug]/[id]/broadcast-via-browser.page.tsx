@@ -92,7 +92,8 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
     isConnectedWs,
     isVoiceMuted,
     setIsVoiceMuted,
-    connect
+    connect,
+    cancelConnect
   } = usePushViaBrowser(live?.id, isEnded);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
@@ -163,6 +164,11 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
     }
   }, [connect]);
 
+  const handleCloseStart = useCallback(() => {
+    cancelConnect();
+    onCloseStart();
+  }, [cancelConnect, onCloseStart]);
+
   const handleShare = useCallback(() => {
     if (!live) {
       return;
@@ -231,7 +237,7 @@ const Page: NextPage<PageProps<Props, Params & PathProps>> = ({
       {live && !isEnded && (
         <StartModal
           isOpen={isOpenStart}
-          onClose={onCloseStart}
+          onClose={handleCloseStart}
           onPublish={handleConnect}
           url={live.publicUrl}
           hashtag={live.hashtag}

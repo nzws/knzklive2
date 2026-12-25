@@ -3,6 +3,9 @@ import { client } from '~/utils/api/client';
 import { useAuth } from '../use-auth';
 import { useAPIError } from './use-api-error';
 
+// 始めるときに、受け付けられる前に切れてもつなぎ直す回数
+const MAX_CONNECT_ATTEMPTS = 5;
+
 export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
   const { token } = useAuth();
   const [isConnectingWs, setIsConnectingWs] = useState(false);
@@ -17,6 +20,7 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
   const generationRef = useRef(0);
   // connect の結果を待っている処理に、一度だけ結果を伝える
   const settleRef = useRef<((isReady: boolean) => void) | undefined>(undefined);
+  const attemptsRef = useRef(0);
   useAPIError(websocketError);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
@@ -48,6 +52,13 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
     reset();
     settle(false);
   }, [reset, settle]);
+
+  /** 接続を待っている間だけ、始めるのをやめる */
+  const cancelConnect = useCallback(() => {
+    if (settleRef.current) {
+      disconnect();
+    }
+  }, [disconnect]);
 
   // 別の配信に移ったときや、画面を離れたときに切断する
   useEffect(() => disconnect, [disconnect, liveId]);
@@ -128,10 +139,17 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
         setIsConnectingWs(false);
         setIsConnectedWs(false);
         webSocketRef.current = undefined;
-        if (requestConnectingRef.current) {
-          timeoutRef.current = setTimeout(() => void open(), 1000);
-        } else {
+        if (!requestConnectingRef.current) {
           settle(false);
+        } else if (
+          settleRef.current &&
+          ++attemptsRef.current >= MAX_CONNECT_ATTEMPTS
+        ) {
+          requestConnectingRef.current = false;
+          setError(new Error('配信サーバーに接続できませんでした'));
+          settle(false);
+        } else {
+          timeoutRef.current = setTimeout(() => void open(), 1000);
         }
       };
     } catch (e) {
@@ -152,6 +170,7 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
 
     return new Promise(resolve => {
       settleRef.current = resolve;
+      attemptsRef.current = 0;
       void open();
     });
   }, [liveId, disconnect, open]);
@@ -244,6 +263,7 @@ export const usePushViaBrowser = (liveId?: number, isEnded = false) => {
     isVoiceMuted,
     setIsVoiceMuted,
     connect,
+    cancelConnect,
     disconnect
   } as const;
 };
