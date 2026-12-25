@@ -33,8 +33,20 @@ type UrlType<T> = T extends 'live' ? LiveUrls : VideoUrls;
 let hlsInterface: typeof Hls | undefined;
 let mpegtsInterface: typeof Mpegts | undefined;
 
-const isLivePlayType = (type: string): type is LivePlayType =>
+const isLivePlayType = (type: string | undefined): type is LivePlayType =>
   Object.values(LivePlayType).includes(type as LivePlayType);
+
+const isPlayType = <T extends 'live' | 'video'>(
+  entityType: T,
+  type: string | undefined
+): type is PlayType<T> =>
+  entityType === 'live'
+    ? isLivePlayType(type)
+    : Object.values(VideoPlayType).includes(type as VideoPlayType);
+
+// 自動で切り替えた再生方式。URL の更新による再マウントでは保持し、
+// ページを読み込み直したら選んだ方式に戻すため、保存はしない
+let liveFallback: LivePlayType | undefined;
 
 export const useVideoStream = <T extends 'live' | 'video'>(
   entityType: T,
@@ -44,11 +56,35 @@ export const useVideoStream = <T extends 'live' | 'video'>(
   const mpegtsPlayerRef = useRef<Mpegts.Player | undefined>(undefined);
   const liveBufferRef = useRef<ReturnType<typeof attachLiveBuffer>>(undefined);
   const hlsPlayerRef = useRef<Hls | undefined>(undefined);
-  const [playType, setPlayType] = useLocalStorage<PlayType<T>>(
-    `knzklive-${entityType}-play-type`
+  // 以前の `-play-type` には自動で切り替えた結果も保存されていたため、引き継がない
+  const [selected, setSelected] = useLocalStorage<PlayType<T>>(
+    `knzklive-${entityType}-selected-play-type`
   );
+  const [fallback, setFallbackState] = useState(
+    entityType === 'live' ? liveFallback : undefined
+  );
+  const defaultPlayType = (
+    entityType === 'live' ? LivePlayType.FlvWs : VideoPlayType.HlsHq
+  ) as PlayType<T>;
+  const playType =
+    (fallback as PlayType<T> | undefined) ??
+    (isPlayType(entityType, selected) ? selected : defaultPlayType);
   const [error, setError] = useState<unknown>();
   useAPIError(error);
+
+  const setFallback = useCallback((type: LivePlayType | undefined) => {
+    liveFallback = type;
+    setFallbackState(type);
+  }, []);
+
+  /** 視聴者が選んだ再生方式に切り替え、次回も使う */
+  const setPlayType = useCallback(
+    (type: PlayType<T>) => {
+      setFallback(undefined);
+      setSelected(type);
+    },
+    [setFallback, setSelected]
+  );
 
   const play = useCallback(async () => {
     if (mpegtsPlayerRef.current) {
@@ -220,22 +256,19 @@ export const useVideoStream = <T extends 'live' | 'video'>(
   );
 
   const handleToLowerQuality = useCallback(() => {
-    if (!playType) {
-      return;
-    }
     if (isLivePlayType(playType)) {
       const qualities = Object.values(LivePlayType);
       const currentIndex = qualities.indexOf(playType);
       const nextQuality = qualities[currentIndex + 1];
       if (nextQuality && nextQuality !== LivePlayType.Audio) {
-        setPlayType(nextQuality as PlayType<T>);
+        setFallback(nextQuality);
 
         return true;
       }
     }
 
     return false;
-  }, [playType, setPlayType]);
+  }, [playType, setFallback]);
 
   useEffect(() => {
     const video = videoTagRef.current;
@@ -251,7 +284,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
             await handleFlv(playType, live.flvHttp);
           } catch (e) {
             if (e instanceof FlvNotSupportedError) {
-              setPlayType(LivePlayType.HlsHq as PlayType<T>);
+              setFallback(LivePlayType.HlsHq);
             }
           }
         })();
@@ -261,7 +294,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
             await handleFlv(playType, live.flvWs);
           } catch (e) {
             if (e instanceof FlvNotSupportedError) {
-              setPlayType(LivePlayType.HlsHq as PlayType<T>);
+              setFallback(LivePlayType.HlsHq);
             }
           }
         })();
@@ -271,8 +304,6 @@ export const useVideoStream = <T extends 'live' | 'video'>(
         void handleHls(live.hlsLq, playType, true);
       } else if (playType === LivePlayType.Audio) {
         void handleHls(live.audio, playType, true);
-      } else {
-        setPlayType(LivePlayType.FlvWs as PlayType<T>);
       }
     } else {
       const video = url;
@@ -281,8 +312,6 @@ export const useVideoStream = <T extends 'live' | 'video'>(
         if (video.hlsHq) {
           void handleHls(video.hlsHq, playType, false);
         }
-      } else {
-        setPlayType(VideoPlayType.HlsHq as PlayType<T>);
       }
     }
 
@@ -305,7 +334,7 @@ export const useVideoStream = <T extends 'live' | 'video'>(
     handleFlv,
     handleHls,
     entityType,
-    setPlayType
+    setFallback
   ]);
 
   return {
