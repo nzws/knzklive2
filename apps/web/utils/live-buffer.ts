@@ -100,6 +100,7 @@ export const attachLiveBuffer = (video: HTMLVideoElement) => {
     const now = performance.now();
     const { buffered, currentTime } = video;
     if (!buffered.length || video.paused || video.seeking) {
+      lastTime = currentTime;
       lastMovedAt = now;
       return;
     }
@@ -112,13 +113,16 @@ export const attachLiveBuffer = (video: HTMLVideoElement) => {
       for (let i = 0; i < buffered.length; i++) {
         if (buffered.start(i) > currentTime) {
           video.currentTime = buffered.start(i) + 0.01;
+          lastTime = video.currentTime;
           return;
         }
       }
       return;
     }
 
-    const stoppedMs = now - lastMovedAt;
+    // このタイマー自体が遅れることもあるので、再生が進んだ分は除く
+    const playedMs = ((currentTime - lastTime) / video.playbackRate) * 1000;
+    const stoppedMs = now - lastMovedAt - playedMs;
     if (started && stoppedMs >= STALL_MS && !document.hidden) {
       buffer.stalled(now, stoppedMs / 1000);
     }

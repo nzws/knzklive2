@@ -112,11 +112,11 @@ test('再検証 API は署名のないリクエストを拒否する', async ({ 
 test('デフォルトのサムネイルを生成する', async ({ page, request }) => {
   const user = await login();
   const url = `/api/default-thumbnail.png?userId=${user.id}`;
-  const size = async () => {
+  const size = async (maxAge = 86400) => {
     const res = await request.get(url);
     expect(res.status()).toBe(200);
     expect(res.headers()['content-type']).toBe('image/png');
-    expect(res.headers()['cache-control']).toBe('public, max-age=86400');
+    expect(res.headers()['cache-control']).toBe(`public, max-age=${maxAge}`);
     const png = await res.body();
     return [png.readUInt32BE(16), png.readUInt32BE(20), png.length] as const;
   };
@@ -138,12 +138,12 @@ test('デフォルトのサムネイルを生成する', async ({ page, request 
   ]);
   expect((await size())[2]).not.toBe(plain);
 
-  // 外部に公開されていないアドレスからは取得しない
+  // 外部に公開されていないアドレスからは取得せず、背景だけを返す
   await sql('UPDATE "User" SET "avatarUrl" = $2 WHERE id = $1', [
     user.id,
     `${MOCK_URL}/host/${MASTODON}${file}`
   ]);
-  expect((await request.get(url)).status()).toBe(500);
+  expect((await size(60))[2]).toBe(plain);
 
   expect((await request.get('/api/default-thumbnail.png')).status()).toBe(400);
   expect(

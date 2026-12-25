@@ -9,7 +9,7 @@
     "test": "vitest run",
     "dev": "next dev",
     "build": "next build",
-    "analyze": "ANALYZE=true next build",
+    "analyze": "ANALYZE=true next build --webpack",
     "start": "next start"
   },
   "dependencies": {

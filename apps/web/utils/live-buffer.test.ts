@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { LiveBuffer } from './live-buffer';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { attachLiveBuffer, LiveBuffer } from './live-buffer';
 
 const SECOND = 1000;
 
@@ -60,5 +60,51 @@ describe('LiveBuffer', () => {
     const buffer = new LiveBuffer(0);
     expect(buffer.update(0, 4).jump).toBe(false);
     expect(buffer.update(100, 6)).toEqual({ rate: 1, jump: true });
+  });
+});
+
+describe('attachLiveBuffer', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** 0.1秒ごとに進むタイマーを、every 回に1回だけ動かす */
+  const play = (every: number, isPlaying: (tick: number) => boolean) => {
+    let tick: () => void = () => {};
+    vi.useFakeTimers({ toFake: ['performance', 'setInterval'] });
+    vi.spyOn(globalThis, 'setInterval').mockImplementationOnce(callback => {
+      tick = callback as () => void;
+      return 0 as unknown as ReturnType<typeof setInterval>;
+    });
+    const video = {
+      currentTime: 0,
+      playbackRate: 1,
+      paused: false,
+      seeking: false,
+      buffered: {
+        length: 1,
+        start: () => 0,
+        end: () => video.currentTime + 0.7
+      }
+    };
+    const rates = new Set<number>();
+    attachLiveBuffer(video as unknown as HTMLVideoElement);
+    for (let i = 1; i <= 100; i++) {
+      vi.advanceTimersByTime(100);
+      if (isPlaying(i)) {
+        video.currentTime += 0.1 * video.playbackRate;
+      }
+      if (i % every === 0) {
+        tick();
+        rates.add(video.playbackRate);
+      }
+    }
+    return Math.min(...rates);
+  };
+
+  it('タイマーが遅れただけなら、止まったとはみなさない', () => {
+    expect(play(4, () => true)).toBe(1);
+  });
+
+  it('再生が止まったら余裕を増やす', () => {
+    expect(play(1, i => i < 40 || i > 50)).toBeLessThan(1);
   });
 });

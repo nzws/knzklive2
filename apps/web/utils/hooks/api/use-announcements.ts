@@ -8,9 +8,12 @@ type Announcement = {
 
 const fetcher = async (url: string) => {
   const res = await fetch(url);
-  if (!res.ok) {
-    // お知らせが未設定、または取得に失敗してもページ自体は表示する
+  if (res.status === 400) {
+    // お知らせが設定されていない
     return [];
+  }
+  if (!res.ok) {
+    throw new Error('Failed to fetch announcements');
   }
 
   return (await res.json()) as Announcement[];

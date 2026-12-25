@@ -234,6 +234,7 @@ export const LiveInfoModal: FC<Props> = ({
               <Input
                 type="text"
                 value={title}
+                maxLength={100}
                 onChange={e => setTitle(e.target.value)}
               />
             </FormControl>
@@ -243,6 +244,7 @@ export const LiveInfoModal: FC<Props> = ({
 
               <Textarea
                 value={description}
+                maxLength={1000}
                 onChange={e => setDescription(e.target.value)}
               />
             </FormControl>
@@ -312,6 +314,7 @@ export const LiveInfoModal: FC<Props> = ({
                   <Input
                     type="text"
                     value={hashTag}
+                    maxLength={100}
                     onChange={e => setHashTag(e.target.value)}
                     placeholder={intl.formatMessage({
                       id: 'create-live.hashtag.placeholder'
