@@ -36,6 +36,8 @@ const reqBodySchema: JSONSchemaType<Request> = {
       type: 'string',
       minLength: 0,
       maxLength: 100,
+      // 1つのタグとして投稿できる文字だけを許可する
+      pattern: '^[\\p{L}\\p{M}\\p{N}_・]*$',
       nullable: true
     },
     tenantId: {
@@ -57,7 +59,8 @@ const reqBodySchema: JSONSchemaType<Request> = {
           type: 'boolean',
           nullable: true
         }
-      }
+      },
+      additionalProperties: false
     },
     customThumbnailId: {
       type: 'number',

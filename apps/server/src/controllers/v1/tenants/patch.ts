@@ -33,9 +33,11 @@ const reqBodySchema: JSONSchemaType<Request> = {
         webhookUrl: {
           type: 'string',
           nullable: true,
-          maxLength: 200
+          maxLength: 200,
+          pattern: '^(https?://.+)?$'
         }
-      }
+      },
+      additionalProperties: false
     }
   },
   required: ['config'],

@@ -5,7 +5,10 @@ import { pubsub } from '../services/redis/pubsub/client';
 import { getLiveUpdateKey } from '../services/redis/pubsub/keys';
 import { UserToken } from '../services/redis/user-token';
 import { jwtCommentViewer } from '../services/jwt';
-import { LiveUpdateCommentCreated } from 'api-types/streaming/live-update';
+import {
+  LiveUpdateCommentCreated,
+  LiveUpdateMessage
+} from 'api-types/streaming/live-update';
 
 const userToken = new UserToken();
 
@@ -14,13 +17,36 @@ const liveUpdateRegexp = /^\/websocket\/v1\/live\/(\d+)\/?$/;
 // データベースの ID は 32bit 整数
 const MAX_ID = 2 ** 31 - 1;
 
+// 受信するのは ping だけなので、大きなメッセージは受け付けない
+const MAX_PAYLOAD = 1024;
+// 受け取られないまま溜まったデータがこの量を超えたら切断する
+const MAX_BUFFERED = 1024 * 1024;
+const HEARTBEAT_INTERVAL = 30 * 1000;
+
 export class Streaming {
   constructor(server: Server) {
     const ws = new WebSocketServer({
-      server
+      server,
+      maxPayload: MAX_PAYLOAD
     });
 
+    const alive = new WeakSet<WebSocket>();
+    const heartbeat = setInterval(() => {
+      ws.clients.forEach(socket => {
+        // 前回の確認に応答がなければ、相手がいなくなったとみなす
+        if (!alive.delete(socket)) {
+          socket.terminate();
+          return;
+        }
+        socket.ping();
+      });
+    }, HEARTBEAT_INTERVAL);
+    ws.on('close', () => clearInterval(heartbeat));
+
     ws.on('connection', (socket, req) => {
+      alive.add(socket);
+      socket.on('pong', () => alive.add(socket));
+
       // 切断などのエラーはログに残す
       socket.on('error', e => console.warn('websocket error', e));
 
@@ -64,8 +90,9 @@ export class Streaming {
     const verifyAsViewer =
       token && (await jwtCommentViewer.verifyToken(token, liveId));
 
+    let userId: number | undefined;
+    let isStreamer = false;
     if (!verifyAsViewer) {
-      let userId: number | undefined;
       if (token) {
         userId = await userToken.get(token);
         if (!userId) {
@@ -83,6 +110,7 @@ export class Streaming {
       if (!isAccessible) {
         return this.closeConnection(socket, 'forbidden_live');
       }
+      isStreamer = live.userId === userId;
     }
 
     console.log('websocket connected', liveId);
@@ -104,14 +132,46 @@ export class Streaming {
     const handle = {
       event: getLiveUpdateKey(liveId),
       callback: (message: string) => {
-        socket.send(message);
+        const data = JSON.parse(message) as LiveUpdateMessage;
+
+        // 非表示のコメントは配信者だけが確認できる
+        if (data.type === 'comment:created' && !isStreamer) {
+          const visible = data.data.filter(comment => !comment.isHidden);
+          if (visible.length !== data.data.length) {
+            if (visible.length > 0) {
+              this.send(socket, JSON.stringify({ ...data, data: visible }));
+            }
+            return;
+          }
+        }
+
+        // 公開範囲が変わったら、引き続き見られるかを確認する
+        if (
+          data.type === 'live:update' &&
+          data.data.privacy !== 'Public' &&
+          !verifyAsViewer &&
+          !isStreamer
+        ) {
+          this.checkAccessible(liveId, userId)
+            .then(isAccessible => {
+              if (isAccessible) {
+                this.send(socket, message);
+              } else {
+                this.closeConnection(socket, 'forbidden_live');
+              }
+            })
+            .catch(e => console.warn(e));
+          return;
+        }
+
+        this.send(socket, message);
       }
     };
 
     socket.on('message', message => {
       // oxlint-disable-next-line typescript/no-base-to-string
       if (message.toString() === 'ping') {
-        socket.send('pong');
+        this.send(socket, 'pong');
       }
     });
 
@@ -121,6 +181,21 @@ export class Streaming {
     });
 
     await pubsub.on(handle);
+  }
+
+  private async checkAccessible(liveId: number, userId?: number) {
+    const live = await lives.get(liveId);
+
+    return !!live && lives.isAccessibleInformationByUser(live, userId);
+  }
+
+  private send(socket: WebSocket, message: string) {
+    if (socket.bufferedAmount > MAX_BUFFERED) {
+      socket.terminate();
+      return;
+    }
+
+    socket.send(message);
   }
 
   private closeConnection(socket: WebSocket, error?: string) {

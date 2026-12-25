@@ -1,81 +1,66 @@
 import { redis } from './_client';
 
 // 動画の視聴ログのキャッシュ
+// hash key: recordingId / field: ip / value: 最初と最後に再生していた時刻
 
 type VideoWatchingLog = {
-  status: 'playing' | 'paused' | 'ended';
-  seek: number;
-  createdAt: number;
+  first: number;
+  last: number;
 };
 
+const ACTIVE_IDS_KEY = 'videoWatching:ids';
+// 毎日データベースに集計する
+const EXPIRE = 60 * 60 * 24 * 2;
+// 1本あたりに記録する視聴者数の上限
+const MAX_VIEWERS = 50000;
+
 export class VideoWatchingLogCache {
-  constructor(private liveId: number) {}
+  private readonly key: string;
+
+  constructor(private liveId: number) {
+    this.key = `videoWatching:${liveId}`;
+  }
 
   async getActiveCount(accurate = false) {
-    const keys = await redis.keys(this.getKey('*'));
-    if (keys.length === 0) {
-      return 0;
-    }
-
     if (!accurate) {
-      return keys.length;
+      return redis.hlen(this.key);
     }
 
     // 最初と最後が10秒以上離れていれば見たとみなす
-    let count = 0;
-
-    for (const key of keys) {
-      const raw = await redis.lrange(key, 0, -1);
-      const logs = raw.map(r => JSON.parse(r) as VideoWatchingLog);
-      if (logs.length <= 1) {
-        continue;
-      }
-
-      const first = logs[0];
-      const last = logs[logs.length - 1];
-
-      if (last.createdAt - first.createdAt > 10000) {
-        count++;
-      }
-    }
-
-    return count;
+    const logs = await redis.hvals(this.key);
+    return logs
+      .map(log => JSON.parse(log) as VideoWatchingLog)
+      .filter(({ first, last }) => last - first > 10000).length;
   }
 
   async cleanupAll() {
-    const keys = await redis.keys(this.getKey('*'));
-    if (keys.length === 0) {
+    await redis.del(this.key);
+    await redis.srem(ACTIVE_IDS_KEY, this.liveId);
+  }
+
+  async insert(ip: string) {
+    const now = Date.now();
+    const current = await redis.hget(this.key, ip);
+    if (!current && (await redis.hlen(this.key)) >= MAX_VIEWERS) {
       return;
     }
-    await redis.del(...keys);
-  }
 
-  async insert(
-    ip: string,
-    status: 'playing' | 'paused' | 'ended',
-    seek: number
-  ) {
-    const key = this.getKey(ip);
-    await redis.rpush(
-      key,
-      JSON.stringify({
-        status,
-        seek,
-        createdAt: Date.now()
-      })
+    const first = current
+      ? (JSON.parse(current) as VideoWatchingLog).first
+      : now;
+
+    await redis.hset(
+      this.key,
+      ip,
+      JSON.stringify({ first, last: now } satisfies VideoWatchingLog)
     );
-    // 毎日データベースに集計する
-    await redis.expire(key, 60 * 60 * 24 * 2);
-  }
-
-  private getKey(ip: string) {
-    return `videoWatchingLog:${this.liveId}:${ip}`;
+    await redis.expire(this.key, EXPIRE);
+    await redis.sadd(ACTIVE_IDS_KEY, this.liveId);
   }
 
   static async getAllActiveLiveIds() {
-    const keys = await redis.keys('videoWatchingLog:*');
-    const ids = keys.map(key => parseInt(key.split(':')[1]));
+    const ids = await redis.smembers(ACTIVE_IDS_KEY);
 
-    return Array.from(new Set(ids));
+    return ids.map(id => parseInt(id, 10));
   }
 }

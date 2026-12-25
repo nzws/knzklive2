@@ -20,6 +20,7 @@ export const getV1LivesCount: APIRoute<
     ctx.body = {
       errorCode: 'live_already_ended'
     };
+    return;
   }
 
   const ip = getIP(ctx);

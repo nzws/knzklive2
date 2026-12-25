@@ -61,7 +61,10 @@ export const getV1LivesComment: APIRoute<
 
   const items = await comments.findMany({
     where: {
-      liveId: live.id
+      liveId: live.id,
+      isDeleted: false,
+      // 非表示のコメントは配信者だけが確認できる
+      ...(ctx.state.userId !== live.userId && { isHidden: false })
     },
     orderBy: {
       createdAt: 'desc'

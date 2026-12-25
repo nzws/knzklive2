@@ -1,3 +1,4 @@
+import { verifyServerToken } from '../utils/server-token';
 import { APIRoute } from '../utils/types';
 
 export const middlewareAuthorizeServer: APIRoute<
@@ -7,9 +8,7 @@ export const middlewareAuthorizeServer: APIRoute<
     serverToken?: string;
   }
 > = async (ctx, next) => {
-  const token = ctx.request.body?.serverToken as string;
-
-  if (token !== process.env.SERVER_TOKEN) {
+  if (!verifyServerToken(ctx.request.body?.serverToken)) {
     ctx.status = 403;
     ctx.body = {
       errorCode: 'forbidden'

@@ -1,4 +1,4 @@
 import { cronQueue } from './cron';
-import { webhookQueue } from './webhook';
+import { backgroundQueue, webhookQueue } from './webhook';
 
-export const queues = [webhookQueue, cronQueue];
+export const queues = [webhookQueue, backgroundQueue, cronQueue];

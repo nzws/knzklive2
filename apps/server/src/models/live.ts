@@ -19,7 +19,7 @@ import {
   getPublicLiveUrl,
   serverToken
 } from '../utils/constants';
-import { webhookQueue } from '../services/queues/webhook';
+import { backgroundQueue, webhookQueue } from '../services/queues/webhook';
 import { pushApi } from '../services/push-api';
 import { thumbnailStorage } from '../services/storage/thumbnail';
 import { jwtWebInternalAPI } from '../services/jwt';
@@ -125,9 +125,7 @@ export const Lives = (client: PrismaClient['live']) =>
           startedAt: {
             not: null
           },
-          privacy: {
-            not: LivePrivacy.Private
-          }
+          privacy: LivePrivacy.Public
         },
         orderBy: {
           startedAt: 'desc'
@@ -319,7 +317,7 @@ export const Lives = (client: PrismaClient['live']) =>
         live.id
       );
 
-      await webhookQueue.add(
+      await backgroundQueue.add(
         'system:push:thumbnail',
         {
           url: pushApi(basePushStream).api.externals.v1.thumbnail.$path(),
@@ -363,22 +361,24 @@ export const Lives = (client: PrismaClient['live']) =>
       return data;
     },
     startLive: async (live: Live) => {
-      const data = await client.update({
+      // 同時にリクエストされても、開始の処理は1度だけ行う
+      const { count } = await client.updateMany({
         where: {
-          id: live.id
+          id: live.id,
+          startedAt: null
         },
         data: {
           startedAt: new Date()
-        },
-        include: {
-          thumbnail: true,
-          tenant: true
         }
       });
+      const data = await lives.get(live.id);
+      if (count !== 1 || !data) {
+        return undefined;
+      }
 
       const webhookUrl = tenants.getConfig(data.tenant).webhookUrl;
       if (data.privacy === 'Public' && webhookUrl) {
-        await webhookQueue.add('user:live:started', {
+        await backgroundQueue.add('user:live:started', {
           url: webhookUrl,
           postBody: {
             type: 'live:started',

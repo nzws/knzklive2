@@ -49,7 +49,8 @@ export const postV1StreamsAction: APIRoute<
       })
     | undefined;
   if (body.command === 'publish') {
-    if (ctx.state.live.startedAt) {
+    newLive = await lives.startLive(ctx.state.live);
+    if (!newLive) {
       ctx.status = 400;
       ctx.body = {
         errorCode: 'invalid_request',
@@ -57,8 +58,6 @@ export const postV1StreamsAction: APIRoute<
       };
       return;
     }
-
-    newLive = await lives.startLive(ctx.state.live);
   } else if (body.command === 'end') {
     if (ctx.state.live.endedAt) {
       ctx.status = 400;

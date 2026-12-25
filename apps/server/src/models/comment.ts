@@ -178,18 +178,19 @@ export const Comments = (client: PrismaClient['comment']) =>
       const autoMod = new AutoModService(tenantId);
 
       const accountIds = Array.from(new Set(items.map(item => item.userId)));
-      console.log(accountIds);
       const accounts = (
         await Promise.all(accountIds.map(id => users.get(id)))
       ).filter(item => item !== undefined);
 
+      const rules = await autoMod.getRules();
       const autoModResults = await Promise.all(
         items.map(item => {
           const account = accounts.find(({ id }) => id === item.userId);
           return autoMod.shouldHidden(
             account?.account,
             account?.displayName || undefined,
-            item.content
+            item.content,
+            rules
           );
         })
       );

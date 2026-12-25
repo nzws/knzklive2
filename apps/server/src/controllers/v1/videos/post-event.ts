@@ -51,9 +51,8 @@ export const postV1VideoEvent: APIRoute<
     return;
   }
 
-  const body = ctx.request.body;
   const videoWatchingLog = new VideoWatchingLogCache(recording.id);
-  await videoWatchingLog.insert(getIP(ctx), body.status, body.seek);
+  await videoWatchingLog.insert(getIP(ctx));
 
   ctx.body = {
     success: true

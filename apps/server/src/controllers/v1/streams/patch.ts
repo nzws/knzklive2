@@ -1,6 +1,5 @@
 import { JSONSchemaType } from 'ajv';
 import { Methods } from 'api-types/api/v1/streams/_liveId@number';
-import { LiveConfig } from 'api-types/common/types';
 import { LiveUpdateUpdate } from 'api-types/streaming/live-update';
 import { images, lives } from '../../../models';
 import { pubsub } from '../../../services/redis/pubsub/client';
@@ -52,6 +51,7 @@ const reqBodySchema: JSONSchemaType<Request> = {
           nullable: true
         }
       },
+      additionalProperties: false,
       nullable: true
     },
     customThumbnailId: {
@@ -91,8 +91,6 @@ export const patchV1Streams: APIRoute<
     }
   }
 
-  const oldConfig = ctx.state.live.config as Partial<LiveConfig>;
-
   const newLive = await lives.update({
     where: {
       id: ctx.state.live.id
@@ -103,7 +101,7 @@ export const patchV1Streams: APIRoute<
       sensitive: body.sensitive,
       privacy: body.privacy,
       config: {
-        ...oldConfig,
+        ...lives.getConfig(ctx.state.live),
         ...body.config
       },
       thumbnailId: body.customThumbnailId
