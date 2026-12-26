@@ -93,7 +93,7 @@ export const v1AuthMisskeyRefresh: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
-  await requestBotFollow(currentUser);
+  void requestBotFollow(currentUser);
 
   const liveToken = await userToken.create(currentUser.id);
 

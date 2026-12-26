@@ -107,7 +107,7 @@ export const v1AuthMycroblogRefresh: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
-  await requestBotFollow(currentUser);
+  void requestBotFollow(currentUser);
 
   const liveToken = await userToken.create(currentUser.id);
 

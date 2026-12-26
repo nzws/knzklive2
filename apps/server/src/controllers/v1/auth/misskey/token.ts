@@ -85,7 +85,7 @@ export const v1AuthMisskeyToken: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
-  await requestBotFollow(currentUser);
+  void requestBotFollow(currentUser);
 
   await providerToken.save(query.domain, misskeyToken, currentUser.id);
   const liveToken = await userToken.create(currentUser.id);

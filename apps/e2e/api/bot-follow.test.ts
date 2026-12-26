@@ -103,14 +103,17 @@ describe('bot でのフォロー', () => {
     });
     const { key } = await signIn(name);
     await until(async () => (await recorded(followPath(name))).length === 1);
-    await until(() => redis('exists', key) === '0');
+    expect(redis('exists', key)).toBe('0');
 
     await control('reset', {});
-    await signIn(name);
-    await waitForState(key, 'done');
+    // 前の処理が終わるまでは追加されない
+    await until(async () => {
+      await signIn(name);
+      return redis('get', key) === 'done';
+    });
   });
 
-  it('見つからない間は記録せず、似た名前の人もフォローしない', async () => {
+  it('見つからなければ間隔を空けて試し、似た名前の人もフォローしない', async () => {
     const name = uniqueName();
     await control('backend', {
       [SEARCH]: {
@@ -128,8 +131,9 @@ describe('bot でのフォロー', () => {
     const { key } = await signIn(name);
     await until(async () => (await searches(name)).length === 1);
     await signIn(name);
-    expect(redis('get', key)).toBe('pending');
-    expect(Number(redis('ttl', key))).toBeGreaterThan(0);
+    await new Promise(r => setTimeout(r, 1000));
+    expect(await searches(name)).toHaveLength(1);
+    expect(redis('exists', key)).toBe('0');
     expect(await recorded(`/host/${MASTODON}/api/v1/accounts/1/`)).toEqual([]);
   });
 
@@ -147,6 +151,6 @@ describe('bot でのフォロー', () => {
     await new Promise(r => setTimeout(r, 1000));
     expect(await searches(second)).toEqual([]);
     expect(await searches(first)).toHaveLength(1);
-    expect(redis('get', key)).toBe('pending');
+    expect(redis('exists', key)).toBe('0');
   });
 });

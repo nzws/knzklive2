@@ -80,7 +80,7 @@ export const v1AuthMastodonToken: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
-  await requestBotFollow(currentUser);
+  void requestBotFollow(currentUser);
 
   await providerToken.save(query.domain, mastodonToken, currentUser.id);
   const liveToken = await userToken.create(currentUser.id);

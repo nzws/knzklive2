@@ -1,4 +1,4 @@
-import { Queue, UnrecoverableError, Worker } from 'bullmq';
+import { Queue, RateLimitError, UnrecoverableError, Worker } from 'bullmq';
 import { queueRedis, redis } from '../redis/_client';
 
 // リモートの投稿は、MASTODON_DOMAIN のサーバーの誰かがその人をフォローしていないと届かないことがある。
@@ -12,7 +12,9 @@ const isEnabled =
 
 // 知らないアカウントの場合、相手のサーバーへの問い合わせが終わるまで応答が返らない
 const TIMEOUT = 30 * 1000;
-// 失敗したときに、次のログインで改めて試すまでの時間（秒）
+// 相手のサーバーが一時的に落ちていることがあるので、間隔を延ばしながら約2時間試す
+const ATTEMPTS = 8;
+// それでも失敗したときに、次のログインで改めて試すまでの時間（秒）
 const RETRY_INTERVAL = 60 * 60 * 24;
 const MIN_RATE_LIMIT_WAIT = 60 * 1000;
 const MAX_RATE_LIMIT_WAIT = 60 * 60 * 1000;
@@ -31,21 +33,21 @@ const name = 'bot-follow';
 export const botFollowQueue = new Queue<JobData, void, 'follow'>(name, {
   connection: queueRedis,
   defaultJobOptions: {
-    // 相手のサーバーが一時的に落ちていることがあるので、間隔を延ばしながら約2時間試す
-    attempts: 8,
+    attempts: ATTEMPTS,
     backoff: { type: 'exponential', delay: 60 * 1000 },
     removeOnComplete: 20,
     removeOnFail: 20
   }
 });
 
+/** フォローが済んでいるか、しばらく試さないことの記録 */
 const getKey = (userId: number) => `botFollow:${mastodonDomain}:${userId}`;
 
 /**
  * ログインした人を bot でフォローする処理を予約する
  *
  * 一度フォローした人は、その後フォローが外れていてもフォローし直さない。
- * 失敗してもログインには影響させない
+ * キューに追加できるまで時間がかかることがあるので、ログインの処理では完了を待たない
  */
 export const requestBotFollow = async (user: {
   id: number;
@@ -57,19 +59,15 @@ export const requestBotFollow = async (user: {
   }
 
   try {
-    const isFirst = await redis.set(
-      getKey(user.id),
-      'pending',
-      'EX',
-      RETRY_INTERVAL,
-      'NX'
-    );
-    if (isFirst) {
-      await botFollowQueue.add('follow', {
-        userId: user.id,
-        account: user.account
-      });
+    if (await redis.exists(getKey(user.id))) {
+      return;
     }
+    await botFollowQueue.add(
+      'follow',
+      { userId: user.id, account: user.account },
+      // 処理が終わるまで、同じ人の分は追加しない
+      { deduplication: { id: String(user.id) } }
+    );
   } catch (e) {
     console.warn('failed to request bot follow', e);
   }
@@ -110,25 +108,19 @@ const isSameAccount = (account: string, found: MastodonAccount) => {
   );
 };
 
-const throwResponseError = async (
-  userId: number,
-  action: string,
-  response: Response,
-  error?: string
-): Promise<never> => {
+const createError = (action: string, response: Response, error?: string) => {
   const message = `${action}: ${response.status} ${error || ''}`;
 
   if ([401, 403].includes(response.status)) {
-    // 設定を直した後、次のログインで試せるようにする
-    await redis.del(getKey(userId));
+    // 設定を直した後、次のログインで試せるように、ここでは何も記録しない
     console.error(
       'bot follow: check the scopes of MASTODON_ACCESS_TOKEN (read:accounts, write:follows)',
       message
     );
-    throw new UnrecoverableError(message);
+    return new UnrecoverableError(message);
   }
 
-  throw new Error(message);
+  return new Error(message);
 };
 
 const getError = async (response: Response) =>
@@ -136,6 +128,10 @@ const getError = async (response: Response) =>
     ?.error;
 
 const follow = async ({ userId, account }: JobData) => {
+  if (await redis.exists(getKey(userId))) {
+    return;
+  }
+
   const query = new URLSearchParams({
     q: account,
     resolve: 'true',
@@ -143,7 +139,7 @@ const follow = async ({ userId, account }: JobData) => {
   }).toString();
   const search = await request('GET', `/api/v1/accounts/search?${query}`);
   if (!search.ok) {
-    return throwResponseError(userId, 'search', search, await getError(search));
+    throw createError('search', search, await getError(search));
   }
 
   const found = ((await search.json()) as MastodonAccount[]).find(item =>
@@ -164,7 +160,7 @@ const follow = async ({ userId, account }: JobData) => {
     const isRefused =
       response.status === 403 && error === 'This action is not allowed';
     if (!isRefused) {
-      return throwResponseError(userId, 'follow', response, error);
+      throw createError('follow', response, error);
     }
   }
 
@@ -174,12 +170,27 @@ const follow = async ({ userId, account }: JobData) => {
 export const botFollowWorker: Worker<JobData, void, 'follow'> = new Worker(
   name,
   async job => {
-    if (isEnabled) {
+    try {
       await follow(job.data);
+    } catch (e) {
+      const isTemporary = !(
+        e instanceof UnrecoverableError || e instanceof RateLimitError
+      );
+      if (isTemporary && job.attemptsMade + 1 >= ATTEMPTS) {
+        await redis.set(
+          getKey(job.data.userId),
+          'failed',
+          'EX',
+          RETRY_INTERVAL
+        );
+      }
+      throw e;
     }
   },
   {
     connection: queueRedis,
+    // 無効にしている間は、残っている分を取り出さない
+    autorun: isEnabled,
     // bot のサーバーの回数制限（5分で300回）を使い切らないようにする
     limiter: { max: 20, duration: 60 * 1000 }
   }

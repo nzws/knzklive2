@@ -9,6 +9,7 @@ import {
   login,
   loginAsStreamer,
   redis,
+  sql,
   startedLive,
   uniqueName,
   until
@@ -357,9 +358,9 @@ describe('Mastodon ストリーミング', () => {
     const ws = await watch(live.id);
     await ws.next(() => true);
     // 公開されていない投稿はコメントにしない
-    for (const visibility of ['private', 'direct']) {
-      await send('update', status(tag, uniqueName('0'), { visibility }));
-    }
+    const hiddenIds = [uniqueName('0'), uniqueName('0')];
+    await send('update', status(tag, hiddenIds[0], { visibility: 'private' }));
+    await send('update', status(tag, hiddenIds[1], { visibility: 'direct' }));
     const id = uniqueName('1');
     await send('update', status(tag, id));
     const { data } = await ws.next((m: Message) => !!m.data?.[0]);
@@ -400,6 +401,12 @@ describe('Mastodon ストリーミング', () => {
       const { body } = await api('GET', `/v1/lives/${live.id}/comments`);
       return body.length === 1;
     });
+
+    expect(
+      await sql('SELECT id FROM "Comment" WHERE "sourceId" = ANY($1)', [
+        hiddenIds
+      ])
+    ).toEqual([]);
 
     await action(streamer, live.id, 'end');
     await waitMessage(

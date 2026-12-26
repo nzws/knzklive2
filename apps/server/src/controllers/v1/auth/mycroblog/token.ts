@@ -89,7 +89,7 @@ export const v1AuthMycroblogToken: APIRoute<
     displayName: authUser.displayName,
     lastSignedInAt: new Date()
   });
-  await requestBotFollow(currentUser);
+  void requestBotFollow(currentUser);
 
   const mycroblogToken = await new MycroblogSession(query.domain).create(
     tokens
