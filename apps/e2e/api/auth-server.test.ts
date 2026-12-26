@@ -5,7 +5,13 @@ import {
   MYCROBLOG,
   OLD_MISSKEY
 } from '../support/config.ts';
-import { api, control, recorded, uniqueName } from '../support/helpers.ts';
+import {
+  api,
+  control,
+  recorded,
+  recordedByRequest,
+  uniqueName
+} from '../support/helpers.ts';
 
 let ip = 0;
 beforeEach(() => {
@@ -64,7 +70,7 @@ it.each(['localhost', '127.0.0.1', 'example.com:8080', '@user', '日本語'])(
       status: 400,
       body: { errorCode: 'invalid_domain' }
     });
-    expect(await recorded('/host/')).toEqual([]);
+    expect(await recordedByRequest()).toEqual([]);
   }
 );
 

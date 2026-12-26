@@ -76,7 +76,13 @@ struct SignInView: View {
             Button("キャンセル", role: .cancel) {}
             Button("ログイン", action: signIn)
         } message: {
-            Text("Mastodon・Misskey・mycroblog のアカウントがあるサーバーのドメインを入力してください。")
+            Text(
+                """
+                Mastodon・Misskey・mycroblog のアカウントがあるサーバーのドメインを入力してください。
+
+                配信のハッシュタグを付けた投稿をコメントとして受け取るため、KnzkLive の bot があなたをフォローすることがあります。
+                """
+            )
         }
         .errorAlert($errorMessage)
         #if DEBUG

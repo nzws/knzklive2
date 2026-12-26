@@ -67,6 +67,12 @@ export const recorded = async (path: string): Promise<RecordedRequest[]> =>
     r.path.startsWith(path)
   );
 
+/** 前のテストのログインで予約された、bot でのフォローは除く */
+export const recordedByRequest = async () =>
+  (await recorded('/host/')).filter(
+    r => !/\/api\/v1\/accounts\/(?:search|.+\/follow)$/.test(r.path)
+  );
+
 export const until = async <T>(
   fn: () => Promise<T | undefined | false> | T | undefined | false,
   timeout = 10_000

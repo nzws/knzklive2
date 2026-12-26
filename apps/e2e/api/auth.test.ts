@@ -14,6 +14,7 @@ import {
   loginUrl,
   redis,
   recorded,
+  recordedByRequest,
   sql,
   STATE,
   uniqueName
@@ -158,7 +159,7 @@ describe('mastodon', () => {
         body: { domain, code: 'code-x' }
       });
       expect(res.status).toBe(400);
-      expect(await recorded('/host/')).toEqual([]);
+      expect(await recordedByRequest()).toEqual([]);
     }
   );
 
@@ -360,7 +361,7 @@ describe('misskey', () => {
       body: { domain: MISSKEY, code: 'code-misaki', codeVerifier: 'short' }
     });
     expect(res.status).toBe(400);
-    expect(await recorded('/host/')).toEqual([]);
+    expect(await recordedByRequest()).toEqual([]);
   });
 });
 
