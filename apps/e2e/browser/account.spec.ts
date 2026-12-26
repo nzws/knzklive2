@@ -109,12 +109,35 @@ test('mycroblog でログインし、投稿する', async ({ page, context }) =>
   const streamer = await loginAsStreamer();
   const live = await startedLive(streamer, { hashtag: 'knzk' });
   const name = uniqueName();
-  await answerAuthorize(context, 'Mycroblog', ({ searchParams }) => {
-    const redirect = searchParams.get('redirect_uri');
-    return `${redirect}?code=code-${name}&state=${searchParams.get('state')}&iss=https://${DOMAINS.Mycroblog}`;
-  });
+  // 本物と同じく、フォームの送信先を CSP で制限した許可画面を出す
+  await context.route(
+    `${SERVER_URL}/v1/auth/mycroblog/login**`,
+    async route => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      const { host, searchParams } = new URL(response.headers().location || '');
+      expect(host).toBe(DOMAINS.Mycroblog);
+      const redirect = searchParams.get('redirect_uri') || '';
+      const fields = {
+        code: `code-${name}`,
+        state: searchParams.get('state') || '',
+        iss: `https://${DOMAINS.Mycroblog}`
+      };
+      await route.fulfill({
+        contentType: 'text/html',
+        headers: {
+          'Content-Security-Policy': `form-action ${new URL(redirect).origin}`
+        },
+        body: `<form action="${redirect}">${Object.entries(fields)
+          .map(([k, v]) => `<input type="hidden" name="${k}" value="${v}">`)
+          .join('')}<button>Allow</button></form>`
+      });
+    }
+  );
 
-  await (await openLogin(page, DOMAINS.Mycroblog)).click();
+  const submit = await openLogin(page, DOMAINS.Mycroblog);
+  const popup = page.waitForEvent('popup');
+  await submit.click();
+  await (await popup).getByRole('button', { name: 'Allow' }).click();
   await expect(page.getByText('ログインしました')).toBeVisible();
 
   // ハッシュタグ付きの配信では、コメントを自分のアカウントで投稿する

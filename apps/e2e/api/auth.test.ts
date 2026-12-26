@@ -425,8 +425,17 @@ describe('mycroblog', () => {
   it('コールバックは応答したサーバーを確認する', async () => {
     const path = `/v1/auth/mycroblog/callback/${MYCROBLOG}?state=${STATE}&code=abc`;
     const res = await api('GET', `${path}&iss=https://${MYCROBLOG}`);
-    expect(res.headers.get('location')).toBe(
-      `${MOCK_URL}/auth/callback?code=abc&state=${STATE}&domain=${MYCROBLOG}`
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.body).toContain(
+      `content="0;url=${MOCK_URL}/auth/callback?code=abc&amp;state=${STATE}&amp;domain=${MYCROBLOG}"`
+    );
+    const denied = await api(
+      'GET',
+      `/v1/auth/mycroblog/callback/${MYCROBLOG}?state=${STATE}&error=access_denied&iss=https://${MYCROBLOG}`
+    );
+    expect(denied.body).toContain(
+      `content="0;url=${MOCK_URL}/auth/callback?error=access_denied"`
     );
     for (const iss of ['', '&iss=https://other.example.com']) {
       expect((await api('GET', path + iss)).status).toBe(400);

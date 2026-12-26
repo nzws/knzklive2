@@ -30,6 +30,29 @@ const schema: JSONSchemaType<Params> = {
   required: ['state']
 };
 
+/**
+ * フロントエンドへ移動するページを返す
+ *
+ * 認可画面の CSP (form-action) はこのサーバーまでしか許可していない。
+ * フォームの送信後のリダイレクトにも適用されるので、302 で別のドメインへ移動するとブラウザに止められる
+ */
+const getRedirectPage = (params: Record<string, string>) => {
+  const query = new URLSearchParams(params).toString().replace(/&/g, '&amp;');
+  const url = `${frontendUrl}/auth/callback?${query}`;
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="refresh" content="0;url=${url}">
+<title>KnzkLive</title>
+</head>
+<body><a href="${url}">Continue to KnzkLive</a></body>
+</html>
+`;
+};
+
 export const v1AuthMycroblogCallback: APIRoute<'domain', Params> = ctx => {
   const query = ctx.request.query;
   if (
@@ -44,18 +67,20 @@ export const v1AuthMycroblogCallback: APIRoute<'domain', Params> = ctx => {
     return;
   }
 
-  if (!query.code) {
-    // 認可画面でキャンセルした場合など
-    ctx.redirect(`${frontendUrl}/auth/callback?error=access_denied`);
-    return;
-  }
+  ctx.type = 'html';
+  ctx.set('Cache-Control', 'no-store');
+  ctx.set('Referrer-Policy', 'no-referrer');
+  ctx.set('Content-Security-Policy', "default-src 'none'");
 
+  // code がないのは、認可画面でキャンセルした場合など。
   // ログインを始めたサーバーと一致するかをフロントエンドで確認する
-  const params = new URLSearchParams({
-    code: query.code,
-    state: query.state,
-    domain: ctx.params.domain || ''
-  });
-
-  ctx.redirect(`${frontendUrl}/auth/callback?${params.toString()}`);
+  ctx.body = getRedirectPage(
+    query.code
+      ? {
+          code: query.code,
+          state: query.state,
+          domain: ctx.params.domain || ''
+        }
+      : { error: 'access_denied' }
+  );
 };
