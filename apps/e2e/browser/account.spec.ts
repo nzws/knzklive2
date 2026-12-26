@@ -109,7 +109,7 @@ test('mycroblog でログインし、投稿する', async ({ page, context }) =>
   const streamer = await loginAsStreamer();
   const live = await startedLive(streamer, { hashtag: 'knzk' });
   const name = uniqueName();
-  // 本物と同じく、フォームの送信先を CSP で制限した許可画面を出す
+  // 本物と同じく、フォームの送信先と元のウィンドウとのつながりを制限した許可画面を出す
   await context.route(
     `${SERVER_URL}/v1/auth/mycroblog/login**`,
     async route => {
@@ -125,6 +125,7 @@ test('mycroblog でログインし、投稿する', async ({ page, context }) =>
       await route.fulfill({
         contentType: 'text/html',
         headers: {
+          'Cross-Origin-Opener-Policy': 'same-origin',
           'Content-Security-Policy': `form-action ${new URL(redirect).origin}`
         },
         body: `<form action="${redirect}">${Object.entries(fields)
@@ -135,10 +136,15 @@ test('mycroblog でログインし、投稿する', async ({ page, context }) =>
   );
 
   const submit = await openLogin(page, DOMAINS.Mycroblog);
-  const popup = page.waitForEvent('popup');
+  const opened = page.waitForEvent('popup');
   await submit.click();
-  await (await popup).getByRole('button', { name: 'Allow' }).click();
+  const popup = await opened;
+  // 許可に時間がかかっても、元のウィンドウに伝わる
+  await popup.getByRole('button', { name: 'Allow' }).waitFor();
+  await page.waitForTimeout(1500);
+  await popup.getByRole('button', { name: 'Allow' }).click();
   await expect(page.getByText('ログインしました')).toBeVisible();
+  await until(() => popup.isClosed());
 
   // ハッシュタグ付きの配信では、コメントを自分のアカウントで投稿する
   await page.goto(liveUrl(streamer, live));

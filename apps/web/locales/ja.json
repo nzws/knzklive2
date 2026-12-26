@@ -9,6 +9,7 @@
   "auth.toast.logout": "ログアウトしました",
   "auth.toast.server-unavailable": "アカウントがあるサーバーから応答がなく、ログインを確認できませんでした。時間をおいてからページを開き直してください。",
   "auth.unsupported-server": "このサーバーではログインできません。",
+  "auth.close-window": "このウィンドウを閉じて、元の画面に戻ってください。",
   "auth.server.mastodon": "Mastodon のアカウントでログインします",
   "auth.server.misskey": "Misskey のアカウントでログインします",
   "auth.server.mycroblog": "mycroblog のアカウントでログインします",

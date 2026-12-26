@@ -1,7 +1,7 @@
 import { Center, Spinner, Text } from '@chakra-ui/react';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultGetStaticPaths } from '~/utils/data-fetching/default-static-paths';
 import { defaultStaticProps } from '~/utils/data-fetching/default-static-props';
 import { useIntl } from 'react-intl';
@@ -15,6 +15,13 @@ const Page: NextPage = () => {
   const intl = useIntl();
   const { query } = useRouter();
   const isStarted = useRef(false);
+  const [isFinished, setIsFinished] = useState(false);
+
+  const closeWindow = useCallback(() => {
+    window.close();
+    // 認可画面によっては、自分では閉じられなくなる
+    setTimeout(() => setIsFinished(true), 1000);
+  }, []);
 
   useEffect(() => {
     const { code, state, domain } = query;
@@ -37,23 +44,25 @@ const Page: NextPage = () => {
         return;
       }
 
-      window.close();
+      closeWindow();
     })();
-  }, [query, signInCallback]);
+  }, [query, signInCallback, closeWindow]);
 
   useEffect(() => {
     // ログインをキャンセルした
     if (query.error === 'access_denied') {
-      window.close();
+      closeWindow();
     }
-  }, [query.error]);
+  }, [query.error, closeWindow]);
 
   const errorMessage =
     query.error === 'unsupported_server'
       ? 'auth.unsupported-server'
       : query.error === 'server_not_found'
         ? 'api-error.server_not_found'
-        : undefined;
+        : isFinished
+          ? 'auth.close-window'
+          : undefined;
   if (errorMessage) {
     return (
       <Center width="100vw" height="100vh" padding={6}>

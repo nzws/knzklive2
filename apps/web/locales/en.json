@@ -9,6 +9,7 @@
   "auth.toast.logout": "Successfully logged out",
   "auth.toast.server-unavailable": "Your server did not respond, so we could not verify your login. Please wait a while and reload the page.",
   "auth.unsupported-server": "You cannot log in with this server.",
+  "auth.close-window": "Close this window and go back to the previous one.",
   "auth.server.mastodon": "Log in with your Mastodon account",
   "auth.server.misskey": "Log in with your Misskey account",
   "auth.server.mycroblog": "Log in with your mycroblog account",

@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   createContext
 } from 'react';
@@ -133,6 +134,7 @@ export const useAuthInProvider = (): Returns => {
     removeMycroblogToken
   ]);
 
+  const stopWaitingRef = useRef<() => void>(undefined);
   const signIn = useCallback(
     async (type: ServerType, domain: string) => {
       const state = crypto.randomUUID();
@@ -148,6 +150,39 @@ export const useAuthInProvider = (): Returns => {
           codeVerifier
         } satisfies PendingSignIn)
       );
+
+      stopWaitingRef.current?.();
+      const abort = new AbortController();
+      stopWaitingRef.current = () => abort.abort();
+      const finish = () => {
+        // 終わったら1回だけ反映する
+        if (abort.signal.aborted || !handleForceUpdateToken()) {
+          return;
+        }
+        abort.abort();
+        toast({
+          title: intl.formatMessage({
+            id: 'auth.toast.login'
+          }),
+          status: 'success',
+          isClosable: true
+        });
+      };
+      // 認可画面が COOP を付けていると、ウィンドウが開いていても閉じたように見える。
+      // その場合も、あとでログインが終わったら反映する
+      const finished = new Promise<void>(resolve => {
+        window.addEventListener(
+          'storage',
+          ({ key, newValue }) => {
+            if (key === TOKEN_LS && newValue) {
+              finish();
+              resolve();
+            }
+          },
+          { signal: abort.signal }
+        );
+      });
+
       try {
         // ポップアップブロックを避けるため、クリックされたらすぐに開く
         // 前回のウィンドウが残っていても、今回の情報を引き継ぐ新しいものにする
@@ -163,21 +198,12 @@ export const useAuthInProvider = (): Returns => {
                 }
               })
         );
-        await signInWindow.waitForClose();
+        await Promise.race([finished, signInWindow.waitForClose()]);
       } finally {
         sessionStorage.removeItem(PENDING_SS);
       }
 
-      const isUpdated = handleForceUpdateToken();
-      if (isUpdated) {
-        toast({
-          title: intl.formatMessage({
-            id: 'auth.toast.login'
-          }),
-          status: 'success',
-          isClosable: true
-        });
-      }
+      finish();
     },
     [handleForceUpdateToken, toast, intl]
   );
