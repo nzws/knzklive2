@@ -31,7 +31,7 @@
   "resolutions": {
     "effect": "3.22.6",
     "js-beautify": "2.0.3",
-    "minimatch": "11.0.23",
+    "minimatch": "11.0.25",
     "mysql2": "3.27.0"
   }
 }
